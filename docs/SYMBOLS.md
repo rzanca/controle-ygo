@@ -1,0 +1,77 @@
+# SYMBOLS — Controle YGO + MYP
+_Gerado automaticamente em 2026-12-07 16:29 por `scripts/build_context.py`._
+
+## Schema SQLite (tabelas reais)
+- **`catalogo_cartas`**: id:INTEGER, colecao_id:INTEGER, idproduto:TEXT, codigo:TEXT, nome:TEXT, qtd_mercado:INTEGER, min_preco_centavos:INTEGER, med_preco_centavos:INTEGER, raridades_possiveis_json:TEXT, atualizado_em:TEXT
+- **`clientes`**: id:INTEGER, nome:TEXT, apelido_myp:TEXT, whatsapp:TEXT, cidade:TEXT, observacao:TEXT, criado_em:TEXT
+- **`colecoes`**: id:INTEGER, nome_slug:TEXT, nome_exibicao:TEXT, opcoes_json:TEXT, ultima_cotacao_em:TEXT
+- **`compras_lotes`**: id:INTEGER, data:TEXT, tipo:TEXT, descricao:TEXT, colecao_id:INTEGER, valor_total_centavos:INTEGER, observacao:TEXT
+- **`despesas_operacionais`**: id:INTEGER, data:TEXT, categoria:TEXT, descricao:TEXT, valor_centavos:INTEGER
+- **`estoque_itens`**: id:INTEGER, catalogo_id:INTEGER, idestoque_myp:TEXT, idioma:TEXT, qualidade:TEXT, raridade:TEXT, status:TEXT, quantidade:INTEGER, preco_venda_centavos:INTEGER, observacao:TEXT, precificado_auto:INTEGER, ja_no_myp:INTEGER, sincronizado_myp:INTEGER, atualizado_em:TEXT
+- **`sync_logs`**: id:INTEGER, data_hora:TEXT, colecao_id:INTEGER, colecao_slug:TEXT, total_ok:INTEGER, total_falhas:INTEGER, total_pendentes:INTEGER, detalhes_json:TEXT
+- **`venda_itens`**: id:INTEGER, venda_id:INTEGER, estoque_item_id:INTEGER, codigo_snapshot:TEXT, nome_snapshot:TEXT, variante_snapshot:TEXT, quantidade:INTEGER, preco_unitario_centavos:INTEGER
+- **`vendas`**: id:INTEGER, data:TEXT, canal:TEXT, comprador:TEXT, subtotal_cartas_centavos:INTEGER, taxa_myp_centavos:INTEGER, frete_recebido_centavos:INTEGER, frete_custo_real_centavos:INTEGER, custo_embalagem_centavos:INTEGER, liquido_centavos:INTEGER, observacao:TEXT, cliente_id:INTEGER, desconto_centavos:INTEGER, forma_pagamento:TEXT, status_pagamento:TEXT
+
+## Rotas FastAPI
+### `app.py` (1752 linhas)
+- `GET /` -> `index()` (L197)
+- `GET /api/backup` -> `baixar_backup()` (L202)
+- `GET /api/colecoes` -> `listar_colecoes()` (L216)
+- `POST /api/importar/csv` -> `importar_csv()` (L410)
+- `POST /api/importar/yugipedia/aplicar` -> `aplicar_yugipedia()` (L828)
+- `POST /api/importar/estoque/aplicar` -> `aplicar_conciliacao()` (L861)
+- `GET /api/colecoes/{colecao_id}/itens` -> `listar_itens_colecao()` (L940)
+- `POST /api/estoque` -> `criar_variante()` (L986)
+- `PATCH /api/estoque/{item_id}` -> `atualizar_estoque()` (L1004)
+- `DELETE /api/estoque/{item_id}` -> `deletar_variante()` (L1058)
+- `POST /api/colecoes/{colecao_id}/precificar-lote` -> `precificar_lote()` (L1071)
+- `GET /api/colecoes/{colecao_id}/exportar-myp` -> `exportar_myp()` (L1115)
+- `POST /api/colecoes/{colecao_id}/marcar-sincronizado` -> `marcar_sincronizado()` (L1171)
+- `GET /api/sync-logs` -> `listar_sync_logs()` (L1190)
+- `GET /api/estoque/busca` -> `buscar_estoque_disponivel()` (L1209)
+- `GET /api/clientes` -> `listar_clientes()` (L1233)
+- `POST /api/clientes` -> `criar_cliente()` (L1261)
+- `PATCH /api/clientes/{cliente_id}` -> `atualizar_cliente()` (L1278)
+- `DELETE /api/clientes/{cliente_id}` -> `excluir_cliente()` (L1300)
+- `GET /api/vendas` -> `listar_vendas()` (L1397)
+- `GET /api/vendas/exportar-csv` -> `exportar_vendas_csv()` (L1411)
+- `POST /api/vendas` -> `criar_venda()` (L1459)
+- `PATCH /api/vendas/{venda_id}` -> `atualizar_venda()` (L1554)
+- `DELETE /api/vendas/{venda_id}` -> `excluir_venda()` (L1594)
+- `GET /api/compras` -> `listar_compras()` (L1614)
+- `POST /api/compras` -> `criar_compra()` (L1628)
+- `DELETE /api/compras/{compra_id}` -> `excluir_compra()` (L1638)
+- `GET /api/despesas` -> `listar_despesas()` (L1645)
+- `POST /api/despesas` -> `criar_despesa()` (L1652)
+- `DELETE /api/despesas/{despesa_id}` -> `excluir_despesa()` (L1662)
+- `GET /api/dashboard` -> `dashboard()` (L1671)
+
+## Modelos / Classes Python
+### `app.py`
+- `EstoqueUpdate` (BaseModel) L75: idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, limpar_preco, observacao
+- `NovaVariante` (BaseModel) L86: catalogo_id, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, observacao
+- `PrecificacaoLote` (BaseModel) L97: base, percentual, piso_centavos, arredondamento_centavos, escopo
+- `AplicarConciliacaoItem` (BaseModel) L105: acao, estoque_item_id, idestoque_myp, idproduto, codigo, nome, idioma, qualidade, raridade, status, quantidade, preco_centavos
+- `AplicarConciliacaoPayload` (BaseModel) L122: colecao_id, itens
+- `AplicarYugipediaItem` (BaseModel) L127: catalogo_id, raridade_padrao, raridades_possiveis, atualizar_linhas_estoque
+- `AplicarYugipediaPayload` (BaseModel) L134: colecao_id, itens
+- `CompraCreate` (BaseModel) L139: data, tipo, descricao, colecao_id, valor_total_centavos, observacao
+- `DespesaCreate` (BaseModel) L148: data, categoria, descricao, valor_centavos
+- `ClienteIn` (BaseModel) L154: nome, apelido_myp, whatsapp, cidade, observacao
+- `VendaItemIn` (BaseModel) L162: estoque_item_id, quantidade, preco_unitario_centavos
+- `VendaCreate` (BaseModel) L168: data, canal, cliente_id, comprador, salvar_cliente_novo, desconto_centavos, forma_pagamento, status_pagamento, taxa_myp_centavos, frete_recebido_centavos, frete_custo_real_centavos, custo_embalagem_centavos
+- `VendaUpdate` (BaseModel) L186: status_pagamento, forma_pagamento, observacao, cliente_id, comprador
+
+## Funções Auxiliares Python
+### `app.py` (1752 linhas)
+- `global_exception_handler(request, exc)` (L37), `agora_iso()` (L41), `ler_csv_upload(raw_bytes)` (L45), `garantir_colecao(conn, slug, nome_exibicao)` (L60), `analisar_yugipedia_preview(conn, col_id, col_slug, opcoes_json, registros)` (L240), `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L1308)
+### `database.py` (308 linhas)
+- `get_conn()` (L10), `init_db()` (L17), `parse_centavos(valor)` (L168), `parse_int(valor, default)` (L190), `format_csv_preco(centavos)` (L202), `extrair_slug_colecao(filename)` (L208), `normalizar_texto(texto)` (L216), `normalizar_codigo_carta(codigo)` (L221), `extrair_tags_variante(nome)` (L243), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L290)
+
+## JavaScript & Userscripts
+### `static/app.js` (1395 linhas)
+- `esc(s)` (L31), `codigoCurto(cod)` (L34), `fmtBRL(c)` (L37), `fmtNumInput(c)` (L41), `parseBRL(str)` (L45), `toast(msg, erro = false)` (L53), `api(url, opts = {})` (L62), `abrirTab(nome, btn)` (L72), `carregarDashboard()` (L86), `irParaSemPreco()` (L127), `carregarColecoes()` (L134), `carregarItensColecao()` (L155), `preencherDatalist(id, arr)` (L168), `atualizarBadgesColecao()` (L172), `filtrarSemPrecoColecao()` (L193), `obterListaOpcoes(chave, valorAtual = '')` (L199), `montarSelectCampo(itemId, campo, chaveOpcoes, valorAtual, larguraPx)` (L222), `montarSelectRaridade(item)` (L232), `renderizarTabelaEstoque()` (L268), `alterarQtd(id, delta)` (L335), `salvarCampo(id, payload)` (L343), `salvarPreco(id, valStr)` (L354), `aplicarPrecificacaoLote()` (L359), `exportarMYP(modo)` (L376), `marcarSincronizado()` (L384), `preencherSelectModal(elId, chaveOpcoes, valorSelecionado)` (L392), `abrirModalVar(itemId)` (L401), `confirmarNovaVariante()` (L435), `fecharModalVar()` (L454), `enviarCSV()` (L457), `abrirPreviewYugipedia(res)` (L504), `renderizarMapaNaoMapeadas()` (L532), `recalcularRaridadesItemYugi(it)` (L566), `definirMapaRaridade(orig, destino)` (L591), `trocarMatchYugipedia(itemIdx, yugiIdxStr)` (L597), `trocarRaridadePadraoYugi(itemIdx, val)` (L628), `alternarAplicarYugi(itemIdx, checked)` (L636), `marcarTodosYugi(marcar)` (L640), `renderizarPreviewYugipedia()` (L648), `aplicarYugipediaConfirmado()` (L714), `marcarDiffs(soDivergentes)` (L740), `aplicarConciliacao()` (L747), `abrirSubTabVenda(nome, btn)` (L783), `carregarClientes()` (L792), `atualizarSelectsClientes()` (L799), `renderizarTabelaClientes()` (L819), `verVendasDoCliente(clienteId)` (L842), `abrirModalCliente(clienteId, selecionarNaVenda = false)` (L847), `fecharModalCliente()` (L861), `salvarClienteModal()` (L865), `excluirCliente(id)` (L893), `aoTrocarClienteVenda()` (L900), `alternarCanalVenda()` (L917), `buscarCartasVenda()` (L936), `addCarrinhoIdx(idx)` (L958), `renderCarrinho()` (L982), `ajustarQtdCarrinho(idx, delta)` (L1007), `recalcularTaxaPct()` (L1015), `atualizarResumoVenda()` (L1026), `salvarVenda()` (L1043), `obterParamsFiltroVendas()` (L1084), `carregarVendasDebounced()` (L1102), `limparFiltrosVendas()` (L1107), `exportarVendasCSV()` (L1115), `carregarVendas()` (L1120), `abrirDetalheVenda(vendaId)` (L1170), `fecharModalVendaDetalhe()` (L1233), `alternarStatusVenda(vendaId, novoStatus, reabrir = false)` (L1237), `salvarObsVenda(vendaId)` (L1248), `copiarResumoWhatsApp(vendaId)` (L1259), `excluirVenda(id, fecharModal = false)` (L1278), `carregarCompras()` (L1288), `salvarCompra()` (L1299), `excluirCompra(id)` (L1319), `carregarDespesas()` (L1324), `salvarDespesa()` (L1335), `excluirDespesa(id)` (L1353), `importarLogSyncRapido(inputEl)` (L1357), `carregarSyncLogs()` (L1374)
+### `userscripts/myp_assistido.user.js` v1.6 (558 linhas)
+- `sleep(ms)` (L17), `limparTexto(el)` (L18), `obterDataLocal()` (L20), `obterHoraLocal()` (L25), `sanitizarNomeArquivo(texto)` (L30), `obterNomeColecao()` (L38), `escaparCSV(v)` (L52), `baixarArquivoCSV(nomeArquivo, linhasArray)` (L57), `parseNumero(str)` (L66), `formatarPrecoParaCampo(valorStr, referenciaStr)` (L74), `extrairOpcoesSelect(selectEl)` (L82), `obterLinhasCarta()` (L89), `exportarCSV()` (L135), `exportarEstoqueCadastrado()` (L166), `parseCSV(texto)` (L190), `definirSelect(selectEl, valorDesejado)` (L218), `preencherInput(inputEl, valor)` (L234), `aguardarSalvamento(row)` (L242), `linhaEstaOcupada(l)` (L257), `encontrarLinhaCorrespondente(linhasPagina, reg, usadasSet)` (L263), `montarLinhaLog(reg, idEstoqueFinal, resultado, detalhe)` (L307), `gerarCSVLog(colecao, logRegistros)` (L326), `processarArquivoCSV(file)` (L343), `atualizarStatus(msg)` (L518), `criarPainel()` (L520)
+### `userscripts/yugipedia_export.user.js` v1.1 (166 linhas)
+- `limparTexto(str)` (L13), `sanitizarNome(str)` (L17), `escaparCSV(v)` (L26), `extrairRaridadesCelula(td)` (L31), `construirGradeTabela(tabela)` (L46), `exportarYugipedia()` (L74), `criarBotao()` (L146)

@@ -1,0 +1,26 @@
+# Banco de dados real e backups locais (NUNCA versionar dados da loja)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+backups/
+
+# CSVs de operação diária (mantém apenas fixtures de teste)
+*.csv
+!tests/fixtures/*.csv
+
+# Bootstrap temporário e bundles gerados p/ NotebookLM
+bootstrap_infra.py
+notebooklm_bundle/
+
+# Ambiente Python / Testes
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Ambiente / IDE / OS
+.env
+.vscode/
+.idea/
+Thumbs.db

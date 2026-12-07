@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Controle YGO + MYP</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel-2: #162033; --border: #334155;
+    --text: #f1f5f9; --muted: #94a3b8; --blue: #2563eb; --green: #059669;
+    --red: #dc2626; --amber: #d97706; --purple: #7c3aed;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: #0b1120; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+  .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav button { background: transparent; color: var(--muted); border: 1px solid transparent; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  .nav button.active { background: var(--panel); color: #fff; border-color: var(--border); }
+  .container { max-width: 1620px; margin: 0 auto; padding: 14px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+  .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .kpi .lbl { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+  .kpi .val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  input, select, textarea { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 5px 7px; font-size: 12px; }
+  input:focus, select:focus { outline: 1px solid var(--blue); border-color: var(--blue); }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }  button.btn { background: var(--blue); color: #fff; border: none; border-radius: 6px; padding: 6px 11px; cursor: pointer; font-weight: 600; font-size: 12px; }
+  button.btn-green { background: var(--green); }
+  button.btn-amber { background: var(--amber); }
+  button.btn-red { background: var(--red); }
+  button.btn-purple { background: var(--purple); }
+  button.btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  button.btn-sm { padding: 3px 7px; font-size: 11px; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .b-red { background: rgba(220,38,38,.2); color: #fca5a5; border: 1px solid var(--red); }
+  .b-amber { background: rgba(217,119,6,.2); color: #fcd34d; border: 1px solid var(--amber); }
+  .b-green { background: rgba(5,150,105,.2); color: #6ee7b7; border: 1px solid var(--green); }
+  .b-blue { background: rgba(37,99,235,.2); color: #93c5fd; border: 1px solid var(--blue); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 6px 6px; text-align: left; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; background: var(--panel-2); position: sticky; top: 0; z-index: 2; white-space: nowrap; }
+  tr.com-estoque { background: rgba(16, 185, 129, 0.08); }
+  tr.com-estoque td:first-child { border-left: 3px solid var(--green); }
+  tr.sem-preco { background: rgba(220, 38, 38, 0.16); }
+  tr.pendente td:first-child { border-left: 3px solid var(--amber); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  .carta-col { min-width: 210px; max-width: 310px; line-height: 1.3; }
+  .text-green { color: #34d399; } .text-red { color: #f87171; } .text-amber { color: #fbbf24; } .muted { color: var(--muted); }
+  .table-wrap { max-height: 64vh; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+  .qty-box { display: inline-flex; align-items: center; gap: 3px; }
+  .qty-btn { width: 24px; height: 26px; border-radius: 5px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-weight: 700; font-size: 14px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .qty-btn:hover { background: #334155; }
+  .qty-input { width: 42px; height: 26px; text-align: center; font-size: 13px; font-weight: 700; padding: 2px; }
+  .qty-input.qty-zero { color: #64748b; font-weight: 500; border-color: #263245; }
+  .qty-input.qty-pos { color: #34d399; background: rgba(5, 150, 105, 0.18); border-color: #10b981; font-size: 14px; }
+  .warn-box { background: rgba(217, 119, 6, 0.14); border: 1px solid var(--amber); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+  .toast { position: fixed; bottom: 16px; right: 16px; background: #064e3b; border: 1px solid var(--green); color: #fff; padding: 9px 14px; border-radius: 6px; z-index: 99; display: none; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; width: 440px; max-width: 95vw; }
+  .split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 960px) { .split-2 { grid-template-columns: 1fr; } }
+  .subnav { display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; flex-wrap: wrap; }
+  .subnav button { background: var(--panel); color: var(--muted); border: 1px solid var(--border); padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px; }
+  .subnav button.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .subtab { display: none; }
+  .subtab.active { display: block; }
+  .modal-lg { width: 720px; max-width: 96vw; max-height: 90vh; overflow: auto; }
+  .sale-row:hover { background: rgba(37, 99, 235, 0.08); }
+  .summary-strip { display: flex; gap: 16px; flex-wrap: wrap; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>Controle YGO + MYP</span>
+    <span id="alerta-global-sem-preco" class="badge b-red" style="display:none;cursor:pointer;" onclick="irParaSemPreco()"></span>
+  </div>
+  <div class="nav">
+    <button class="active" onclick="abrirTab('dashboard', this)">Dashboard</button>
+    <button onclick="abrirTab('estoque', this)">Estoque &amp; Preços</button>
+    <button onclick="abrirTab('importar', this)">Importar MYP</button>
+    <button onclick="abrirTab('vendas', this)">Vendas</button>
+    <button onclick="abrirTab('financeiro', this)">Compras &amp; Despesas</button>
+    <a href="/api/backup" style="text-decoration:none;"><button class="btn btn-ghost" type="button">Backup .db</button></a>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- DASHBOARD -->
+  <section id="tab-dashboard" class="tab active">
+    <div class="row-between" style="margin-bottom:10px;">
+      <h2 style="margin:0;font-size:16px;">Visão Financeira (Preparada para CNPJ)</h2>
+      <div class="row">
+        <label class="muted">Mês:</label>
+        <input type="month" id="dash-mes" onchange="carregarDashboard()" />
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('dash-mes').value='';carregarDashboard();">Todo o período</button>
+      </div>
+    </div>
+    <div class="grid-kpi" id="dash-kpis"></div>
+    <div class="card">
+      <h3 style="margin:0 0 10px 0;font-size:14px;">ROI por Coleção (Selados/Lotes vs. Retorno)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Coleção</th><th class="num">Investido</th><th class="num">Vendido (Bruto)</th>
+              <th class="num">Recuperado</th><th class="num">Qtd Restante</th><th class="num">Valor em Estoque</th>
+            </tr>
+          </thead>
+          <tbody id="dash-roi-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ESTOQUE & PREÇOS -->
+  <section id="tab-estoque" class="tab">
+    <div class="card">
+      <div class="row-between" style="margin-bottom:10px;">
+        <div class="row">
+          <label class="muted">Coleção:</label>
+          <select id="est-colecao" style="min-width:280px;" onchange="carregarItensColecao()"></select>
+          <span id="est-badge-sem-preco" class="badge b-red" style="display:none;cursor:pointer;" onclick="filtrarSemPrecoColecao()"></span>
+          <span id="est-badge-pendentes" class="badge b-amber" style="display:none;"></span>
+        </div>
+        <div class="row">
+          <button class="btn btn-green" onclick="exportarMYP('pendentes')">Exportar CSV MYP (Pendentes)</button>
+          <button class="btn btn-purple" onclick="exportarMYP('todos')">Exportar Coleção Inteira</button>
+          <button class="btn btn-amber" onclick="document.getElementById('est-log-file').click()">Importar Log Sync</button>
+          <input type="file" id="est-log-file" accept=".csv" style="display:none;" onchange="importarLogSyncRapido(this)" />
+          <button class="btn btn-ghost" onclick="marcarSincronizado()">Marcar Sincronizado</button>
+        </div>
+
+      <div class="row" style="background:var(--panel-2);padding:8px 10px;border-radius:6px;margin-bottom:10px;border:1px solid var(--border);">
+        <strong style="font-size:12px;">Precificação rápida:</strong>
+        <select id="prec-base">
+          <option value="min">Menor Preço MYP</option>
+          <option value="med">Preço Médio MYP</option>
+        </select>
+        <span>+</span>
+        <input type="number" id="prec-pct" value="0" step="1" style="width:55px;text-align:center;" />
+        <span>%</span>
+        <span class="muted">Piso R$:</span>
+        <input type="text" id="prec-piso" value="0,50" style="width:58px;text-align:right;" />
+        <span class="muted">Arred.:</span>
+        <select id="prec-arred">
+          <option value="10">R$ 0,10</option>
+          <option value="50">R$ 0,50</option>
+          <option value="100">R$ 1,00</option>
+          <option value="0">Exato</option>
+        </select>
+        <select id="prec-escopo">
+          <option value="sem_preco">Somente com estoque e SEM preço</option>
+          <option value="todos">Todas com estoque na coleção</option>
+        </select>
+        <button class="btn btn-amber" onclick="aplicarPrecificacaoLote()">Aplicar</button>
+      </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <input type="text" id="est-busca" placeholder="Buscar por código, nome, raridade ou observação (ex: Pasta 1)..." style="width:360px;" oninput="renderizarTabelaEstoque()" />
+        <label><input type="checkbox" id="flt-com-estoque" onchange="renderizarTabelaEstoque()" /> Só com estoque</label>
+        <label><input type="checkbox" id="flt-sem-preco" onchange="renderizarTabelaEstoque()" /> Só sem preço</label>
+        <label><input type="checkbox" id="flt-pendentes" onchange="renderizarTabelaEstoque()" /> Só pendentes MYP</label>
+        <span class="muted" id="est-resumo-filtro"></span>
+      </div>
+
+      <div class="table-wrap" id="est-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Carta</th>
+              <th>Idioma</th>
+              <th>Qualid.</th>
+              <th>Raridade</th>
+              <th>Status</th>
+              <th style="text-align:center;">Qtd</th>
+              <th class="num">Mín MYP</th>
+              <th class="num">Méd MYP</th>
+              <th class="num">Seu Preço</th>
+              <th>Observação (Pasta / Dano)</th>
+              <th>Sync</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="est-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- IMPORTAR MYP & YUGIPEDIA -->
+  <section id="tab-importar" class="tab">
+    <div class="card">
+      <h3 style="margin:0 0 8px 0;">Importar CSV (MYP Catálogo, Opções, Estoque ou Yugipedia Raridades)</h3>
+      <p class="muted" style="margin-top:0;">
+        Ordem recomendada: <strong>1) Catálogo MYP</strong> &rarr; <strong>2) Opções MYP</strong> &rarr; <strong>3) Yugipedia Raridades</strong> (abre reconciliação antes de gravar) &rarr; <strong>4) Estoque MYP</strong>.
+      </p>
+      <div class="row" style="margin-bottom:8px;">
+        <label class="muted">Coleção destino:</label>
+        <select id="imp-colecao-id" style="min-width:300px;"></select>
+        <input type="text" id="imp-slug" placeholder="Ou nome manual (nova coleção)" style="width:220px;" />
+      </div>
+      <div class="row">
+        <input type="file" id="imp-file" accept=".csv" />
+        <button class="btn" onclick="enviarCSV()">Importar / Analisar CSV</button>
+      </div>
+      <div id="imp-feedback" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- RECONCILIAÇÃO YUGIPEDIA -->
+    <div id="imp-yugi-card" class="card" style="display:none;">
+      <div class="row-between" style="margin-bottom:10px;">
+        <div class="row">
+          <h3 style="margin:0;">Reconciliação de Raridades (Yugipedia vs. MYP)</h3>
+          <span id="yugi-badges" class="row"></span>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="yugi-so-problemas" onchange="renderizarPreviewYugipedia()" /> Mostrar só Atenção / Sem Match</label>
+          <button class="btn btn-ghost btn-sm" onclick="marcarTodosYugi(true)">Marcar com match</button>
+          <button class="btn btn-ghost btn-sm" onclick="marcarTodosYugi(false)">Desmarcar todos</button>
+          <button class="btn btn-green" onclick="aplicarYugipediaConfirmado()">Confirmar e Aplicar no Banco</button>
+        </div>
+      </div>
+
+      <div id="yugi-nao-mapeadas-box" class="warn-box" style="display:none;"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Aplicar</th>
+              <th>Status</th>
+              <th>Carta MYP</th>
+              <th>Correspondência Yugipedia (editável)</th>
+              <th>Raridades Possíveis</th>
+              <th>Raridade Padrão</th>
+            </tr>
+          </thead>
+          <tbody id="imp-yugi-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CONCILIAÇÃO ESTOQUE MYP -->
+    <div id="imp-diff-card" class="card" style="display:none;">
+      <div class="row-between" style="margin-bottom:8px;">
+        <h3 style="margin:0;">Conciliação de Estoque (MYP vs. Local)</h3>
+        <div class="row">
+          <button class="btn btn-ghost btn-sm" onclick="marcarDiffs(true)">Marcar divergentes/novos</button>
+          <button class="btn btn-ghost btn-sm" onclick="marcarDiffs(false)">Desmarcar todos</button>
+          <button class="btn btn-green" onclick="aplicarConciliacao()">Aplicar selecionados no banco local</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Aplicar</th><th>Status</th><th>Código</th><th>Carta / Variante</th>
+              <th class="num">Local (Qtd / R$)</th><th class="num">MYP (Qtd / R$)</th><th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="imp-diff-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row-between" style="margin-bottom:8px;">
+        <h3 style="margin:0;">Histórico de Logs de Sincronização (MYP)</h3>
+        <button class="btn btn-ghost btn-sm" onclick="carregarSyncLogs()">Atualizar</button>
+      </div>
+      <div class="table-wrap" style="max-height:36vh;">
+        <table>
+          <thead>
+            <tr><th>Data/Hora</th><th>Coleção</th><th class="num">OK</th><th class="num">Pendentes</th><th class="num">Falhas</th><th>Detalhes (Não enviadas / Avisos)</th></tr>
+          </thead>
+          <tbody id="sync-logs-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VENDAS -->
+  <!-- VENDAS & CLIENTES -->
+  <section id="tab-vendas" class="tab">
+    <div class="subnav">
+      <button id="subbtn-nova" class="active" onclick="abrirSubTabVenda('nova', this)">+ Nova Venda</button>
+      <button id="subbtn-historico" onclick="abrirSubTabVenda('historico', this)">Histórico &amp; Pesquisa</button>
+      <button id="subbtn-clientes" onclick="abrirSubTabVenda('clientes', this)">Clientes</button>
+    </div>
+
+    <!-- SUB-ABA 1: NOVA VENDA (LARGURA TOTAL) -->
+    <div id="vsub-nova" class="subtab active">
+      <div class="card">
+        <h3 style="margin:0 0 10px 0;">Dados da Venda e Cliente</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <label>Data: <input type="date" id="v-data" /></label>
+          <label>Canal:
+            <select id="v-canal" onchange="alternarCanalVenda()">
+              <option value="MYP">MYP Cards</option>
+              <option value="PRESENCIAL">Presencial / Grupo</option>
+            </select>
+          </label>
+          <label>Forma Pgto:
+            <select id="v-forma-pgto">
+              <option value="PIX">PIX</option>
+              <option value="DINHEIRO">Dinheiro</option>
+              <option value="CARTAO">Cartão</option>
+              <option value="SALDO_MYP">Saldo MYP</option>
+              <option value="CONTA_TROCA">Conta / Troca</option>
+            </select>
+          </label>
+          <label>Status:
+            <select id="v-status-pgto">
+              <option value="PAGO">Pago</option>
+              <option value="PENDENTE">Pendente (Em conta)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row" style="background:var(--panel-2);padding:10px;border-radius:6px;border:1px solid var(--border);margin-bottom:12px;">
+          <label class="muted">Cliente:</label>
+          <select id="v-cliente-id" style="min-width:260px;" onchange="aoTrocarClienteVenda()"></select>
+          <button type="button" class="btn btn-purple btn-sm" onclick="abrirModalCliente(null, true)">+ Novo Cliente</button>
+          <input type="text" id="v-comprador" placeholder="Ou digite nome avulso..." style="width:220px;" />
+          <label id="v-salvar-cli-wrap" class="muted"><input type="checkbox" id="v-salvar-cli" checked /> Cadastrar cliente ao finalizar</label>
+          <span id="v-cliente-info" class="muted" style="font-size:11px;"></span>
+        </div>
+
+        <div class="row" style="margin-bottom:8px;">
+          <input type="text" id="v-busca" placeholder="Buscar carta em estoque por nome, código, coleção ou pasta..." style="flex:1;padding:8px 10px;font-size:13px;" oninput="buscarCartasVenda()" />
+        </div>
+        <div id="v-resultados" style="max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-bottom:12px;display:none;background:#0b1120;"></div>
+
+        <div class="table-wrap" style="max-height:36vh;margin-bottom:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Carta / Variante / Pasta</th>
+                <th style="text-align:center;">Qtd</th>
+                <th class="num">Unitário (R$)</th>
+                <th class="num">Subtotal</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="v-carrinho"></tbody>
+          </table>
+        </div>
+
+        <div id="v-campos-myp" style="background:var(--panel-2);padding:10px;border-radius:6px;margin-bottom:10px;border:1px solid var(--border);">
+          <div class="row">
+            <label>Taxa MYP %: <input type="number" id="v-taxa-pct" value="8" step="0.5" style="width:60px;" oninput="recalcularTaxaPct()" /></label>
+            <label>Taxa R$: <input type="text" id="v-taxa-rs" value="0,00" style="width:80px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+            <label>Frete recebido: <input type="text" id="v-frete-rec" value="0,00" style="width:80px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+            <label>Frete pago: <input type="text" id="v-frete-pago" value="0,00" style="width:80px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+            <label>Embalagem: <input type="text" id="v-emb" value="0,00" style="width:80px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+          </div>
+        </div>
+
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row">
+            <label>Desconto (R$): <input type="text" id="v-desconto" value="0,00" style="width:80px;text-align:right;" oninput="recalcularTaxaPct()" /></label>
+            <label><input type="checkbox" id="v-pendente-myp" /> Marcar cartas como pendentes para atualizar no MYP</label>
+          </div>
+          <input type="text" id="v-obs" placeholder="Observação da venda (ex: Descontar conta, entrega no sábado...)" style="width:360px;max-width:100%;" />
+        </div>
+
+        <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
+          <div id="v-resumo-valores" style="font-size:14px;font-weight:600;"></div>
+          <button class="btn btn-green" style="padding:8px 18px;font-size:13px;" onclick="salvarVenda()">Finalizar Venda</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUB-ABA 2: HISTÓRICO & PESQUISA (LARGURA TOTAL) -->
+    <div id="vsub-historico" class="subtab">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <h3 style="margin:0;">Pesquisa e Histórico de Vendas</h3>
+          <div class="row">
+            <button class="btn btn-ghost btn-sm" onclick="limparFiltrosVendas()">Limpar filtros</button>
+            <button class="btn btn-purple btn-sm" onclick="exportarVendasCSV()">Exportar CSV (Filtro atual)</button>
+          </div>
+        </div>
+
+        <div class="row" style="margin-bottom:10px;">
+          <input type="text" id="vf-q" placeholder="Pesquisar por cliente, carta, código, observação ou #ID..." style="width:310px;" oninput="carregarVendasDebounced()" />
+          <select id="vf-cliente" style="min-width:180px;" onchange="carregarVendas()"></select>
+          <select id="vf-canal" onchange="carregarVendas()">
+            <option value="">Todos os canais</option>
+            <option value="MYP">MYP Cards</option>
+            <option value="PRESENCIAL">Presencial</option>
+          </select>
+          <select id="vf-status" onchange="carregarVendas()">
+            <option value="">Todos pagamentos</option>
+            <option value="PAGO">Pago</option>
+            <option value="PENDENTE">Pendente (Em conta)</option>
+          </select>
+          <label class="muted">De: <input type="date" id="vf-ini" onchange="carregarVendas()" /></label>
+          <label class="muted">Até: <input type="date" id="vf-fim" onchange="carregarVendas()" /></label>
+        </div>
+
+        <div class="summary-strip" id="vf-resumo"></div>
+
+        <div class="table-wrap" style="max-height:58vh;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Data</th>
+                <th>Cliente</th>
+                <th>Canal</th>
+                <th>Pagamento</th>
+                <th>Itens / Observação</th>
+                <th class="num">Bruto</th>
+                <th class="num">Líquido</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="v-historico"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUB-ABA 3: CLIENTES (LARGURA TOTAL) -->
+    <div id="vsub-clientes" class="subtab">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row">
+            <h3 style="margin:0;">Cadastro de Clientes</h3>
+            <input type="text" id="cli-busca" placeholder="Buscar por nome, apelido MYP, WhatsApp ou cidade..." style="width:320px;" oninput="carregarClientes()" />
+          </div>
+          <button class="btn btn-green" onclick="abrirModalCliente(null, false)">+ Novo Cliente</button>
+        </div>
+        <div class="table-wrap" style="max-height:60vh;">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Apelido / MYP</th>
+                <th>WhatsApp / Contato</th>
+                <th>Cidade</th>
+                <th class="num">Compras</th>
+                <th class="num">Total Comprado</th>
+                <th class="num">A Receber</th>
+                <th>Última Compra</th>
+                <th>Observação</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="cli-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPRAS & DESPESAS -->
+  <section id="tab-financeiro" class="tab">
+    <div class="split-2">
+      <div class="card">
+        <h3 style="margin:0 0 10px 0;">Compras de Estoque (Selados / Lotes / Avulsas)</h3>
+        <div class="row" style="margin-bottom:8px;">
+          <input type="date" id="cp-data" />
+          <select id="cp-tipo">
+            <option value="SELADO">Produto Selado</option>
+            <option value="LOTE">Lote / Coleção</option>
+            <option value="AVULSA">Carta Avulsa</option>
+          </select>
+          <select id="cp-colecao" style="flex:1;"></select>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <input type="text" id="cp-desc" placeholder="Ex: 1x Display Coleção X" style="flex:1;" />
+          <input type="text" id="cp-val" placeholder="Valor R$" style="width:95px;" />
+          <button class="btn" onclick="salvarCompra()">Lançar</button>
+        </div>
+        <div class="table-wrap" style="max-height:45vh;">
+          <table>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Descrição / Coleção</th><th class="num">Valor</th><th></th></tr></thead>
+            <tbody id="cp-lista"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px 0;">Despesas Operacionais (Acessórios, Embalagens, MEI)</h3>
+        <div class="row" style="margin-bottom:8px;">
+          <input type="date" id="dp-data" />
+          <select id="dp-cat">
+            <option value="SLEEVES">Sleeves / Protetores</option>
+            <option value="TOPLOADER">Toploaders / Pastas</option>
+            <option value="EMBALAGEM">Envelopes / Etiquetas / Fita</option>
+            <option value="MEI_IMPOSTO">DAS MEI / Impostos</option>
+            <option value="OUTROS">Outros</option>
+          </select>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <input type="text" id="dp-desc" placeholder="Ex: 10 pacotes Sleeve Japanese Size" style="flex:1;" />
+          <input type="text" id="dp-val" placeholder="Valor R$" style="width:95px;" />
+          <button class="btn btn-amber" onclick="salvarDespesa()">Lançar</button>
+        </div>
+        <div class="table-wrap" style="max-height:45vh;">
+          <table>
+            <thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
+            <tbody id="dp-lista"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- MODAL NOVA VARIANTE -->
+<div class="modal-bg" id="modal-var">
+  <div class="modal">
+    <h3 style="margin:0 0 10px 0;">Adicionar Variante da Carta</h3>
+    <div id="mv-titulo" class="muted" style="margin-bottom:10px;"></div>
+    <input type="hidden" id="mv-cat-id" />
+    <div style="display:grid;gap:8px;">
+      <div class="row">
+        <select id="mv-idioma" style="width:90px;"></select>
+        <select id="mv-qualidade" style="flex:1;"></select>
+      </div>
+      <div class="row">
+        <select id="mv-raridade-sel" style="flex:1;"></select>
+        <select id="mv-status" style="width:105px;"></select>
+      </div>
+      <div class="row">
+        <input type="number" id="mv-qtd" value="1" min="0" style="width:80px;text-align:center;" />
+        <input type="text" id="mv-preco" placeholder="Preço R$ (opcional)" style="flex:1;" />
+      </div>
+      <input type="text" id="mv-obs" placeholder="Observação (ex: Pasta 2 - risco leve)" />
+    </div>
+    <div class="row-between" style="margin-top:12px;">
+      <button class="btn btn-ghost" onclick="fecharModalVar()">Cancelar</button>
+      <button class="btn btn-green" onclick="confirmarNovaVariante()">Salvar Variante</button>
+    </div>
+  </div>
+</div>
+<!-- MODAL CLIENTE -->
+<div class="modal-bg" id="modal-cliente">
+  <div class="modal">
+    <h3 id="mc-titulo" style="margin:0 0 10px 0;">Novo Cliente</h3>
+    <input type="hidden" id="mc-id" />
+    <div style="display:grid;gap:8px;">
+      <input type="text" id="mc-nome" placeholder="Nome do cliente *" />
+      <input type="text" id="mc-apelido" placeholder="Apelido / Usuário no MYP (opcional)" />
+      <input type="text" id="mc-whats" placeholder="WhatsApp / Telefone (opcional)" />
+      <input type="text" id="mc-cidade" placeholder="Cidade (ex: Doutor Maurício Cardoso, Santa Rosa...)" />
+      <textarea id="mc-obs" rows="3" placeholder="Observações (preferência de deck, envio, conta...)"></textarea>
+    </div>
+    <div class="row-between" style="margin-top:12px;">
+      <button class="btn btn-ghost" onclick="fecharModalCliente()">Cancelar</button>
+      <button class="btn btn-green" onclick="salvarClienteModal()">Salvar Cliente</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETALHES DA VENDA -->
+<div class="modal-bg" id="modal-venda-detalhe">
+  <div class="modal modal-lg">
+    <div class="row-between" style="margin-bottom:10px;">
+      <h3 id="vd-titulo" style="margin:0;">Detalhes da Venda</h3>
+      <button class="btn btn-ghost btn-sm" onclick="fecharModalVendaDetalhe()">Fechar</button>
+    </div>
+    <div id="vd-conteudo"></div>
+  </div>
+</div>
+
+<datalist id="dl-idiomas"></datalist>
+<datalist id="dl-qualidades"></datalist>
+<datalist id="dl-raridades"></datalist>
+<div class="toast" id="toast"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

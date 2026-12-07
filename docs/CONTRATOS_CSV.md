@@ -1,0 +1,40 @@
+# Contratos de CSV — Controle YGO <-> Violentmonkey
+
+Todos os CSVs usam separador `;`, encoding `UTF-8 com BOM (\ufeff)` e preço com vírgula decimal (`12,50`).
+
+## 1. Catálogo da Coleção (MYP v1.6 -> App)
+- **Arquivo:** `mypcards_<colecao>_<YYYY-MM-DD>.csv`
+- **Detecção:** cabeçalho contém `idproduto`, `codigo`, `nome` (sem `idestoque`/`quantidade_cadastrada`).
+- **Colunas:** `idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco`
+- **Regra:** atualiza cotações (`min_preco`, `med_preco`, `qtd_mercado`) sem sobrescrever quantidades ou preços locais.
+
+## 2. Opções de Dropdown (MYP v1.6 -> App)
+- **Arquivo:** `mypcards_<colecao>_opcoes_<YYYY-MM-DD>.csv`
+- **Detecção:** contém `idiomas`, `qualidades`, `raridades`.
+- **Colunas:** `idiomas;qualidades;raridades;status`
+
+## 3. Estoque Cadastrado (MYP v1.6 -> App)
+- **Arquivo:** `mypcards_<colecao>_estoque_<YYYY-MM-DD>.csv`
+- **Detecção:** contém `quantidade_cadastrada` ou `idestoque`.
+- **Colunas:** `idestoque;idproduto;codigo;nome;idioma;qualidade;raridade;status;quantidade_cadastrada;preco_cadastrado;min_preco_tela;med_preco_tela`
+- **Regra:** gera `ESTOQUE_DIFF` com match em 4 níveis (nunca troca variantes quando `idestoque` muda).
+
+## 4. Raridades e Variantes (Yugipedia v1.1 -> App)
+- **Arquivo:** `yugipedia_<set>_<YYYY-MM-DD>.csv`
+- **Detecção:** contém `yugipedia_card_number` (ou `card number` + `rarity`).
+- **Colunas:** `yugipedia_card_number;name;rarities` (múltiplas raridades separadas por `|`).
+- **Regra:** gera `YUGIPEDIA_PREVIEW`, separando sufixos MYP (`P1`, `P2`, `A`) via tags de nome (`Extended Art`, `Alt Art`, `Overframe`).
+
+## 5. Upload em Lote (App -> MYP v1.6)
+- **Arquivo:** `upload_myp_<colecao>_<modo>_<YYYY-MM-DD>.csv`
+- **Colunas:** `item_id_local;idestoque;idproduto;codigo;nome;idioma;qualidade;raridade;status;quantidade;preco;acao`
+- **`acao`:** `ATUALIZAR` (qtd > 0 e preço > 0) ou `ZERAR` (qtd = 0 para itens com `ja_no_myp = 1`).
+- **Trava anti-sobrescrita (v1.6):** linhas sem `idestoque` nunca sobrescrevem outra variante já ocupada na tela.
+
+## 6. Log de Confirmação (MYP v1.6 -> App)
+- **Arquivo:** `log_sync_myp_<colecao>_<YYYY-MM-DD>_<HHMMSS>.csv`
+- **Detecção:** contém `sync_resultado`.
+- **Colunas:** `item_id_local;idestoque_final;idproduto;codigo;nome;idioma;qualidade;raridade;status;quantidade;preco;acao;sync_resultado;detalhe`
+- **Valores de `sync_resultado`:**
+  - Sucesso (`sincronizado_myp = 1`): `OK`, `IGNORADA_JA_ZERADA`
+  - Pendente/Falha (`sincronizado_myp = 0`): `BLOQUEADO_OUTRA_VARIANTE_NA_TELA`, `NAO_ENCONTRADA_VARIANTE_EXTRA`, `NAO_ENCONTRADA`, `ID_ESTOQUE_NAO_ENCONTRADO`, `FALHA_SALVAMENTO`, `IGNORADA_SEM_QTD`, `IGNORADA_QTD_INVALIDA`, `IGNORADA_SEM_PRECO`
