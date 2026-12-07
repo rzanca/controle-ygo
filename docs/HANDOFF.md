@@ -10,9 +10,10 @@
 - Estoque por coleção com dropdowns (`idioma`, `qualidade`, `raridade`, `status`), precificação em lote e observação por carta.
 - Vendas com sub-abas (Nova Venda, Histórico com filtros + export CSV + WhatsApp, Clientes), desconto, forma e status de pagamento (`PAGO` / `PENDENTE`).
 - Financeiro (Compras de selados, Despesas operacionais, Dashboard CNPJ/ROI).
+- **REF-01 concluída:** `app.py` fatiado em `schemas.py`, `services/` (`myp_diff.py`, `yugipedia_match.py`, `precificacao.py`) e `routers/` (`colecoes.py`, `importacao.py`, `estoque.py`, `clientes.py`, `vendas.py`, `financeiro.py`).
 
 ## Gargalo atual (motivo da Fase 2)
-- `app.py` e `static/app.js` estão monolíticos; fatiar antes de implementar features da V2 para reduzir consumo de tokens no Antigravity.
+- `static/app.js` ainda está monolítico; fatiar antes de implementar features da V2 para reduzir consumo de tokens no Antigravity.
 
 ## Próxima tarefa imediata
-- **REF-01:** Fatiar `app.py` em `schemas.py` + `services/` + `routers/` usando `docs/PROMPT_REF01.md`.
+- **REF-02:** Extrair `static/styles.css` do `index.html` e dividir `static/app.js` em `static/js/*.js` (ES Modules).

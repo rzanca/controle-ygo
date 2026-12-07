@@ -1,0 +1,123 @@
+from typing import Optional
+
+from pydantic import BaseModel
+
+
+class EstoqueUpdate(BaseModel):
+    idioma: Optional[str] = None
+    qualidade: Optional[str] = None
+    raridade: Optional[str] = None
+    status: Optional[str] = None
+    quantidade: Optional[int] = None
+    preco_venda_centavos: Optional[int] = None
+    limpar_preco: bool = False
+    observacao: Optional[str] = None
+
+
+class NovaVariante(BaseModel):
+    catalogo_id: int
+    idioma: str = ""
+    qualidade: str = ""
+    raridade: str = ""
+    status: str = ""
+    quantidade: int = 0
+    preco_venda_centavos: Optional[int] = None
+    observacao: str = ""
+
+
+class PrecificacaoLote(BaseModel):
+    base: str = "min"
+    percentual: float = 0.0
+    piso_centavos: int = 50
+    arredondamento_centavos: int = 10
+    escopo: str = "sem_preco"
+
+
+class AplicarConciliacaoItem(BaseModel):
+    acao: str
+    estoque_item_id: Optional[int] = None
+    idestoque_myp: str = ""
+    idproduto: str = ""
+    codigo: str = ""
+    nome: str = ""
+    idioma: str = ""
+    qualidade: str = ""
+    raridade: str = ""
+    status: str = ""
+    quantidade: int = 0
+    preco_centavos: Optional[int] = None
+    min_preco_centavos: Optional[int] = None
+    med_preco_centavos: Optional[int] = None
+
+
+class AplicarConciliacaoPayload(BaseModel):
+    colecao_id: int
+    itens: list[AplicarConciliacaoItem]
+
+
+class AplicarYugipediaItem(BaseModel):
+    catalogo_id: int
+    raridade_padrao: str
+    raridades_possiveis: list[str]
+    atualizar_linhas_estoque: bool = True
+
+
+class AplicarYugipediaPayload(BaseModel):
+    colecao_id: int
+    itens: list[AplicarYugipediaItem]
+
+
+class CompraCreate(BaseModel):
+    data: str
+    tipo: str
+    descricao: str
+    colecao_id: Optional[int] = None
+    valor_total_centavos: int
+    observacao: str = ""
+
+
+class DespesaCreate(BaseModel):
+    data: str
+    categoria: str
+    descricao: str
+    valor_centavos: int
+
+
+class ClienteIn(BaseModel):
+    nome: str
+    apelido_myp: str = ""
+    whatsapp: str = ""
+    cidade: str = ""
+    observacao: str = ""
+
+
+class VendaItemIn(BaseModel):
+    estoque_item_id: int
+    quantidade: int
+    preco_unitario_centavos: int
+
+
+class VendaCreate(BaseModel):
+    data: str
+    canal: str
+    cliente_id: Optional[int] = None
+    comprador: str = ""
+    salvar_cliente_novo: bool = False
+    desconto_centavos: int = 0
+    forma_pagamento: str = "PIX"
+    status_pagamento: str = "PAGO"
+    taxa_myp_centavos: int = 0
+    frete_recebido_centavos: int = 0
+    frete_custo_real_centavos: int = 0
+    custo_embalagem_centavos: int = 0
+    observacao: str = ""
+    marcar_pendente_myp: bool = True
+    itens: list[VendaItemIn]
+
+
+class VendaUpdate(BaseModel):
+    status_pagamento: Optional[str] = None
+    forma_pagamento: Optional[str] = None
+    observacao: Optional[str] = None
+    cliente_id: Optional[int] = None
+    comprador: Optional[str] = None

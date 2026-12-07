@@ -1,5 +1,5 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-07 16:29 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-07 16:49 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`catalogo_cartas`**: id:INTEGER, colecao_id:INTEGER, idproduto:TEXT, codigo:TEXT, nome:TEXT, qtd_mercado:INTEGER, min_preco_centavos:INTEGER, med_preco_centavos:INTEGER, raridades_possiveis_json:TEXT, atualizado_em:TEXT
@@ -13,60 +13,78 @@ _Gerado automaticamente em 2026-12-07 16:29 por `scripts/build_context.py`._
 - **`vendas`**: id:INTEGER, data:TEXT, canal:TEXT, comprador:TEXT, subtotal_cartas_centavos:INTEGER, taxa_myp_centavos:INTEGER, frete_recebido_centavos:INTEGER, frete_custo_real_centavos:INTEGER, custo_embalagem_centavos:INTEGER, liquido_centavos:INTEGER, observacao:TEXT, cliente_id:INTEGER, desconto_centavos:INTEGER, forma_pagamento:TEXT, status_pagamento:TEXT
 
 ## Rotas FastAPI
-### `app.py` (1752 linhas)
-- `GET /` -> `index()` (L197)
-- `GET /api/backup` -> `baixar_backup()` (L202)
-- `GET /api/colecoes` -> `listar_colecoes()` (L216)
-- `POST /api/importar/csv` -> `importar_csv()` (L410)
-- `POST /api/importar/yugipedia/aplicar` -> `aplicar_yugipedia()` (L828)
-- `POST /api/importar/estoque/aplicar` -> `aplicar_conciliacao()` (L861)
-- `GET /api/colecoes/{colecao_id}/itens` -> `listar_itens_colecao()` (L940)
-- `POST /api/estoque` -> `criar_variante()` (L986)
-- `PATCH /api/estoque/{item_id}` -> `atualizar_estoque()` (L1004)
-- `DELETE /api/estoque/{item_id}` -> `deletar_variante()` (L1058)
-- `POST /api/colecoes/{colecao_id}/precificar-lote` -> `precificar_lote()` (L1071)
-- `GET /api/colecoes/{colecao_id}/exportar-myp` -> `exportar_myp()` (L1115)
-- `POST /api/colecoes/{colecao_id}/marcar-sincronizado` -> `marcar_sincronizado()` (L1171)
-- `GET /api/sync-logs` -> `listar_sync_logs()` (L1190)
-- `GET /api/estoque/busca` -> `buscar_estoque_disponivel()` (L1209)
-- `GET /api/clientes` -> `listar_clientes()` (L1233)
-- `POST /api/clientes` -> `criar_cliente()` (L1261)
-- `PATCH /api/clientes/{cliente_id}` -> `atualizar_cliente()` (L1278)
-- `DELETE /api/clientes/{cliente_id}` -> `excluir_cliente()` (L1300)
-- `GET /api/vendas` -> `listar_vendas()` (L1397)
-- `GET /api/vendas/exportar-csv` -> `exportar_vendas_csv()` (L1411)
-- `POST /api/vendas` -> `criar_venda()` (L1459)
-- `PATCH /api/vendas/{venda_id}` -> `atualizar_venda()` (L1554)
-- `DELETE /api/vendas/{venda_id}` -> `excluir_venda()` (L1594)
-- `GET /api/compras` -> `listar_compras()` (L1614)
-- `POST /api/compras` -> `criar_compra()` (L1628)
-- `DELETE /api/compras/{compra_id}` -> `excluir_compra()` (L1638)
-- `GET /api/despesas` -> `listar_despesas()` (L1645)
-- `POST /api/despesas` -> `criar_despesa()` (L1652)
-- `DELETE /api/despesas/{despesa_id}` -> `excluir_despesa()` (L1662)
-- `GET /api/dashboard` -> `dashboard()` (L1671)
+### `app.py` (42 linhas)
+- `GET /` -> `index()` (L25)
+- `GET /api/backup` -> `baixar_backup()` (L30)
+### `routers/clientes.py` (81 linhas)
+- `GET /api/clientes` -> `listar_clientes()` (L11)
+- `POST /api/clientes` -> `criar_cliente()` (L39)
+- `PATCH /api/clientes/{cliente_id}` -> `atualizar_cliente()` (L56)
+- `DELETE /api/clientes/{cliente_id}` -> `excluir_cliente()` (L78)
+### `routers/colecoes.py` (179 linhas)
+- `GET /api/colecoes` -> `listar_colecoes()` (L16)
+- `GET /api/colecoes/{colecao_id}/itens` -> `listar_itens_colecao()` (L41)
+- `GET /api/colecoes/{colecao_id}/exportar-myp` -> `exportar_myp()` (L87)
+- `POST /api/colecoes/{colecao_id}/marcar-sincronizado` -> `marcar_sincronizado()` (L143)
+- `GET /api/sync-logs` -> `listar_sync_logs()` (L163)
+### `routers/estoque.py` (121 linhas)
+- `POST /api/estoque` -> `criar_variante()` (L12)
+- `PATCH /api/estoque/{item_id}` -> `atualizar_estoque()` (L30)
+- `DELETE /api/estoque/{item_id}` -> `deletar_variante()` (L84)
+- `POST /api/colecoes/{colecao_id}/precificar-lote` -> `precificar_lote()` (L97)
+- `GET /api/estoque/busca` -> `buscar_estoque_disponivel()` (L103)
+### `routers/financeiro.py` (146 linhas)
+- `GET /api/compras` -> `listar_compras()` (L10)
+- `POST /api/compras` -> `criar_compra()` (L24)
+- `DELETE /api/compras/{compra_id}` -> `excluir_compra()` (L34)
+- `GET /api/despesas` -> `listar_despesas()` (L41)
+- `POST /api/despesas` -> `criar_despesa()` (L48)
+- `DELETE /api/despesas/{despesa_id}` -> `excluir_despesa()` (L58)
+- `GET /api/dashboard` -> `dashboard()` (L65)
+### `routers/importacao.py` (412 linhas)
+- `POST /api/importar/csv` -> `importar_csv()` (L160)
+- `POST /api/importar/yugipedia/aplicar` -> `aplicar_yugipedia()` (L306)
+- `POST /api/importar/estoque/aplicar` -> `aplicar_conciliacao()` (L339)
+### `routers/vendas.py` (315 linhas)
+- `GET /api/vendas` -> `listar_vendas()` (L104)
+- `GET /api/vendas/exportar-csv` -> `exportar_vendas_csv()` (L118)
+- `POST /api/vendas` -> `criar_venda()` (L166)
+- `PATCH /api/vendas/{venda_id}` -> `atualizar_venda()` (L261)
+- `DELETE /api/vendas/{venda_id}` -> `excluir_venda()` (L301)
 
 ## Modelos / Classes Python
-### `app.py`
-- `EstoqueUpdate` (BaseModel) L75: idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, limpar_preco, observacao
-- `NovaVariante` (BaseModel) L86: catalogo_id, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, observacao
-- `PrecificacaoLote` (BaseModel) L97: base, percentual, piso_centavos, arredondamento_centavos, escopo
-- `AplicarConciliacaoItem` (BaseModel) L105: acao, estoque_item_id, idestoque_myp, idproduto, codigo, nome, idioma, qualidade, raridade, status, quantidade, preco_centavos
-- `AplicarConciliacaoPayload` (BaseModel) L122: colecao_id, itens
-- `AplicarYugipediaItem` (BaseModel) L127: catalogo_id, raridade_padrao, raridades_possiveis, atualizar_linhas_estoque
-- `AplicarYugipediaPayload` (BaseModel) L134: colecao_id, itens
-- `CompraCreate` (BaseModel) L139: data, tipo, descricao, colecao_id, valor_total_centavos, observacao
-- `DespesaCreate` (BaseModel) L148: data, categoria, descricao, valor_centavos
-- `ClienteIn` (BaseModel) L154: nome, apelido_myp, whatsapp, cidade, observacao
-- `VendaItemIn` (BaseModel) L162: estoque_item_id, quantidade, preco_unitario_centavos
-- `VendaCreate` (BaseModel) L168: data, canal, cliente_id, comprador, salvar_cliente_novo, desconto_centavos, forma_pagamento, status_pagamento, taxa_myp_centavos, frete_recebido_centavos, frete_custo_real_centavos, custo_embalagem_centavos
-- `VendaUpdate` (BaseModel) L186: status_pagamento, forma_pagamento, observacao, cliente_id, comprador
+### `schemas.py`
+- `EstoqueUpdate` (BaseModel) L6: idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, limpar_preco, observacao
+- `NovaVariante` (BaseModel) L17: catalogo_id, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, observacao
+- `PrecificacaoLote` (BaseModel) L28: base, percentual, piso_centavos, arredondamento_centavos, escopo
+- `AplicarConciliacaoItem` (BaseModel) L36: acao, estoque_item_id, idestoque_myp, idproduto, codigo, nome, idioma, qualidade, raridade, status, quantidade, preco_centavos
+- `AplicarConciliacaoPayload` (BaseModel) L53: colecao_id, itens
+- `AplicarYugipediaItem` (BaseModel) L58: catalogo_id, raridade_padrao, raridades_possiveis, atualizar_linhas_estoque
+- `AplicarYugipediaPayload` (BaseModel) L65: colecao_id, itens
+- `CompraCreate` (BaseModel) L70: data, tipo, descricao, colecao_id, valor_total_centavos, observacao
+- `DespesaCreate` (BaseModel) L79: data, categoria, descricao, valor_centavos
+- `ClienteIn` (BaseModel) L86: nome, apelido_myp, whatsapp, cidade, observacao
+- `VendaItemIn` (BaseModel) L94: estoque_item_id, quantidade, preco_unitario_centavos
+- `VendaCreate` (BaseModel) L100: data, canal, cliente_id, comprador, salvar_cliente_novo, desconto_centavos, forma_pagamento, status_pagamento, taxa_myp_centavos, frete_recebido_centavos, frete_custo_real_centavos, custo_embalagem_centavos
+- `VendaUpdate` (BaseModel) L118: status_pagamento, forma_pagamento, observacao, cliente_id, comprador
 
 ## Funções Auxiliares Python
-### `app.py` (1752 linhas)
-- `global_exception_handler(request, exc)` (L37), `agora_iso()` (L41), `ler_csv_upload(raw_bytes)` (L45), `garantir_colecao(conn, slug, nome_exibicao)` (L60), `analisar_yugipedia_preview(conn, col_id, col_slug, opcoes_json, registros)` (L240), `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L1308)
+### `app.py` (42 linhas)
+- `global_exception_handler(request, exc)` (L20)
 ### `database.py` (308 linhas)
 - `get_conn()` (L10), `init_db()` (L17), `parse_centavos(valor)` (L168), `parse_int(valor, default)` (L190), `format_csv_preco(centavos)` (L202), `extrair_slug_colecao(filename)` (L208), `normalizar_texto(texto)` (L216), `normalizar_codigo_carta(codigo)` (L221), `extrair_tags_variante(nome)` (L243), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L290)
+### `routers/importacao.py` (412 linhas)
+- `_ler_csv_upload(raw_bytes)` (L16), `_garantir_colecao(conn, slug, nome_exibicao)` (L31), `_processar_sync_log(registros, col_id_forcado, slug)` (L43)
+### `routers/vendas.py` (315 linhas)
+- `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L15)
+### `services/__init__.py` (6 linhas)
+- `agora_iso()` (L4)
+### `services/myp_diff.py` (170 linhas)
+- `_mesma_variante(loc, csv_it)` (L4), `gerar_diff_estoque_myp(conn, col_id, col_slug, registros)` (L13)
+### `services/precificacao.py` (47 linhas)
+- `aplicar_precificacao_lote(conn, colecao_id, body)` (L7)
+### `services/yugipedia_match.py` (174 linhas)
+- `analisar_yugipedia_preview(conn, col_id, col_slug, opcoes_json, registros)` (L7)
 
 ## JavaScript & Userscripts
 ### `static/app.js` (1395 linhas)

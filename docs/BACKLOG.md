@@ -1,7 +1,7 @@
 # BACKLOG — Controle YGO + MYP
 
 ## Fase 2 — Refatoração Modular (prioridade imediata)
-- [ ] **REF-01:** Extrair `schemas.py`, `services/` (`myp_diff.py`, `yugipedia_match.py`, `precificacao.py`) e `routers/` (`colecoes.py`, `importacao.py`, `estoque.py`, `vendas.py`, `clientes.py`, `financeiro.py`) mantendo todas as rotas `/api/*` e passando `verify_ygo.ps1`.
+- [x] **REF-01:** Extrair `schemas.py`, `services/` (`myp_diff.py`, `yugipedia_match.py`, `precificacao.py`) e `routers/` (`colecoes.py`, `importacao.py`, `estoque.py`, `vendas.py`, `clientes.py`, `financeiro.py`) mantendo todas as rotas `/api/*` e passando `verify_ygo.ps1`.
 - [ ] **REF-02:** Extrair `static/styles.css` do `index.html` e dividir `static/app.js` em `static/js/*.js` (ES Modules) sem quebrar handlers da interface.
 - [ ] **REF-03:** Ampliar suíte de testes (`test_reconciliacao.py` e `test_vendas_caixa.py`) cobrindo exportação CSV de vendas, filtros de histórico e edge cases de `ZERAR`.
 

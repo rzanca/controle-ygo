@@ -1,0 +1,179 @@
+import csv
+import io
+import json
+from datetime import datetime
+
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import StreamingResponse
+
+import database
+from services import agora_iso
+
+router = APIRouter()
+
+
+@router.get("/api/colecoes")
+def listar_colecoes():
+    with database.get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                c.id,
+                c.nome_slug,
+                c.nome_exibicao,
+                c.ultima_cotacao_em,
+                COUNT(DISTINCT cat.id) AS total_catalogo,
+                COALESCE(SUM(CASE WHEN e.quantidade > 0 THEN e.quantidade ELSE 0 END), 0) AS total_unidades,
+                COALESCE(SUM(CASE WHEN e.quantidade > 0 AND (e.preco_venda_centavos IS NULL OR e.preco_venda_centavos <= 0) THEN 1 ELSE 0 END), 0) AS sem_preco,
+                COALESCE(SUM(CASE WHEN e.sincronizado_myp = 0 AND (e.quantidade > 0 OR e.ja_no_myp = 1) THEN 1 ELSE 0 END), 0) AS pendentes_sync,
+                COALESCE(SUM(CASE WHEN e.quantidade > 0 AND e.preco_venda_centavos > 0 THEN e.quantidade * e.preco_venda_centavos ELSE 0 END), 0) AS valor_estoque_centavos
+            FROM colecoes c
+            LEFT JOIN catalogo_cartas cat ON cat.colecao_id = c.id
+            LEFT JOIN estoque_itens e ON e.catalogo_id = cat.id
+            GROUP BY c.id
+            ORDER BY c.nome_exibicao ASC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+@router.get("/api/colecoes/{colecao_id}/itens")
+def listar_itens_colecao(colecao_id: int):
+    with database.get_conn() as conn:
+        col = conn.execute("SELECT * FROM colecoes WHERE id = ?", (colecao_id,)).fetchone()
+        if not col:
+            raise HTTPException(404, "Coleção não encontrada.")
+        itens = conn.execute(
+            """
+            SELECT
+                e.id,
+                e.catalogo_id,
+                e.idestoque_myp,
+                e.idioma,
+                e.qualidade,
+                e.raridade,
+                e.status,
+                e.quantidade,
+                e.preco_venda_centavos,
+                e.observacao,
+                e.precificado_auto,
+                e.ja_no_myp,
+                e.sincronizado_myp,
+                cat.idproduto,
+                cat.codigo,
+                cat.nome,
+                cat.qtd_mercado,
+                cat.min_preco_centavos,
+                cat.med_preco_centavos,
+                cat.raridades_possiveis_json
+            FROM estoque_itens e
+            JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+            WHERE cat.colecao_id = ?
+            ORDER BY cat.codigo ASC, e.id ASC
+            """,
+            (colecao_id,),
+        ).fetchall()
+        col_dict = dict(col)
+        col_dict["opcoes"] = json.loads(col_dict.get("opcoes_json") or "{}")
+        itens_out = []
+        for r in itens:
+            d = dict(r)
+            d["raridades_possiveis"] = json.loads(d.pop("raridades_possiveis_json", "[]") or "[]")
+            itens_out.append(d)
+        return {"colecao": col_dict, "itens": itens_out}
+
+
+@router.get("/api/colecoes/{colecao_id}/exportar-myp")
+def exportar_myp(colecao_id: int, modo: str = Query("pendentes")):
+    with database.get_conn() as conn:
+        col = conn.execute("SELECT nome_slug FROM colecoes WHERE id = ?", (colecao_id,)).fetchone()
+        if not col:
+            raise HTTPException(404, "Coleção não encontrada.")
+
+        if modo == "todos":
+            where = "cat.colecao_id = ? AND ((e.quantidade > 0 AND e.preco_venda_centavos > 0) OR (e.quantidade = 0 AND e.ja_no_myp = 1 AND e.sincronizado_myp = 0))"
+        else:
+            where = "cat.colecao_id = ? AND e.sincronizado_myp = 0 AND ((e.quantidade > 0 AND e.preco_venda_centavos > 0) OR (e.quantidade = 0 AND e.ja_no_myp = 1))"
+
+        rows = conn.execute(
+            f"""
+            SELECT e.*, cat.idproduto, cat.codigo, cat.nome
+            FROM estoque_itens e
+            JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+            WHERE {where}
+            ORDER BY cat.codigo ASC, e.id ASC
+            """,
+            (colecao_id,),
+        ).fetchall()
+
+        if not rows:
+            raise HTTPException(400, "Nenhum item pronto para exportação neste modo (verifique se há cartas sem preço definido).")
+
+        buf = io.StringIO()
+        buf.write("\ufeff")
+        writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+        writer.writerow(["item_id_local", "idestoque", "idproduto", "codigo", "nome", "idioma", "qualidade", "raridade", "status", "quantidade", "preco", "acao"])
+        for r in rows:
+            acao = "ZERAR" if r["quantidade"] == 0 else "ATUALIZAR"
+            writer.writerow([
+                r["id"],
+                r["idestoque_myp"] or "",
+                r["idproduto"],
+                r["codigo"],
+                r["nome"],
+                r["idioma"],
+                r["qualidade"],
+                r["raridade"],
+                r["status"],
+                r["quantidade"],
+                "" if acao == "ZERAR" else database.format_csv_preco(r["preco_venda_centavos"]),
+                acao,
+            ])
+
+        data_str = datetime.now().strftime("%Y-%m-%d")
+        filename = f"upload_myp_{col['nome_slug']}_{modo}_{data_str}.csv"
+        return StreamingResponse(
+            iter([buf.getvalue().encode("utf-8")]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+
+@router.post("/api/colecoes/{colecao_id}/marcar-sincronizado")
+def marcar_sincronizado(colecao_id: int):
+    agora = agora_iso()
+    with database.get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE estoque_itens
+            SET ja_no_myp = CASE WHEN quantidade > 0 THEN 1 ELSE 0 END,
+                idestoque_myp = CASE WHEN quantidade = 0 THEN '' ELSE idestoque_myp END,
+                sincronizado_myp = 1,
+                atualizado_em = ?
+            WHERE catalogo_id IN (SELECT id FROM catalogo_cartas WHERE colecao_id = ?)
+              AND sincronizado_myp = 0
+              AND ((quantidade > 0 AND preco_venda_centavos > 0) OR quantidade = 0)
+            """,
+            (agora, colecao_id),
+        )
+    return {"ok": True}
+
+
+@router.get("/api/sync-logs")
+def listar_sync_logs():
+    with database.get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT s.*, c.nome_exibicao AS colecao_nome
+            FROM sync_logs s
+            LEFT JOIN colecoes c ON c.id = s.colecao_id
+            ORDER BY s.id DESC
+            LIMIT 30
+            """
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["detalhes"] = json.loads(d.pop("detalhes_json", "[]") or "[]")
+            out.append(d)
+        return out

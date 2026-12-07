@@ -1,0 +1,412 @@
+import csv
+import io
+import json
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+
+import database
+from schemas import AplicarConciliacaoPayload, AplicarYugipediaPayload
+from services import agora_iso
+from services.myp_diff import gerar_diff_estoque_myp
+from services.yugipedia_match import analisar_yugipedia_preview
+
+router = APIRouter()
+
+
+def _ler_csv_upload(raw_bytes: bytes) -> tuple[list[str], list[dict]]:
+    texto = raw_bytes.decode("utf-8-sig", errors="replace")
+    linhas = [l for l in texto.splitlines() if l.strip()]
+    if not linhas:
+        return [], []
+    sep = ";" if ";" in linhas[0] else ","
+    reader = csv.DictReader(io.StringIO("\n".join(linhas)), delimiter=sep)
+    headers = [(h or "").strip().lower() for h in (reader.fieldnames or [])]
+    registros = []
+    for row in reader:
+        norm = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+        registros.append(norm)
+    return headers, registros
+
+
+def _garantir_colecao(conn, slug: str, nome_exibicao: str | None = None) -> int:
+    row = conn.execute("SELECT id FROM colecoes WHERE nome_slug = ?", (slug,)).fetchone()
+    if row:
+        return row["id"]
+    exib = (nome_exibicao or slug.replace("_", " ")).strip()
+    cur = conn.execute(
+        "INSERT INTO colecoes (nome_slug, nome_exibicao, ultima_cotacao_em) VALUES (?, ?, ?)",
+        (slug, exib, agora_iso()),
+    )
+    return cur.lastrowid
+
+
+def _processar_sync_log(registros: list[dict], col_id_forcado: int | None, slug: str) -> dict:
+    agora = agora_iso()
+    total_ok = 0
+    total_falhas = 0
+    total_pendentes = 0
+    detalhes = []
+    col_id_detectada = col_id_forcado
+    col_slug_detectada = slug
+
+    with database.get_conn() as conn:
+        if col_id_detectada:
+            rc = conn.execute("SELECT id, nome_slug FROM colecoes WHERE id = ?", (col_id_detectada,)).fetchone()
+            if rc:
+                col_slug_detectada = rc["nome_slug"]
+
+        for reg in registros:
+            resultado = (reg.get("sync_resultado") or "").strip().upper()
+            item_id_str = (reg.get("item_id_local") or "").strip()
+            id_est_final = (reg.get("idestoque_final") or reg.get("idestoque") or "").strip()
+            id_prod = (reg.get("idproduto") or "").strip()
+            acao = (reg.get("acao") or "").strip().upper()
+            qtd = database.parse_int(reg.get("quantidade"), 0)
+
+            item_row = None
+            if item_id_str.isdigit():
+                item_row = conn.execute(
+                    """
+                    SELECT e.*, cat.colecao_id, c.nome_slug
+                    FROM estoque_itens e
+                    JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+                    JOIN colecoes c ON c.id = cat.colecao_id
+                    WHERE e.id = ?
+                    """,
+                    (int(item_id_str),),
+                ).fetchone()
+
+            if not item_row and col_id_detectada and id_prod:
+                item_row = conn.execute(
+                    """
+                    SELECT e.*, cat.colecao_id, c.nome_slug
+                    FROM estoque_itens e
+                    JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+                    JOIN colecoes c ON c.id = cat.colecao_id
+                    WHERE cat.colecao_id = ? AND cat.idproduto = ?
+                      AND LOWER(e.idioma) = LOWER(?) AND LOWER(e.qualidade) = LOWER(?) AND LOWER(e.raridade) = LOWER(?)
+                    LIMIT 1
+                    """,
+                    (col_id_detectada, id_prod, reg.get("idioma", ""), reg.get("qualidade", ""), reg.get("raridade", "")),
+                ).fetchone()
+
+            if item_row and not col_id_detectada:
+                col_id_detectada = item_row["colecao_id"]
+                col_slug_detectada = item_row["nome_slug"]
+
+            eh_sucesso = resultado in ("OK", "IGNORADA_JA_ZERADA")
+
+            if eh_sucesso:
+                total_ok += 1
+                if item_row:
+                    eh_zero = (acao == "ZERAR") or (qtd == 0)
+                    novo_id_est = "" if eh_zero else (id_est_final or item_row["idestoque_myp"] or "")
+                    conn.execute(
+                        """
+                        UPDATE estoque_itens
+                        SET sincronizado_myp = 1,
+                            ja_no_myp = ?,
+                            idestoque_myp = ?,
+                            atualizado_em = ?
+                        WHERE id = ?
+                        """,
+                        (0 if eh_zero else 1, novo_id_est, agora, item_row["id"]),
+                    )
+            else:
+                if resultado == "FALHA_SALVAMENTO":
+                    total_falhas += 1
+                else:
+                    total_pendentes += 1
+                if item_row:
+                    conn.execute(
+                        "UPDATE estoque_itens SET sincronizado_myp = 0, atualizado_em = ? WHERE id = ?",
+                        (agora, item_row["id"]),
+                    )
+
+            detalhes.append(
+                {
+                    "item_id_local": item_row["id"] if item_row else item_id_str,
+                    "codigo": reg.get("codigo", ""),
+                    "nome": reg.get("nome", ""),
+                    "variante": " / ".join(filter(None, [reg.get("idioma", ""), reg.get("qualidade", ""), reg.get("raridade", "")])),
+                    "quantidade": qtd,
+                    "preco": reg.get("preco", ""),
+                    "resultado": resultado,
+                    "detalhe": reg.get("detalhe", ""),
+                }
+            )
+
+        conn.execute(
+            """
+            INSERT INTO sync_logs (data_hora, colecao_id, colecao_slug, total_ok, total_falhas, total_pendentes, detalhes_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (agora, col_id_detectada, col_slug_detectada, total_ok, total_falhas, total_pendentes, json.dumps(detalhes, ensure_ascii=False)),
+        )
+
+    return {
+        "tipo": "SYNC_LOG",
+        "colecao_id": col_id_detectada,
+        "colecao_slug": col_slug_detectada,
+        "total_ok": total_ok,
+        "total_falhas": total_falhas,
+        "total_pendentes": total_pendentes,
+        "detalhes": detalhes,
+        "mensagem": f"Log processado ({col_slug_detectada}): {total_ok} sincronizada(s) como OK, {total_pendentes} mantida(s) pendente(s), {total_falhas} falha(s).",
+    }
+
+
+@router.post("/api/importar/csv")
+async def importar_csv(
+    file: UploadFile = File(...),
+    colecao_slug_manual: str = Form(""),
+    colecao_id_manual: str = Form(""),
+):
+    raw = await file.read()
+    headers, registros = _ler_csv_upload(raw)
+    if not headers or not registros:
+        raise HTTPException(400, "CSV vazio ou formato inválido.")
+
+    col_id_forcado = int(colecao_id_manual) if colecao_id_manual.strip().isdigit() else None
+    slug = (colecao_slug_manual or "").strip() or database.extrair_slug_colecao(file.filename or "colecao")
+    hset = set(headers)
+
+    def resolver_colecao(conn) -> tuple[int, str]:
+        if col_id_forcado:
+            row = conn.execute("SELECT id, nome_slug FROM colecoes WHERE id = ?", (col_id_forcado,)).fetchone()
+            if not row:
+                raise HTTPException(404, "Coleção destino selecionada não encontrada.")
+            return row["id"], row["nome_slug"]
+        cid = _garantir_colecao(conn, slug)
+        return cid, slug
+
+    # -1) Arquivo de LOG DE CONFIRMAÇÃO DO MYP
+    if "sync_resultado" in hset:
+        return _processar_sync_log(registros, col_id_forcado, slug)
+
+    # 0) Arquivo do YUGIPEDIA -> abre reconciliação antes de gravar
+    if "yugipedia_card_number" in hset or {"card number", "rarity"}.issubset(hset):
+        with database.get_conn() as conn:
+            if col_id_forcado:
+                row_col = conn.execute("SELECT id, nome_slug, opcoes_json FROM colecoes WHERE id = ?", (col_id_forcado,)).fetchone()
+            else:
+                row_col = conn.execute("SELECT id, nome_slug, opcoes_json FROM colecoes WHERE nome_slug = ?", (slug,)).fetchone()
+
+            if not row_col:
+                raise HTTPException(
+                    400,
+                    "Selecione no dropdown 'Coleção destino' a coleção já importada do MYP antes de analisar o CSV do Yugipedia.",
+                )
+
+            return analisar_yugipedia_preview(
+                conn, row_col["id"], row_col["nome_slug"], row_col["opcoes_json"] or "{}", registros
+            )
+
+    # 1) Arquivo de OPÇÕES
+    if {"idiomas", "qualidades", "raridades"}.issubset(hset):
+        opcoes = {
+            "idiomas": sorted({r.get("idiomas", "") for r in registros if r.get("idiomas")}),
+            "qualidades": sorted({r.get("qualidades", "") for r in registros if r.get("qualidades")}),
+            "raridades": sorted({r.get("raridades", "") for r in registros if r.get("raridades")}),
+            "status": sorted({r.get("status", "") for r in registros if r.get("status")}),
+        }
+        with database.get_conn() as conn:
+            col_id, col_slug = resolver_colecao(conn)
+            conn.execute(
+                "UPDATE colecoes SET opcoes_json = ? WHERE id = ?",
+                (json.dumps(opcoes, ensure_ascii=False), col_id),
+            )
+        return {
+            "tipo": "OPCOES",
+            "colecao_id": col_id,
+            "colecao_slug": col_slug,
+            "mensagem": f"Opções de dropdown salvas para {col_slug}.",
+            "opcoes": opcoes,
+        }
+
+    # 2) Arquivo de ESTOQUE CADASTRADO (gera preview de conciliação/Diff em 4 fases)
+    if "quantidade_cadastrada" in hset or "idestoque" in hset:
+        with database.get_conn() as conn:
+            col_id, col_slug = resolver_colecao(conn)
+            return gerar_diff_estoque_myp(conn, col_id, col_slug, registros)
+
+    # 3) Arquivo de CATÁLOGO DA COLEÇÃO
+    if {"idproduto", "codigo", "nome"}.issubset(hset):
+        novas = 0
+        atualizadas = 0
+        agora = agora_iso()
+        with database.get_conn() as conn:
+            col_id, col_slug = resolver_colecao(conn)
+            conn.execute("UPDATE colecoes SET ultima_cotacao_em = ? WHERE id = ?", (agora, col_id))
+            for reg in registros:
+                id_prod = reg.get("idproduto", "")
+                if not id_prod:
+                    continue
+                cod = reg.get("codigo", "")
+                nome = reg.get("nome", "")
+                qtd_merc = database.parse_int(reg.get("qtd_mercado"), 0)
+                min_p = database.parse_centavos(reg.get("min_preco"))
+                med_p = database.parse_centavos(reg.get("med_preco"))
+
+                existente = conn.execute(
+                    "SELECT id FROM catalogo_cartas WHERE colecao_id = ? AND idproduto = ?",
+                    (col_id, id_prod),
+                ).fetchone()
+
+                if existente:
+                    cat_id = existente["id"]
+                    conn.execute(
+                        """
+                        UPDATE catalogo_cartas
+                        SET codigo = ?, nome = ?, qtd_mercado = ?, min_preco_centavos = ?, med_preco_centavos = ?, atualizado_em = ?
+                        WHERE id = ?
+                        """,
+                        (cod, nome, qtd_merc, min_p, med_p, agora, cat_id),
+                    )
+                    atualizadas += 1
+                else:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO catalogo_cartas (colecao_id, idproduto, codigo, nome, qtd_mercado, min_preco_centavos, med_preco_centavos, atualizado_em)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (col_id, id_prod, cod, nome, qtd_merc, min_p, med_p, agora),
+                    )
+                    cat_id = cur.lastrowid
+                    novas += 1
+
+                tem_est = conn.execute("SELECT id FROM estoque_itens WHERE catalogo_id = ? LIMIT 1", (cat_id,)).fetchone()
+                if not tem_est:
+                    conn.execute(
+                        """
+                        INSERT INTO estoque_itens (catalogo_id, idioma, qualidade, raridade, status, quantidade, sincronizado_myp, atualizado_em)
+                        VALUES (?, ?, ?, ?, ?, 0, 1, ?)
+                        """,
+                        (
+                            cat_id,
+                            reg.get("idioma", ""),
+                            reg.get("qualidade", ""),
+                            reg.get("raridade", ""),
+                            reg.get("status", ""),
+                            agora,
+                        ),
+                    )
+
+        return {
+            "tipo": "CATALOGO",
+            "colecao_id": col_id,
+            "colecao_slug": col_slug,
+            "mensagem": f"Catálogo '{col_slug}' importado: {novas} novas cartas, {atualizadas} cotações atualizadas.",
+        }
+
+    raise HTTPException(400, "Cabeçalho CSV não reconhecido como Catálogo, Opções, Estoque MYP ou Yugipedia.")
+
+
+@router.post("/api/importar/yugipedia/aplicar")
+def aplicar_yugipedia(payload: AplicarYugipediaPayload):
+    agora = agora_iso()
+    aplicados = 0
+    linhas_atualizadas = 0
+
+    with database.get_conn() as conn:
+        for it in payload.itens:
+            rars_limpas = [r.strip() for r in it.raridades_possiveis if r and r.strip()]
+            padrao = (it.raridade_padrao or (rars_limpas[0] if rars_limpas else "")).strip()
+            if padrao and padrao not in rars_limpas:
+                rars_limpas.insert(0, padrao)
+
+            conn.execute(
+                "UPDATE catalogo_cartas SET raridades_possiveis_json = ?, atualizado_em = ? WHERE id = ? AND colecao_id = ?",
+                (json.dumps(rars_limpas, ensure_ascii=False), agora, it.catalogo_id, payload.colecao_id),
+            )
+            aplicados += 1
+
+            if it.atualizar_linhas_estoque and padrao:
+                cur = conn.execute(
+                    """
+                    UPDATE estoque_itens
+                    SET raridade = ?, atualizado_em = ?
+                    WHERE catalogo_id = ? AND ja_no_myp = 0
+                    """,
+                    (padrao, agora, it.catalogo_id),
+                )
+                linhas_atualizadas += cur.rowcount
+
+    return {"aplicados": aplicados, "linhas_atualizadas": linhas_atualizadas}
+
+
+@router.post("/api/importar/estoque/aplicar")
+def aplicar_conciliacao(payload: AplicarConciliacaoPayload):
+    agora = agora_iso()
+    aplicados = 0
+    with database.get_conn() as conn:
+        for item in payload.itens:
+            if item.acao == "criar":
+                cat = conn.execute(
+                    "SELECT id FROM catalogo_cartas WHERE colecao_id = ? AND idproduto = ?",
+                    (payload.colecao_id, item.idproduto),
+                ).fetchone()
+                if cat:
+                    cat_id = cat["id"]
+                    if item.min_preco_centavos is not None or item.med_preco_centavos is not None:
+                        conn.execute(
+                            "UPDATE catalogo_cartas SET min_preco_centavos = COALESCE(?, min_preco_centavos), med_preco_centavos = COALESCE(?, med_preco_centavos), atualizado_em = ? WHERE id = ?",
+                            (item.min_preco_centavos, item.med_preco_centavos, agora, cat_id),
+                        )
+                else:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO catalogo_cartas (colecao_id, idproduto, codigo, nome, min_preco_centavos, med_preco_centavos, atualizado_em)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (payload.colecao_id, item.idproduto, item.codigo, item.nome, item.min_preco_centavos, item.med_preco_centavos, agora),
+                    )
+                    cat_id = cur.lastrowid
+
+                conn.execute(
+                    """
+                    INSERT INTO estoque_itens (catalogo_id, idestoque_myp, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, ja_no_myp, sincronizado_myp, atualizado_em)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
+                    """,
+                    (cat_id, item.idestoque_myp, item.idioma, item.qualidade, item.raridade, item.status, item.quantidade, item.preco_centavos, agora),
+                )
+                aplicados += 1
+
+            elif item.acao == "atualizar_local" and item.estoque_item_id:
+                conn.execute(
+                    """
+                    UPDATE estoque_itens
+                    SET idestoque_myp = ?, idioma = ?, qualidade = ?, raridade = ?, status = ?,
+                        quantidade = ?, preco_venda_centavos = ?, ja_no_myp = 1, sincronizado_myp = 1, atualizado_em = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        item.idestoque_myp, item.idioma, item.qualidade, item.raridade, item.status,
+                        item.quantidade, item.preco_centavos, agora, item.estoque_item_id,
+                    ),
+                )
+                aplicados += 1
+
+            elif item.acao == "vincular_id" and item.estoque_item_id:
+                conn.execute(
+                    """
+                    UPDATE estoque_itens
+                    SET idestoque_myp = ?, ja_no_myp = 1, sincronizado_myp = 1, atualizado_em = ?
+                    WHERE id = ?
+                    """,
+                    (item.idestoque_myp, agora, item.estoque_item_id),
+                )
+                aplicados += 1
+
+            elif item.acao == "zerar_local" and item.estoque_item_id:
+                conn.execute(
+                    """
+                    UPDATE estoque_itens
+                    SET quantidade = 0, idestoque_myp = '', ja_no_myp = 0, sincronizado_myp = 1, atualizado_em = ?
+                    WHERE id = ?
+                    """,
+                    (agora, item.estoque_item_id),
+                )
+                aplicados += 1
+
+    return {"aplicados": aplicados}

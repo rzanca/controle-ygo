@@ -1,0 +1,146 @@
+from fastapi import APIRouter, Query
+
+import database
+from schemas import CompraCreate, DespesaCreate
+
+router = APIRouter()
+
+
+@router.get("/api/compras")
+def listar_compras():
+    with database.get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT cp.*, c.nome_exibicao AS colecao_nome
+            FROM compras_lotes cp
+            LEFT JOIN colecoes c ON c.id = cp.colecao_id
+            ORDER BY cp.data DESC, cp.id DESC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+@router.post("/api/compras")
+def criar_compra(body: CompraCreate):
+    with database.get_conn() as conn:
+        cur = conn.execute(
+            "INSERT INTO compras_lotes (data, tipo, descricao, colecao_id, valor_total_centavos, observacao) VALUES (?, ?, ?, ?, ?, ?)",
+            (body.data, body.tipo, body.descricao, body.colecao_id, body.valor_total_centavos, body.observacao),
+        )
+        return {"id": cur.lastrowid}
+
+
+@router.delete("/api/compras/{compra_id}")
+def excluir_compra(compra_id: int):
+    with database.get_conn() as conn:
+        conn.execute("DELETE FROM compras_lotes WHERE id = ?", (compra_id,))
+    return {"ok": True}
+
+
+@router.get("/api/despesas")
+def listar_despesas():
+    with database.get_conn() as conn:
+        rows = conn.execute("SELECT * FROM despesas_operacionais ORDER BY data DESC, id DESC").fetchall()
+        return [dict(r) for r in rows]
+
+
+@router.post("/api/despesas")
+def criar_despesa(body: DespesaCreate):
+    with database.get_conn() as conn:
+        cur = conn.execute(
+            "INSERT INTO despesas_operacionais (data, categoria, descricao, valor_centavos) VALUES (?, ?, ?, ?)",
+            (body.data, body.categoria, body.descricao, body.valor_centavos),
+        )
+        return {"id": cur.lastrowid}
+
+
+@router.delete("/api/despesas/{despesa_id}")
+def excluir_despesa(despesa_id: int):
+    with database.get_conn() as conn:
+        conn.execute("DELETE FROM despesas_operacionais WHERE id = ?", (despesa_id,))
+    return {"ok": True}
+
+
+@router.get("/api/dashboard")
+def dashboard(mes: str = Query("")):
+    filtro_data = f"{mes}%" if mes else "%"
+    with database.get_conn() as conn:
+        v = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS qtd_vendas,
+                COALESCE(SUM(subtotal_cartas_centavos - desconto_centavos), 0) AS bruto_total,
+                COALESCE(SUM(CASE WHEN canal = 'MYP' THEN subtotal_cartas_centavos - desconto_centavos ELSE 0 END), 0) AS bruto_myp,
+                COALESCE(SUM(CASE WHEN canal = 'PRESENCIAL' THEN subtotal_cartas_centavos - desconto_centavos ELSE 0 END), 0) AS bruto_presencial,
+                COALESCE(SUM(taxa_myp_centavos), 0) AS total_taxas,
+                COALESCE(SUM(frete_recebido_centavos - frete_custo_real_centavos - custo_embalagem_centavos), 0) AS saldo_fretes,
+                COALESCE(SUM(liquido_centavos), 0) AS liquido_vendas,
+                COALESCE(SUM(CASE WHEN status_pagamento = 'PENDENTE' THEN liquido_centavos ELSE 0 END), 0) AS a_receber,
+                COALESCE(SUM(CASE WHEN status_pagamento = 'PENDENTE' THEN 1 ELSE 0 END), 0) AS qtd_pendentes
+            FROM vendas
+            WHERE data LIKE ?
+            """,
+            (filtro_data,),
+        ).fetchone()
+
+        total_compras = conn.execute(
+            "SELECT COALESCE(SUM(valor_total_centavos), 0) FROM compras_lotes WHERE data LIKE ?",
+            (filtro_data,),
+        ).fetchone()[0]
+
+        total_despesas = conn.execute(
+            "SELECT COALESCE(SUM(valor_centavos), 0) FROM despesas_operacionais WHERE data LIKE ?",
+            (filtro_data,),
+        ).fetchone()[0]
+
+        est = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN e.quantidade > 0 THEN e.quantidade ELSE 0 END), 0) AS unidades,
+                COALESCE(SUM(CASE WHEN e.quantidade > 0 AND (e.preco_venda_centavos IS NULL OR e.preco_venda_centavos <= 0) THEN 1 ELSE 0 END), 0) AS sem_preco,
+                COALESCE(SUM(CASE WHEN e.quantidade > 0 AND e.preco_venda_centavos > 0 THEN e.quantidade * e.preco_venda_centavos ELSE 0 END), 0) AS valor_seu_preco,
+                COALESCE(SUM(CASE WHEN e.quantidade > 0 AND cat.min_preco_centavos > 0 THEN e.quantidade * cat.min_preco_centavos ELSE 0 END), 0) AS valor_min_myp
+            FROM estoque_itens e
+            JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+            """
+        ).fetchone()
+
+        roi_colecoes = conn.execute(
+            """
+            SELECT
+                c.id,
+                c.nome_exibicao,
+                COALESCE((SELECT SUM(cp.valor_total_centavos) FROM compras_lotes cp WHERE cp.colecao_id = c.id), 0) AS investido,
+                COALESCE((
+                    SELECT SUM(vi.quantidade * vi.preco_unitario_centavos)
+                    FROM venda_itens vi
+                    JOIN estoque_itens e2 ON e2.id = vi.estoque_item_id
+                    JOIN catalogo_cartas cat2 ON cat2.id = e2.catalogo_id
+                    WHERE cat2.colecao_id = c.id
+                ), 0) AS vendido_bruto,
+                COALESCE((
+                    SELECT SUM(CASE WHEN e3.quantidade > 0 THEN e3.quantidade ELSE 0 END)
+                    FROM estoque_itens e3
+                    JOIN catalogo_cartas cat3 ON cat3.id = e3.catalogo_id
+                    WHERE cat3.colecao_id = c.id
+                ), 0) AS unidades_restantes,
+                COALESCE((
+                    SELECT SUM(CASE WHEN e4.quantidade > 0 AND e4.preco_venda_centavos > 0 THEN e4.quantidade * e4.preco_venda_centavos ELSE 0 END)
+                    FROM estoque_itens e4
+                    JOIN catalogo_cartas cat4 ON cat4.id = e4.catalogo_id
+                    WHERE cat4.colecao_id = c.id
+                ), 0) AS valor_restante
+            FROM colecoes c
+            ORDER BY investido DESC, c.nome_exibicao ASC
+            """
+        ).fetchall()
+
+        fluxo_caixa = v["liquido_vendas"] - total_compras - total_despesas
+        return {
+            "vendas": dict(v),
+            "total_compras": total_compras,
+            "total_despesas": total_despesas,
+            "fluxo_caixa": fluxo_caixa,
+            "estoque": dict(est),
+            "roi_colecoes": [dict(r) for r in roi_colecoes],
+        }

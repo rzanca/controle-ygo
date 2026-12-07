@@ -1,0 +1,121 @@
+from fastapi import APIRouter, HTTPException
+
+import database
+from schemas import EstoqueUpdate, NovaVariante, PrecificacaoLote
+from services import agora_iso
+from services.precificacao import aplicar_precificacao_lote
+
+router = APIRouter()
+
+
+@router.post("/api/estoque")
+def criar_variante(body: NovaVariante):
+    agora = agora_iso()
+    pendente = 0 if body.quantidade > 0 else 1
+    with database.get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO estoque_itens (catalogo_id, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, observacao, sincronizado_myp, atualizado_em)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                body.catalogo_id, body.idioma, body.qualidade, body.raridade, body.status,
+                max(0, body.quantidade), body.preco_venda_centavos, body.observacao, pendente, agora,
+            ),
+        )
+        return {"id": cur.lastrowid}
+
+
+@router.patch("/api/estoque/{item_id}")
+def atualizar_estoque(item_id: int, body: EstoqueUpdate):
+    with database.get_conn() as conn:
+        atual = conn.execute("SELECT * FROM estoque_itens WHERE id = ?", (item_id,)).fetchone()
+        if not atual:
+            raise HTTPException(404, "Item não encontrado.")
+
+        campos = []
+        valores = []
+        alterou_myp = False
+
+        for attr in ("idioma", "qualidade", "raridade", "status"):
+            val = getattr(body, attr)
+            if val is not None and val != atual[attr]:
+                campos.append(f"{attr} = ?")
+                valores.append(val)
+                alterou_myp = True
+
+        if body.quantidade is not None:
+            qtd = max(0, body.quantidade)
+            if qtd != atual["quantidade"]:
+                campos.append("quantidade = ?")
+                valores.append(qtd)
+                if qtd > 0 or atual["ja_no_myp"] == 1:
+                    alterou_myp = True
+
+        if body.limpar_preco:
+            campos.append("preco_venda_centavos = NULL")
+            campos.append("precificado_auto = 0")
+            alterou_myp = True
+        elif body.preco_venda_centavos is not None:
+            if body.preco_venda_centavos != atual["preco_venda_centavos"]:
+                campos.append("preco_venda_centavos = ?")
+                valores.append(body.preco_venda_centavos if body.preco_venda_centavos > 0 else None)
+                campos.append("precificado_auto = 0")
+                alterou_myp = True
+
+        if body.observacao is not None and body.observacao != atual["observacao"]:
+            campos.append("observacao = ?")
+            valores.append(body.observacao)
+
+        if alterou_myp:
+            campos.append("sincronizado_myp = 0")
+
+        if campos:
+            campos.append("atualizado_em = ?")
+            valores.append(agora_iso())
+            valores.append(item_id)
+            conn.execute(f"UPDATE estoque_itens SET {', '.join(campos)} WHERE id = ?", valores)
+
+        novo = conn.execute("SELECT * FROM estoque_itens WHERE id = ?", (item_id,)).fetchone()
+        return dict(novo)
+
+
+@router.delete("/api/estoque/{item_id}")
+def deletar_variante(item_id: int):
+    with database.get_conn() as conn:
+        item = conn.execute("SELECT catalogo_id FROM estoque_itens WHERE id = ?", (item_id,)).fetchone()
+        if not item:
+            raise HTTPException(404, "Item não encontrado.")
+        total_vars = conn.execute("SELECT COUNT(*) FROM estoque_itens WHERE catalogo_id = ?", (item["catalogo_id"],)).fetchone()[0]
+        if total_vars <= 1:
+            raise HTTPException(400, "Mantenha ao menos uma linha base da carta; apenas zere a quantidade se não possuir estoque.")
+        conn.execute("DELETE FROM estoque_itens WHERE id = ?", (item_id,))
+        return {"ok": True}
+
+
+@router.post("/api/colecoes/{colecao_id}/precificar-lote")
+def precificar_lote(colecao_id: int, body: PrecificacaoLote):
+    with database.get_conn() as conn:
+        return aplicar_precificacao_lote(conn, colecao_id, body)
+
+
+@router.get("/api/estoque/busca")
+def buscar_estoque_disponivel(q: str = ""):
+    termo = f"%{q.strip()}%"
+    with database.get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                e.id, e.quantidade, e.preco_venda_centavos, e.idioma, e.qualidade, e.raridade, e.observacao,
+                cat.codigo, cat.nome, c.nome_exibicao AS colecao
+            FROM estoque_itens e
+            JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+            JOIN colecoes c ON c.id = cat.colecao_id
+            WHERE e.quantidade > 0
+              AND (cat.nome LIKE ? OR cat.codigo LIKE ? OR e.observacao LIKE ? OR c.nome_exibicao LIKE ?)
+            ORDER BY cat.nome ASC
+            LIMIT 40
+            """,
+            (termo, termo, termo, termo),
+        ).fetchall()
+        return [dict(r) for r in rows]
