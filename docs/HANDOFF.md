@@ -11,9 +11,10 @@
 - Vendas com sub-abas (Nova Venda, Histórico com filtros + export CSV + WhatsApp, Clientes), desconto, forma e status de pagamento (`PAGO` / `PENDENTE`).
 - Financeiro (Compras de selados, Despesas operacionais, Dashboard CNPJ/ROI).
 - **REF-01 concluída:** `app.py` fatiado em `schemas.py`, `services/` (`myp_diff.py`, `yugipedia_match.py`, `precificacao.py`) e `routers/` (`colecoes.py`, `importacao.py`, `estoque.py`, `clientes.py`, `vendas.py`, `financeiro.py`).
+- **REF-02 concluída:** CSS extraído para `static/styles.css` e `static/app.js` fatiado em ES Modules nativos em `static/js/` (`state.js`, `api.js`, `dashboard.js`, `estoque.js`, `importar.js`, `clientes.js`, `vendas.js`, `financeiro.js`, `main.js`).
 
 ## Gargalo atual (motivo da Fase 2)
-- `static/app.js` ainda está monolítico; fatiar antes de implementar features da V2 para reduzir consumo de tokens no Antigravity.
+- Refatoração modular de backend e frontend concluída; falta ampliar a cobertura de testes antes da V2.
 
 ## Próxima tarefa imediata
-- **REF-02:** Extrair `static/styles.css` do `index.html` e dividir `static/app.js` em `static/js/*.js` (ES Modules).
+- **REF-03:** Ampliar suíte de testes (`test_reconciliacao.py` e `test_vendas_caixa.py`).
