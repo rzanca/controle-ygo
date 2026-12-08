@@ -65,7 +65,13 @@ def listar_itens_colecao(colecao_id: int):
                 cat.qtd_mercado,
                 cat.min_preco_centavos,
                 cat.med_preco_centavos,
-                cat.raridades_possiveis_json
+                cat.raridades_possiveis_json,
+                COALESCE((
+                    SELECT SUM(ri.quantidade)
+                    FROM reserva_itens ri
+                    JOIN reservas r ON r.id = ri.reserva_id
+                    WHERE ri.estoque_item_id = e.id AND r.status = 'ATIVA'
+                ), 0) AS qtd_reservada
             FROM estoque_itens e
             JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
             WHERE cat.colecao_id = ?
@@ -79,6 +85,7 @@ def listar_itens_colecao(colecao_id: int):
         for r in itens:
             d = dict(r)
             d["raridades_possiveis"] = json.loads(d.pop("raridades_possiveis_json", "[]") or "[]")
+            d["qtd_disponivel_visual"] = max(0, d["quantidade"] - (d.get("qtd_reservada") or 0))
             itens_out.append(d)
         return {"colecao": col_dict, "itens": itens_out}
 

@@ -236,6 +236,7 @@ export function renderizarTabelaEstoque() {
             onchange="salvarCampo(${i.id}, {quantidade:Math.max(0, parseInt(this.value||'0',10))})" />
           <button type="button" class="qty-btn" onclick="alterarQtd(${i.id}, 1)">+</button>
         </div>
+        ${(i.qtd_reservada || 0) > 0 ? `<div style="margin-top:2px;"><span class="badge ${(i.qtd_disponivel_visual ?? 0) === 0 ? 'b-red' : 'b-amber'}" title="${i.qtd_reservada} un. em reserva(s) ativa(s)">Res: ${i.qtd_reservada}</span></div>` : ''}
       </td>
       <td class="num muted">${fmtBRL(i.min_preco_centavos)}</td>
       <td class="num muted">${fmtBRL(i.med_preco_centavos)}</td>

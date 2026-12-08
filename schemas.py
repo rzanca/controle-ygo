@@ -120,6 +120,7 @@ class VendaCreate(BaseModel):
     custo_embalagem_centavos: int = 0
     observacao: str = ""
     marcar_pendente_myp: bool = True
+    reserva_id: Optional[int] = None
     itens: list[VendaItemIn]
 
 
@@ -169,3 +170,28 @@ class PedidoMypImportIn(BaseModel):
     comprador: PedidoMypCompradorIn = PedidoMypCompradorIn()
     valores: PedidoMypValoresIn = PedidoMypValoresIn()
     itens: list[PedidoMypItemIn] = []
+
+
+class CasarListaIn(BaseModel):
+    texto: str
+    apenas_com_preco: bool = False
+
+
+class ReservaItemIn(BaseModel):
+    estoque_item_id: int
+    quantidade: int
+    preco_unitario_centavos: int
+
+
+class ReservaCreate(BaseModel):
+    valido_ate: str
+    cliente_id: Optional[int] = None
+    comprador: str = ""
+    observacao: str = ""
+    itens: list[ReservaItemIn]
+
+
+class ReservaUpdate(BaseModel):
+    status: Optional[str] = None
+    valido_ate: Optional[str] = None
+    observacao: Optional[str] = None

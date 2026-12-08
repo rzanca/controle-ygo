@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import database
-from routers import clientes, colecoes, estoque, financeiro, importacao, vendas
+from routers import clientes, colecoes, estoque, financeiro, importacao, reservas, vendas
 from services import backup
 
 
@@ -62,5 +62,5 @@ def criar_backup_agora():
         raise HTTPException(404, str(exc))
 
 
-for _router in (colecoes.router, importacao.router, estoque.router, clientes.router, vendas.router, financeiro.router):
+for _router in (colecoes.router, importacao.router, estoque.router, clientes.router, vendas.router, financeiro.router, reservas.router):
     app.include_router(_router)

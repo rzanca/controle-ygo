@@ -121,11 +121,36 @@ def init_db() -> None:
                 criado_em TEXT
             );
 
+            CREATE TABLE IF NOT EXISTS reservas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                criado_em TEXT NOT NULL,
+                valido_ate TEXT NOT NULL,
+                cliente_id INTEGER REFERENCES clientes(id) ON DELETE SET NULL,
+                comprador TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'ATIVA',
+                observacao TEXT DEFAULT '',
+                venda_id INTEGER REFERENCES vendas(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS reserva_itens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                reserva_id INTEGER NOT NULL REFERENCES reservas(id) ON DELETE CASCADE,
+                estoque_item_id INTEGER REFERENCES estoque_itens(id) ON DELETE SET NULL,
+                codigo_snapshot TEXT DEFAULT '',
+                nome_snapshot TEXT DEFAULT '',
+                variante_snapshot TEXT DEFAULT '',
+                quantidade INTEGER NOT NULL,
+                preco_unitario_centavos INTEGER NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_catalogo_colecao ON catalogo_cartas(colecao_id);
             CREATE INDEX IF NOT EXISTS idx_estoque_catalogo ON estoque_itens(catalogo_id);
             CREATE INDEX IF NOT EXISTS idx_vendas_data ON vendas(data);
             CREATE INDEX IF NOT EXISTS idx_compras_data ON compras_lotes(data);
             CREATE INDEX IF NOT EXISTS idx_despesas_data ON despesas_operacionais(data);
+            CREATE INDEX IF NOT EXISTS idx_reservas_status ON reservas(status);
+            CREATE INDEX IF NOT EXISTS idx_reserva_itens_reserva ON reserva_itens(reserva_id);
+            CREATE INDEX IF NOT EXISTS idx_reserva_itens_estoque ON reserva_itens(estoque_item_id);
             """
         )
 

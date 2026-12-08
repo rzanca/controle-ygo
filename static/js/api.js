@@ -77,6 +77,13 @@ export async function atualizarBadgesGlobais() {
       bVendas.style.display = r.vendas_pendentes > 0 ? 'inline-block' : 'none';
       bVendas.textContent = r.vendas_pendentes;
     }
+    const bRes = document.getElementById('sub-badge-reservas');
+    if (bRes) {
+      const ativas = r.reservas_ativas || 0;
+      bRes.style.display = ativas > 0 ? 'inline-block' : 'none';
+      bRes.textContent = ativas;
+      bRes.className = `nav-badge ${(r.reservas_vencidas || 0) > 0 ? 'b-red' : 'b-amber'}`;
+    }
   } catch {}
 }
 

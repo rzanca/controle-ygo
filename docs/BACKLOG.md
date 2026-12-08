@@ -16,9 +16,9 @@
 - [x] **YGO-06:** Visão Global de Estoque ("Todas as coleções") + Radar de Defasagem de Preços (-10% / +30% sobre Mín MYP) com reprecificação seletiva.
 
 ### Onda 2 — Fluxo Comercial e Separação
-- [ ] **YGO-07:** Casador de Lista / Decklist (texto livre ou `.ydk` → cruza estoque global → orçamento WhatsApp + envio para carrinho de Nova Venda).
-- [ ] **YGO-08:** Reservas e Orçamentos com validade (segura estoque sem contaminar faturamento MEI, com conversão em 1 clique para Venda).
-- [ ] **YGO-09:** Picking List ordenada por Pasta/Coleção/Código + comprovante pronto para bobina térmica 80mm e A4.
+- [x] **YGO-07:** Casador de Lista / Decklist (texto livre ou `.ydk` → cruza estoque global → orçamento WhatsApp + envio para carrinho de Nova Venda).
+- [x] **YGO-08:** Reservas e Orçamentos com validade (segura estoque sem contaminar faturamento MEI, com conversão em 1 clique para Venda).
+- [x] **YGO-09:** Picking List ordenada por Pasta/Coleção/Código + comprovante pronto para bobina térmica 80mm e A4.
 
 ### Onda 3 — Automação de Entrada Online
 - [x] **YGO-10:** Importador de Pedido MYP em 1 clique (`userscripts/myp_assistido.user.js` → colar pedido em Nova Venda usando HTML real de venda como referência).

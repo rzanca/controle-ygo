@@ -4,8 +4,9 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 
 import database
-from schemas import EstoqueUpdate, NovaVariante, PrecificacaoLote, ReprecificacaoSeletiva
+from schemas import CasarListaIn, EstoqueUpdate, NovaVariante, PrecificacaoLote, ReprecificacaoSeletiva
 from services import agora_iso
+from services.decklist_match import casar_lista_estoque
 from services.precificacao import aplicar_precificacao_lote
 from services.radar_precos import analisar_defasagem_precos, aplicar_reprecificacao_seletiva
 
@@ -125,7 +126,13 @@ def buscar_estoque_disponivel(q: str = ""):
             """
             SELECT
                 e.id, e.quantidade, e.preco_venda_centavos, e.idioma, e.qualidade, e.raridade, e.observacao,
-                cat.codigo, cat.nome, c.nome_exibicao AS colecao
+                cat.codigo, cat.nome, c.nome_exibicao AS colecao,
+                COALESCE((
+                    SELECT SUM(ri.quantidade)
+                    FROM reserva_itens ri
+                    JOIN reservas r ON r.id = ri.reserva_id
+                    WHERE ri.estoque_item_id = e.id AND r.status = 'ATIVA'
+                ), 0) AS qtd_reservada
             FROM estoque_itens e
             JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
             JOIN colecoes c ON c.id = cat.colecao_id
@@ -136,7 +143,12 @@ def buscar_estoque_disponivel(q: str = ""):
             """,
             (termo, termo, termo, termo),
         ).fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["qtd_disponivel_visual"] = max(0, d["quantidade"] - (d.get("qtd_reservada") or 0))
+            out.append(d)
+        return out
 
 
 @router.get("/api/estoque/global")
@@ -166,7 +178,13 @@ def listar_estoque_global():
                 cat.med_preco_centavos,
                 cat.raridades_possiveis_json,
                 c.id AS colecao_id,
-                c.nome_exibicao AS colecao_nome
+                c.nome_exibicao AS colecao_nome,
+                COALESCE((
+                    SELECT SUM(ri.quantidade)
+                    FROM reserva_itens ri
+                    JOIN reservas r ON r.id = ri.reserva_id
+                    WHERE ri.estoque_item_id = e.id AND r.status = 'ATIVA'
+                ), 0) AS qtd_reservada
             FROM estoque_itens e
             JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
             JOIN colecoes c ON c.id = cat.colecao_id
@@ -180,6 +198,7 @@ def listar_estoque_global():
         for r in rows:
             d = dict(r)
             d["raridades_possiveis"] = json.loads(d.pop("raridades_possiveis_json", "[]") or "[]")
+            d["qtd_disponivel_visual"] = max(0, d["quantidade"] - (d.get("qtd_reservada") or 0))
             if d["quantidade"] > 0:
                 total_unidades += d["quantidade"]
             itens_out.append(d)
@@ -225,3 +244,9 @@ def reprecificar_selecionados(body: ReprecificacaoSeletiva):
             body.piso_centavos,
             body.arredondamento_centavos,
         )
+
+
+@router.post("/api/estoque/casar-lista")
+def casar_lista(body: CasarListaIn):
+    with database.get_conn() as conn:
+        return casar_lista_estoque(conn, body.texto, body.apenas_com_preco)

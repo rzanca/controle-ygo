@@ -14,6 +14,7 @@ export const state = {
   radarItens: [],
   radarResumo: null,
   radarSelecionados: new Set(),
+  reservaEmConversaoId: null,
 };
 
 export const OPCOES_PADRAO = {

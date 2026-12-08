@@ -66,6 +66,30 @@ import {
   trocarRaridadePadraoYugi,
 } from './importar.js';
 import {
+  carregarArquivoDecklist,
+  copiarOrcamentoDecklist,
+  criarReservaDecklist,
+  cruzarListaEstoque,
+  enviarDecklistParaVenda,
+  limparDecklist,
+  trocarCandidatoDecklist,
+  atualizarQtdDecklist,
+} from './decklist.js';
+import {
+  abrirModalPicking,
+  aoMudarFormatoPicking,
+  fecharModalPicking,
+  imprimirPicking,
+  renderizarPicking,
+} from './picking.js';
+import {
+  cancelarReserva,
+  carregarReservas,
+  converterReservaEmVenda,
+  copiarWhatsAppReserva,
+  excluirReserva,
+} from './reservas.js';
+import {
   abrirDetalheVenda,
   abrirModalImportarPedidoMyp,
   abrirSubTabVenda,
@@ -78,6 +102,7 @@ import {
   atualizarQtdCarrinho,
   atualizarResumoVenda,
   buscarCartasVenda,
+  cancelarVinculoReserva,
   carregarPedidoMypNaVenda,
   carregarVendas,
   carregarVendasDebounced,
@@ -90,6 +115,8 @@ import {
   limparFiltrosVendas,
   recalcularTaxaPct,
   removerItemCarrinho,
+  renderCarrinho,
+  salvarComoReserva,
   salvarObsVenda,
   salvarVenda,
 } from './vendas.js';
@@ -155,6 +182,27 @@ Object.assign(window, {
   aplicarConciliacao,
   carregarSyncLogs,
   abrirSubTabVenda,
+  carregarArquivoDecklist,
+  limparDecklist,
+  cruzarListaEstoque,
+  trocarCandidatoDecklist,
+  atualizarQtdDecklist,
+  copiarOrcamentoDecklist,
+  criarReservaDecklist,
+  enviarDecklistParaVenda,
+  carregarReservas,
+  converterReservaEmVenda,
+  copiarWhatsAppReserva,
+  cancelarReserva,
+  excluirReserva,
+  abrirModalPicking,
+  fecharModalPicking,
+  aoMudarFormatoPicking,
+  renderizarPicking,
+  imprimirPicking,
+  cancelarVinculoReserva,
+  salvarComoReserva,
+  renderCarrinho,
   carregarClientes,
   verVendasDoCliente,
   abrirModalCliente,
@@ -214,7 +262,7 @@ document.querySelectorAll('.modal-bg').forEach(bg => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    ['modal-var', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'dash-relatorio-mei'].forEach(id => {
+    ['modal-var', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'dash-relatorio-mei'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.style.display && el.style.display !== 'none') el.style.display = 'none';
     });
@@ -229,6 +277,7 @@ document.addEventListener('keydown', (e) => {
       alvo = document.getElementById('est-busca');
     } else if (document.getElementById('tab-vendas')?.classList.contains('active')) {
       if (document.getElementById('vsub-nova')?.classList.contains('active')) alvo = document.getElementById('v-busca');
+      else if (document.getElementById('vsub-decklist')?.classList.contains('active')) alvo = document.getElementById('dl-texto');
       else if (document.getElementById('vsub-historico')?.classList.contains('active')) alvo = document.getElementById('vf-q');
       else if (document.getElementById('vsub-clientes')?.classList.contains('active')) alvo = document.getElementById('cli-busca');
     }

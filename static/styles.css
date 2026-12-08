@@ -78,6 +78,10 @@ tr.pendente td:first-child { border-left: 3px solid var(--amber); }
 .modal-lg { width: 720px; max-width: 96vw; max-height: 90vh; overflow: auto; }
 .sale-row:hover { background: rgba(37, 99, 235, 0.08); }
 .summary-strip { display: flex; gap: 16px; flex-wrap: wrap; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; font-size: 12px; }
+.picking-preview { background: #fff; color: #111827; border-radius: 6px; padding: 14px; border: 1px solid #cbd5e1; }
+.picking-preview.fmt-80mm { width: 72mm; max-width: 100%; margin: 0 auto; font-size: 11px; padding: 10px; }
+.picking-group-title { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 700; margin-top: 8px; font-size: 12px; }
+.picking-item-80mm { border-bottom: 1px dashed #cbd5e1; padding: 5px 0; }
 
 @media print {
   header, .toast, .no-print, button.btn, .modal-bg { display: none !important; }
@@ -91,4 +95,43 @@ tr.pendente td:first-child { border-left: 3px solid var(--amber); }
   .text-green { color: #047857 !important; }
   .text-red { color: #b91c1c !important; }
   .text-amber { color: #b45309 !important; }
+
+  body.printing-picking .container,
+  body.printing-picking .modal-bg:not(#modal-picking) { display: none !important; }
+  body.printing-picking #modal-picking {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  body.printing-picking #modal-picking .modal {
+    width: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    background: #fff !important;
+    color: #000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+  body.printing-picking #picking-print-area {
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  body.printing-picking.print-80mm #picking-print-area {
+    width: 72mm !important;
+    margin: 0 !important;
+    font-size: 10.5px !important;
+    line-height: 1.3 !important;
+  }
+  body.printing-picking.print-a4 #picking-print-area {
+    width: 100% !important;
+    font-size: 12px !important;
+  }
 }

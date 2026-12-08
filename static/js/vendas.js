@@ -1,5 +1,6 @@
 import { api, atualizarBadgesGlobais, codigoCurto, comBotaoCarregando, esc, fmtBRL, fmtNumInput, parseBRL, toast } from './api.js';
 import { carregarClientes } from './clientes.js';
+import { carregarReservas, criarReservaRapida } from './reservas.js';
 import { FORMA_PGTO_LABEL, state } from './state.js';
 
 let buscaTimer;
@@ -12,6 +13,7 @@ export function abrirSubTabVenda(nome, btn) {
   if (btn) btn.classList.add('active');
   if (nome === 'historico') carregarVendas();
   if (nome === 'clientes') carregarClientes();
+  if (nome === 'reservas') carregarReservas();
 }
 
 export function aoTrocarClienteVenda() {
@@ -68,7 +70,7 @@ export function buscarCartasVenda() {
           <span class="muted">(${esc([i.idioma, i.qualidade, i.raridade].filter(Boolean).join(' / '))}) — ${esc(i.colecao)}</span>
           ${i.observacao ? `<br/><span class="text-amber" style="font-size:11px;">Obs/Pasta: ${esc(i.observacao)}</span>` : ''}
         </div>
-        <div class="num"><strong class="text-green">${i.quantidade}x</strong> | ${fmtBRL(i.preco_venda_centavos)}</div>
+        <div class="num"><strong class="text-green">${i.quantidade}x</strong>${(i.qtd_reservada || 0) > 0 ? ` <span class="badge ${(i.qtd_disponivel_visual ?? 0) === 0 ? 'b-red' : 'b-amber'}">Res: ${i.qtd_reservada}</span>` : ''} | ${fmtBRL(i.preco_venda_centavos)}</div>
       </div>
     `).join('') || '<div style="padding:10px;" class="muted">Nada encontrado em estoque.</div>';
   }, 200);
@@ -96,6 +98,37 @@ export function addCarrinhoIdx(idx) {
   document.getElementById('v-busca').value = '';
   document.getElementById('v-resultados').style.display = 'none';
   renderCarrinho();
+}
+
+export function adicionarItensAoCarrinhoExterno(itens) {
+  let adicionados = 0;
+  for (const item of itens || []) {
+    if (!item || !item.estoque_item_id || (item.quantidade || 0) <= 0) continue;
+    const ex = state.carrinhoVenda.find(x => x.estoque_item_id === item.estoque_item_id);
+    if (ex) {
+      const limite = item.max ?? ex.max;
+      const novaQtd = Math.min(limite, ex.quantidade + item.quantidade);
+      if (novaQtd > ex.quantidade) adicionados += (novaQtd - ex.quantidade);
+      ex.quantidade = novaQtd;
+    } else {
+      const limite = item.max ?? item.quantidade;
+      const qtd = Math.max(1, Math.min(limite, item.quantidade));
+      state.carrinhoVenda.push({
+        estoque_item_id: item.estoque_item_id,
+        codigo: item.codigo,
+        nome: item.nome,
+        variante: item.variante || '',
+        observacao: item.observacao || '',
+        max: limite,
+        quantidade: qtd,
+        preco_unitario_centavos: item.preco_unitario_centavos || 0,
+      });
+      adicionados += qtd;
+    }
+  }
+  renderCarrinho();
+  abrirSubTabVenda('nova', document.getElementById('subbtn-nova'));
+  return adicionados;
 }
 
 export function renderCarrinho() {
@@ -203,6 +236,7 @@ export async function salvarVenda(btn) {
         custo_embalagem_centavos: parseBRL(document.getElementById('v-emb').value),
         observacao: document.getElementById('v-obs').value.trim(),
         marcar_pendente_myp: document.getElementById('v-pendente-myp').checked,
+        reserva_id: state.reservaEmConversaoId || null,
         itens: state.carrinhoVenda.map(i => ({
           estoque_item_id: i.estoque_item_id,
           quantidade: i.quantidade,
@@ -212,6 +246,9 @@ export async function salvarVenda(btn) {
     });
     state.carrinhoVenda = [];
     state.compradorSugeridoMyp = null;
+    state.reservaEmConversaoId = null;
+    const resBanner = document.getElementById('v-reserva-banner');
+    if (resBanner) resBanner.style.display = 'none';
     const bannerMyp = document.getElementById('v-myp-import-banner');
     if (bannerMyp) {
       bannerMyp.style.display = 'none';
@@ -232,6 +269,30 @@ export async function salvarVenda(btn) {
     await carregarClientes();
     await carregarVendas();
     atualizarBadgesGlobais();
+  });
+}
+
+export function cancelarVinculoReserva() {
+  state.reservaEmConversaoId = null;
+  const banner = document.getElementById('v-reserva-banner');
+  if (banner) banner.style.display = 'none';
+}
+
+export async function salvarComoReserva(btn) {
+  if (!state.carrinhoVenda.length) return toast('Adicione ao menos uma carta.', true);
+  await comBotaoCarregando(btn, async () => {
+    const cliVal = document.getElementById('v-cliente-id').value;
+    const res = await criarReservaRapida({
+      cliente_id: cliVal || null,
+      comprador: document.getElementById('v-comprador').value.trim(),
+      observacao: document.getElementById('v-obs').value.trim(),
+      itens: state.carrinhoVenda,
+    });
+    if (res) {
+      state.carrinhoVenda = [];
+      cancelarVinculoReserva();
+      renderCarrinho();
+    }
   });
 }
 
@@ -373,6 +434,7 @@ export function abrirDetalheVenda(vendaId) {
     <div class="row-between">
       <div class="row">
         <button class="btn btn-purple" onclick="copiarResumoWhatsApp(${v.id})">Copiar Resumo (WhatsApp)</button>
+        <button class="btn btn-blue" onclick="abrirModalPicking('venda', ${v.id})">Imprimir Separação / Comprovante</button>
         <button class="btn ${proxStatus === 'PAGO' ? 'btn-green' : 'btn-amber'}" onclick="alternarStatusVenda(${v.id}, '${proxStatus}', true)">
           ${proxStatus === 'PAGO' ? 'Marcar como PAGO' : 'Marcar como PENDENTE'}
         </button>

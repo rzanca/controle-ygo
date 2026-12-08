@@ -19,9 +19,12 @@
 - **YGO-05 concluída:** Ergonomia e UI/UX (`GET /api/estoque/pastas`, `GET /api/resumo-badges`, filtro `?mes=` em `/api/compras` e `/api/despesas`, largura fluida 1680px/96vw, badges na navbar, `comBotaoCarregando`, `confirm()` em exclusões, autocomplete `dl-pastas`, dropzone CSV, ordenação na tabela de estoque, atalhos `Esc`/`/`/`Enter` e totais em Compras/Despesas; 16 testes passando).
 - **YGO-06 concluída:** Visão Global (`GET /api/estoque/global` + modo `__ALL__`) e Radar de Defasagem de Preços (`services/radar_precos.py`, `GET /api/estoque/radar-precos`, `POST /api/estoque/reprecificar-selecionados`, `static/js/radar_precos.js`; 19 testes passando).
 - **YGO-10 concluída:** Importador de Pedido MYP em 1 clique (`userscripts/myp_assistido.user.js` v1.7, `services/pedido_myp.py`, `POST /api/vendas/importar-pedido-myp`, modal em Nova Venda, `docs/CONTRATOS_CSV.md` seção 7; 20 testes passando).
+- **YGO-07 concluída:** Casador de Lista / Wantlist (`services/decklist_match.py`, `POST /api/estoque/casar-lista`, sub-aba `Casar Lista` em `static/js/decklist.js` com suporte a `.txt`/`.ydk`, orçamento WhatsApp e envio ao carrinho de Nova Venda; 22 testes passando).
+- **YGO-08 concluída:** Reservas e Orçamentos com validade (`reservas`/`reserva_itens` em `database.py`, `routers/reservas.py`, trava visual `Res: X` no estoque/busca, badges e conversão em 1 clique para Nova Venda em `static/js/reservas.js`; 24 testes passando).
+- **YGO-09 concluída:** Picking List ordenada (`Pasta → Coleção → Código`) e Comprovante p/ Cliente para Vendas e Reservas (`services/picking.py`, `GET /api/vendas|reservas/{id}/picking`, modal `#modal-picking` em `static/js/picking.js` com seletor `A4` vs `80mm` e `@media print` isolado; 26 testes passando).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
 
 ## Próxima tarefa imediata
-- **YGO-07** (Casador de Lista / Decklist em `docs/BACKLOG.md`).
+- Onda 2 concluída! Próximos itens estacionados em `docs/BACKLOG.md` (**YGO-01** ou **YGO-03**).

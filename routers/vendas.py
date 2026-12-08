@@ -9,6 +9,7 @@ import database
 from schemas import PedidoMypImportIn, VendaCreate, VendaUpdate
 from services import agora_iso
 from services.pedido_myp import resolver_pedido_myp
+from services.picking import montar_picking_venda
 
 router = APIRouter()
 
@@ -171,6 +172,15 @@ def importar_pedido_myp(body: PedidoMypImportIn):
         return resolver_pedido_myp(conn, body)
 
 
+@router.get("/api/vendas/{venda_id}/picking")
+def obter_picking_venda(venda_id: int):
+    with database.get_conn() as conn:
+        res = montar_picking_venda(conn, venda_id)
+        if not res:
+            raise HTTPException(404, "Venda não encontrada.")
+        return res
+
+
 @router.post("/api/vendas")
 def criar_venda(body: VendaCreate):
     if not body.itens:
@@ -262,6 +272,12 @@ def criar_venda(body: VendaCreate):
                     "UPDATE estoque_itens SET quantidade = ?, atualizado_em = ? WHERE id = ?",
                     (nova_qtd, agora, est["id"]),
                 )
+
+        if body.reserva_id:
+            conn.execute(
+                "UPDATE reservas SET status = 'CONVERTIDA', venda_id = ? WHERE id = ?",
+                (venda_id, body.reserva_id),
+            )
 
     return {"id": venda_id, "liquido_centavos": liquido}
 

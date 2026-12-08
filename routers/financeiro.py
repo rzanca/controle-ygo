@@ -1,4 +1,5 @@
 import io
+from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -210,8 +211,21 @@ def resumo_badges():
         vendas_pendentes = conn.execute(
             "SELECT COUNT(*) FROM vendas WHERE status_pagamento = 'PENDENTE'"
         ).fetchone()[0]
+        hoje = datetime.now().strftime("%Y-%m-%d")
+        res_row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS reservas_ativas,
+                COALESCE(SUM(CASE WHEN valido_ate < ? THEN 1 ELSE 0 END), 0) AS reservas_vencidas
+            FROM reservas
+            WHERE status = 'ATIVA'
+            """,
+            (hoje,),
+        ).fetchone()
         return {
             "pendentes_myp": est["pendentes_myp"],
             "sem_preco": est["sem_preco"],
             "vendas_pendentes": vendas_pendentes,
+            "reservas_ativas": res_row["reservas_ativas"],
+            "reservas_vencidas": res_row["reservas_vencidas"],
         }
