@@ -13,8 +13,10 @@
 - **REF-01 concluída:** `app.py` fatiado em `schemas.py`, `services/` (`myp_diff.py`, `yugipedia_match.py`, `precificacao.py`) e `routers/` (`colecoes.py`, `importacao.py`, `estoque.py`, `clientes.py`, `vendas.py`, `financeiro.py`).
 - **REF-02 concluída:** CSS extraído para `static/styles.css` e `static/app.js` fatiado em ES Modules nativos em `static/js/` (`state.js`, `api.js`, `dashboard.js`, `estoque.js`, `importar.js`, `clientes.js`, `vendas.js`, `financeiro.js`, `main.js`).
 
-## Gargalo atual (motivo da Fase 2)
-- Refatoração modular de backend e frontend concluída; falta ampliar a cobertura de testes antes da V2.
+- **REF-03 concluída:** suíte ampliada com `tests/test_reconciliacao.py` e `tests/test_vendas_caixa.py` (10 testes passando).
+
+## Estado da Fase 2
+- Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; pronto para iniciar Fase 3 (V2).
 
 ## Próxima tarefa imediata
-- **REF-03:** Ampliar suíte de testes (`test_reconciliacao.py` e `test_vendas_caixa.py`).
+- **YGO-01** (ou próxima prioridade da Fase 3 em `docs/BACKLOG.md`).
