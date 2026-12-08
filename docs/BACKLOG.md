@@ -21,7 +21,7 @@
 - [ ] **YGO-09:** Picking List ordenada por Pasta/Coleção/Código + comprovante pronto para bobina térmica 80mm e A4.
 
 ### Onda 3 — Automação de Entrada Online
-- [ ] **YGO-10:** Importador de Pedido MYP em 1 clique (`userscripts/myp_assistido.user.js` → colar pedido em Nova Venda usando HTML real de venda como referência).
+- [x] **YGO-10:** Importador de Pedido MYP em 1 clique (`userscripts/myp_assistido.user.js` → colar pedido em Nova Venda usando HTML real de venda como referência).
 
 ### Estacionados (pós-Onda 3)
 - [ ] **YGO-01:** Controle de trocas / entrada de avulsas como parte do pagamento.

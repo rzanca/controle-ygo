@@ -67,6 +67,7 @@ import {
 } from './importar.js';
 import {
   abrirDetalheVenda,
+  abrirModalImportarPedidoMyp,
   abrirSubTabVenda,
   addCarrinhoIdx,
   ajustarQtdCarrinho,
@@ -77,12 +78,15 @@ import {
   atualizarQtdCarrinho,
   atualizarResumoVenda,
   buscarCartasVenda,
+  carregarPedidoMypNaVenda,
   carregarVendas,
   carregarVendasDebounced,
   copiarResumoWhatsApp,
   excluirVenda,
   exportarVendasCSV,
+  fecharModalImportarPedidoMyp,
   fecharModalVendaDetalhe,
+  lerClipboardPedidoMyp,
   limparFiltrosVendas,
   recalcularTaxaPct,
   removerItemCarrinho,
@@ -173,6 +177,10 @@ Object.assign(window, {
   exportarVendasCSV,
   carregarVendas,
   abrirDetalheVenda,
+  abrirModalImportarPedidoMyp,
+  fecharModalImportarPedidoMyp,
+  lerClipboardPedidoMyp,
+  carregarPedidoMypNaVenda,
   fecharModalVendaDetalhe,
   alternarStatusVenda,
   salvarObsVenda,
@@ -206,7 +214,7 @@ document.querySelectorAll('.modal-bg').forEach(bg => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    ['modal-var', 'modal-cliente', 'modal-venda-detalhe', 'dash-relatorio-mei'].forEach(id => {
+    ['modal-var', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'dash-relatorio-mei'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.style.display && el.style.display !== 'none') el.style.display = 'none';
     });

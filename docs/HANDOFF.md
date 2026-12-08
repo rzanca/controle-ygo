@@ -1,8 +1,8 @@
 # HANDOFF — Controle YGO + MYP
 
-- **Data:** 2026-12-07
+- **Data:** 2026-12-08
 - **Estado:** V1.5 operacional em produção local (`http://127.0.0.1:8000`) com banco real `estoque_ygo.db`.
-- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.6) e `userscripts/yugipedia_export.user.js` (v1.1).
+- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.7) e `userscripts/yugipedia_export.user.js` (v1.1).
 
 ## O que já está pronto e validado
 - Importação MYP (Catálogo, Opções, Estoque com match em 4 níveis e Log de Confirmação).
@@ -18,6 +18,7 @@
 - **YGO-02 concluída:** Relatório Mensal Consolidado MEI em `services/relatorio_mensal.py` e `routers/financeiro.py` (`GET /api/financeiro/relatorio-mensal` e `/csv`), painel no Dashboard (`static/js/dashboard.js`, `@media print` em `static/styles.css`) e testes em `tests/test_vendas_caixa.py` (15 testes passando).
 - **YGO-05 concluída:** Ergonomia e UI/UX (`GET /api/estoque/pastas`, `GET /api/resumo-badges`, filtro `?mes=` em `/api/compras` e `/api/despesas`, largura fluida 1680px/96vw, badges na navbar, `comBotaoCarregando`, `confirm()` em exclusões, autocomplete `dl-pastas`, dropzone CSV, ordenação na tabela de estoque, atalhos `Esc`/`/`/`Enter` e totais em Compras/Despesas; 16 testes passando).
 - **YGO-06 concluída:** Visão Global (`GET /api/estoque/global` + modo `__ALL__`) e Radar de Defasagem de Preços (`services/radar_precos.py`, `GET /api/estoque/radar-precos`, `POST /api/estoque/reprecificar-selecionados`, `static/js/radar_precos.js`; 19 testes passando).
+- **YGO-10 concluída:** Importador de Pedido MYP em 1 clique (`userscripts/myp_assistido.user.js` v1.7, `services/pedido_myp.py`, `POST /api/vendas/importar-pedido-myp`, modal em Nova Venda, `docs/CONTRATOS_CSV.md` seção 7; 20 testes passando).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).

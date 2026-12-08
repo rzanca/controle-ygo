@@ -466,3 +466,169 @@ def test_pastas_filtro_mes_financeiro_e_resumo_badges(client):
     despesas_nov = client.get("/api/despesas?mes=2026-11").json()
     assert len(despesas_nov) == 1
     assert despesas_nov[0]["descricao"] == "Desp Nov"
+
+
+def test_importar_pedido_myp_resolucao_duplicidade_e_calculo(client):
+    # Prepara coleção com 2 cartas e aplica estoque MYP para ter idestoque_myp no item 1
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "7001;yugioh_mams-en050;Dark Magician;10;20,00;25,00;PT;NM - Quase nova;Ultra Rara;Vender;;",
+        "7002;yugioh_mams-en051;Red-Eyes Black Dragon;8;15,00;18,00;EN;NM - Quase nova;Rara Secreta;Vender;;",
+    ])
+    col_id = _upload_csv(client, "mypcards_MAMS_2026-12-08.csv", cat_csv).json()["colecao_id"]
+    itens = {it["codigo"]: it for it in client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]}
+    item_dm = itens["yugioh_mams-en050"]
+    item_re = itens["yugioh_mams-en051"]
+
+    # Conciliação para gravar idestoque_myp no item_dm e quantidade=1 no item_re
+    client.post(
+        "/api/importar/estoque/aplicar",
+        json={
+            "colecao_id": col_id,
+            "itens": [
+                {
+                    "acao": "atualizar_local",
+                    "estoque_item_id": item_dm["id"],
+                    "idestoque_myp": "998877",
+                    "idproduto": "7001",
+                    "codigo": "yugioh_mams-en050",
+                    "nome": "Dark Magician",
+                    "idioma": "PT",
+                    "qualidade": "NM - Quase nova",
+                    "raridade": "Ultra Rara",
+                    "status": "Vender",
+                    "quantidade": 3,
+                    "preco_centavos": 1000,
+                },
+                {
+                    "acao": "atualizar_local",
+                    "estoque_item_id": item_re["id"],
+                    "idestoque_myp": "",
+                    "idproduto": "7002",
+                    "codigo": "yugioh_mams-en051",
+                    "nome": "Red-Eyes Black Dragon",
+                    "idioma": "EN",
+                    "qualidade": "NM - Quase nova",
+                    "raridade": "Rara Secreta",
+                    "status": "Vender",
+                    "quantidade": 1,
+                    "preco_centavos": 1000,
+                },
+            ],
+        },
+    )
+
+    cli = client.post(
+        "/api/clientes",
+        json={"nome": "João Silva", "apelido_myp": "joao_duelista", "cidade": "São Paulo - SP"},
+    ).json()
+
+    payload_myp = {
+        "schema": "controle_ygo_pedido_myp_v1",
+        "pedido_id": "698963",
+        "data": "2026-12-08",
+        "status_pagamento": "PAGO",
+        "comprador": {
+            "nome": "João Silva",
+            "apelido_myp": "JOAO_DUELISTA",
+            "cidade": "São Paulo - SP",
+        },
+        "valores": {
+            "subtotal_centavos": 2000,
+            "frete_recebido_centavos": 3240,
+            "frete_modalidade": "PAC",
+            "taxa_myp_centavos": 140,
+            "taxa_pct": 7.0,
+            "liquido_myp_centavos": 5100,
+        },
+        "itens": [
+            {
+                "idestoque_myp": "998877",
+                "idproduto": "7001",
+                "codigo": "MAMS-EN050",
+                "nome": "Dark Magician",
+                "idioma": "PT",
+                "raridade": "Ultra Rara",
+                "qualidade": "NM - Quase nova",
+                "quantidade": 1,
+                "preco_unitario_centavos": 1000,
+                "total_centavos": 1000,
+            },
+            {
+                "idestoque_myp": "",
+                "idproduto": "7002",
+                "codigo": "MAMS-EN051",
+                "nome": "Red-Eyes Black Dragon",
+                "idioma": "EN",
+                "raridade": "Rara Secreta",
+                "qualidade": "NM - Quase nova",
+                "quantidade": 2,
+                "preco_unitario_centavos": 1000,
+                "total_centavos": 2000,
+            },
+            {
+                "idestoque_myp": "111222",
+                "idproduto": "9999",
+                "codigo": "LOB-001",
+                "nome": "Blue-Eyes White Dragon",
+                "idioma": "EN",
+                "raridade": "Ultra Rara",
+                "qualidade": "NM",
+                "quantidade": 1,
+                "preco_unitario_centavos": 5000,
+                "total_centavos": 5000,
+            },
+        ],
+    }
+
+    r1 = client.post("/api/vendas/importar-pedido-myp", json=payload_myp)
+    assert r1.status_code == 200
+    res = r1.json()
+
+    assert res["duplicado"] is False
+    assert res["venda_existente_id"] is None
+    assert res["cliente_match"]["id"] == cli["id"]
+    assert res["observacao_sugerida"] == "Pedido MYP #698963 | Frete: PAC"
+
+    assert len(res["itens"]) == 3
+    # Item 1: match nível 1 (idestoque_myp)
+    assert res["itens"][0]["status_match"] == "EXATO"
+    assert res["itens"][0]["match_nivel"] == "ID_ESTOQUE_MYP"
+    assert res["itens"][0]["estoque_item"]["id"] == item_dm["id"]
+
+    # Item 2: match nível 2 (idproduto + variante), mas pede 2 e só tem 1 -> ESTOQUE_INSUFICIENTE
+    assert res["itens"][1]["status_match"] == "ESTOQUE_INSUFICIENTE"
+    assert res["itens"][1]["match_nivel"] == "ID_PRODUTO_VARIANTE"
+    assert res["itens"][1]["estoque_item"]["id"] == item_re["id"]
+    assert res["itens"][1]["estoque_item"]["quantidade"] == 1
+
+    # Item 3: não encontrado
+    assert res["itens"][2]["status_match"] == "NAO_ENCONTRADO"
+    assert res["itens"][2]["estoque_item"] is None
+
+    # Grava venda com subtotal=2000, frete=3240, taxa=140 -> liquido=5100
+    v_resp = client.post(
+        "/api/vendas",
+        json={
+            "data": res["data"],
+            "canal": "MYP",
+            "cliente_id": res["cliente_match"]["id"],
+            "forma_pagamento": "SALDO_MYP",
+            "status_pagamento": res["status_pagamento"],
+            "taxa_myp_centavos": res["valores"]["taxa_myp_centavos"],
+            "frete_recebido_centavos": res["valores"]["frete_recebido_centavos"],
+            "observacao": res["observacao_sugerida"],
+            "marcar_pendente_myp": False,
+            "itens": [{"estoque_item_id": item_dm["id"], "quantidade": 2, "preco_unitario_centavos": 1000}],
+        },
+    )
+    assert v_resp.status_code == 200
+    venda = v_resp.json()
+    assert venda["liquido_centavos"] == 5100
+
+    # Re-importar o mesmo pedido deve detectar duplicidade
+    r2 = client.post("/api/vendas/importar-pedido-myp", json=payload_myp)
+    assert r2.status_code == 200
+    res2 = r2.json()
+    assert res2["duplicado"] is True
+    assert res2["venda_existente_id"] == venda["id"]

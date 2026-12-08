@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         MYP Cards - Cadastro Múltiplo Assistido
 // @namespace    https://mypcards.com/
-// @version      1.6
-// @description  Exporta catálogo, opções e estoque; importa CSV com trava anti-sobrescrita, suporte a zerar estoque e geração de Log de Confirmação CSV para o Controle YGO.
+// @version      1.7
+// @description  Exporta catálogo, opções e estoque; importa CSV com trava anti-sobrescrita, suporte a zerar estoque, Log de Confirmação CSV e exportação de Pedido de Venda (JSON) para o Controle YGO.
 // @match        *://*.mypcards.com/*
 // @grant        none
 // ==/UserScript==
@@ -524,7 +524,7 @@
         painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:300px';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Cadastro Assistido</span><span style="font-size:10px;color:#94a3b8;">v1.6</span>
+                <span>MYP Cadastro Assistido</span><span style="font-size:10px;color:#94a3b8;">v1.7</span>
             </div>
             <div style="display:flex;gap:6px;margin-bottom:6px;">
                 <button id="btn-export-myp" type="button" style="flex:1;padding:6px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Exportar CSV</button>
@@ -553,6 +553,289 @@
         });
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', criarPainel);
-    else criarPainel();
+    const MAPA_IDIOMA_MYP = {
+        portugues: 'PT',
+        ingles: 'EN',
+        espanhol: 'ES',
+        japones: 'JP',
+        frances: 'FR',
+        alemao: 'GR',
+        italiano: 'IT',
+        coreano: 'KO',
+        chines: 'CH',
+    };
+
+    const QUALIDADES_CONHECIDAS = new Set(['M', 'NM', 'SP', 'MP', 'HP', 'D', 'DM', 'NEAR MINT', 'SLIGHTLY PLAYED', 'MODERATELY PLAYED', 'HEAVILY PLAYED', 'DAMAGED']);
+
+    function normSemAcento(str) {
+        return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    }
+
+    function parseCentavosMyp(str) {
+        if (str === null || str === undefined) return 0;
+        const limpo = String(str).replace(/\u00a0/g, ' ').replace(/R\$/gi, '').replace(/\s+/g, '');
+        const m = limpo.match(/-?[\d.,]+/);
+        if (!m) return 0;
+        let numStr = m[0];
+        const neg = numStr.startsWith('-');
+        numStr = numStr.replace(/^-/, '');
+        if (numStr.includes(',') && numStr.includes('.')) numStr = numStr.replace(/\./g, '').replace(',', '.');
+        else if (numStr.includes(',')) numStr = numStr.replace(',', '.');
+        const val = Number(numStr);
+        if (!Number.isFinite(val)) return 0;
+        const cent = Math.round(val * 100);
+        return neg ? -cent : cent;
+    }
+
+    function mapearIdiomaMyp(title) {
+        const key = normSemAcento(title);
+        return MAPA_IDIOMA_MYP[key] || (title ? title.trim().slice(0, 2).toUpperCase() : '');
+    }
+
+    function extrairPedidoVendaMyp() {
+        const article = document.querySelector('article#pedido-view');
+        if (!article) return null;
+
+        const tituloEl = article.querySelector('h1.titulo-com-destaque-azul b');
+        const comentEl = document.querySelector('#comentarios[data-idpedido]');
+        const urlMatch = window.location.pathname.match(/\/pedido\/(\d+)/);
+        const pedidoId = (limparTexto(tituloEl).replace(/\D+/g, '')) ||
+            (comentEl?.getAttribute('data-idpedido') || '').replace(/\D+/g, '') ||
+            (urlMatch ? urlMatch[1] : '');
+
+        const dataTxt = limparTexto(article.querySelector('.pedido-view-titulo-data'));
+        const dm = dataTxt.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+        const dataIso = dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : obterDataLocal();
+
+        const etapasTxt = Array.from(article.querySelectorAll('#status-box .linha-status .estado-etapa'))
+            .map((el) => limparTexto(el))
+            .join(' ');
+        const statusPagamento = /pago/i.test(etapasTxt) ? 'PAGO' : 'PENDENTE';
+
+        // Comprador: apenas nome, apelido_myp e cidade (NUNCA CPF ou endereço residencial)
+        const nomeNickEl = article.querySelector('#comprador-box .pedido-nome-nick a') ||
+            article.querySelector('#comprador-box .pedido-nome-nick');
+        const nomeNickTxt = limparTexto(nomeNickEl);
+        let compNome = nomeNickTxt;
+        let compApelido = '';
+        const nm = nomeNickTxt.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+        if (nm) {
+            compNome = nm[1].trim();
+            compApelido = nm[2].trim();
+        }
+
+        let compCidade = '';
+        article.querySelectorAll('#comprador-box .view-field, .view-field').forEach((vf) => {
+            if (compCidade) return;
+            const labelEl = vf.querySelector('label, strong, .view-field-label, span');
+            const labelTxt = normSemAcento(limparTexto(labelEl));
+            const fullTxt = limparTexto(vf);
+            if (labelTxt.startsWith('cidade') || /^cidade\s*:/i.test(fullTxt)) {
+                const valEl = vf.querySelector('.view-field-value, span:last-child, p');
+                let cid = valEl && valEl !== labelEl ? limparTexto(valEl) : fullTxt.replace(/^cidade\s*:?\s*/i, '');
+                cid = cid.replace(/^cidade\s*:?\s*/i, '').trim();
+                if (cid) compCidade = cid;
+            }
+        });
+
+        let subtotalCentavos = 0;
+        let freteRecebidoCentavos = 0;
+        let freteModalidade = '';
+        let taxaMypCentavos = 0;
+        let taxaPct = 0;
+        let liquidoMypCentavos = 0;
+
+        const linhasValores = article.querySelectorAll('#valores-box .sticky-card .carrinho-subtotal, #valores-box .carrinho-subtotal');
+        linhasValores.forEach((linha) => {
+            const txt = limparTexto(linha).replace(/\u00a0/g, ' ');
+            const valEl = linha.querySelector('.moeda, span:last-child, b:last-child') || linha;
+            const cent = parseCentavosMyp(limparTexto(valEl) || txt);
+
+            if (/subtotal/i.test(txt)) {
+                subtotalCentavos = cent;
+            } else if (/frete/i.test(txt)) {
+                freteRecebidoCentavos = cent;
+                const fm = txt.match(/frete\s*(?:\(([^)]+)\)|-\s*([^R$]+))/i);
+                if (fm) freteModalidade = (fm[1] || fm[2] || '').trim();
+            } else if (/comiss|taxa/i.test(txt)) {
+                taxaMypCentavos = Math.abs(cent);
+                const pm = txt.match(/(\d+(?:[.,]\d+)?)\s*%/);
+                if (pm) taxaPct = parseFloat(pm[1].replace(',', '.'));
+            } else if (linha.classList.contains('total') || /l[ií]quido|voc[eê]\s+recebe|total/i.test(txt)) {
+                liquidoMypCentavos = cent;
+            }
+        });
+
+        if (liquidoMypCentavos === 0 && subtotalCentavos > 0) {
+            liquidoMypCentavos = subtotalCentavos + freteRecebidoCentavos - taxaMypCentavos;
+        }
+
+        const itens = [];
+        article.querySelectorAll('.carrinho-itens .carrinho-item-card').forEach((card) => {
+            const linkEl = card.querySelector('.carrinho-item-name .h3 a');
+            const href = linkEl?.getAttribute('href') || '';
+            const idProdMatch = href.match(/\/produto\/(\d+)/);
+
+            const statusEl = card.querySelector('.carrinho-item-status');
+            const flagEl = statusEl?.querySelector('.flag-icon');
+            const idioma = mapearIdiomaMyp(flagEl?.getAttribute('title') || '');
+
+            let raridade = '';
+            let qualidade = '';
+            if (statusEl) {
+                const cloneStatus = statusEl.cloneNode(true);
+                cloneStatus.querySelectorAll('.flag-icon, .badge-obs').forEach((el) => el.remove());
+                const segs = limparTexto(cloneStatus).split('·').map((s) => s.trim()).filter(Boolean);
+                if (segs.length === 1) {
+                    if (QUALIDADES_CONHECIDAS.has(segs[0].toUpperCase())) qualidade = segs[0];
+                    else raridade = segs[0];
+                } else if (segs.length >= 2) {
+                    if (QUALIDADES_CONHECIDAS.has(segs[0].toUpperCase()) && !QUALIDADES_CONHECIDAS.has(segs[1].toUpperCase())) {
+                        qualidade = segs[0];
+                        raridade = segs[1];
+                    } else {
+                        raridade = segs[0];
+                        qualidade = segs[1];
+                    }
+                }
+            }
+
+            const qtdTxt = limparTexto(card.querySelector('.carrinho-detalhe-item-qtd .h2'));
+            const quantidade = parseInt(qtdTxt.replace(/\D+/g, ''), 10) || 1;
+
+            const precoEl = card.querySelector('.carrinho-detalhe-item-qtd .h3');
+            let precoUnitCentavos = 0;
+            if (precoEl) {
+                const clonePreco = precoEl.cloneNode(true);
+                clonePreco.querySelectorAll('.moeda-promocao').forEach((el) => el.remove());
+                precoUnitCentavos = parseCentavosMyp(limparTexto(clonePreco));
+            }
+
+            const totalCentavos = parseCentavosMyp(limparTexto(card.querySelector('.carrinho-item-valor-total'))) ||
+                (quantidade * precoUnitCentavos);
+
+            itens.push({
+                idestoque_myp: (card.dataset.idestoque || '').trim(),
+                idproduto: idProdMatch ? idProdMatch[1] : '',
+                codigo: limparTexto(card.querySelector('.carrinho-item-codigo')),
+                nome: limparTexto(linkEl || card.querySelector('.carrinho-item-name .h3')),
+                idioma,
+                raridade,
+                qualidade,
+                quantidade,
+                preco_unitario_centavos: precoUnitCentavos,
+                total_centavos: totalCentavos,
+            });
+        });
+
+        return {
+            schema: 'controle_ygo_pedido_myp_v1',
+            pedido_id: pedidoId,
+            data: dataIso,
+            status_pagamento: statusPagamento,
+            comprador: {
+                nome: compNome,
+                apelido_myp: compApelido,
+                cidade: compCidade,
+            },
+            valores: {
+                subtotal_centavos: subtotalCentavos,
+                frete_recebido_centavos: freteRecebidoCentavos,
+                frete_modalidade: freteModalidade,
+                taxa_myp_centavos: taxaMypCentavos,
+                taxa_pct: taxaPct,
+                liquido_myp_centavos: liquidoMypCentavos,
+            },
+            itens,
+        };
+    }
+
+    function ehPedidoDeVenda(article) {
+        const temBreadcrumbVendas = Boolean(
+            document.querySelector('.breadcrumb a[href*="/vendas"], nav a[href*="/vendas"], a[href*="/vendas"]')
+        );
+        const linhasTotal = Array.from(article.querySelectorAll('#valores-box .carrinho-subtotal.total, #valores-box .carrinho-subtotal'));
+        const temComissao = linhasTotal.some((el) => /comiss/i.test(limparTexto(el)));
+        return temBreadcrumbVendas || temComissao;
+    }
+
+    function abrirModalFallbackJson(jsonStr) {
+        let modal = document.getElementById('myp-assist-json-fallback');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'myp-assist-json-fallback';
+            modal.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;';
+            modal.innerHTML = `
+                <div style="background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:14px;width:520px;max-width:92vw;font-family:system-ui,sans-serif;">
+                    <div style="font-weight:700;margin-bottom:8px;">Copiar JSON do Pedido (Ctrl+C)</div>
+                    <textarea id="myp-assist-json-ta" rows="10" style="width:100%;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:8px;font-size:11px;font-family:monospace;"></textarea>
+                    <div style="margin-top:8px;text-align:right;">
+                        <button id="myp-assist-json-close" type="button" style="padding:6px 12px;background:#334155;color:#fff;border:none;border-radius:6px;cursor:pointer;">Fechar</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            document.getElementById('myp-assist-json-close').addEventListener('click', () => { modal.style.display = 'none'; });
+        }
+        const ta = document.getElementById('myp-assist-json-ta');
+        ta.value = jsonStr;
+        modal.style.display = 'flex';
+        ta.focus();
+        ta.select();
+    }
+
+    function criarPainelPedido(article) {
+        if (document.getElementById('myp-assist-panel')) return;
+        const painel = document.createElement('div');
+        painel.id = 'myp-assist-panel';
+        painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:300px';
+
+        const isVenda = ehPedidoDeVenda(article);
+        painel.innerHTML = `
+            <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+                <span>MYP Pedido Assistido</span><span style="font-size:10px;color:#94a3b8;">v1.7</span>
+            </div>
+            ${isVenda
+                ? `<button id="btn-copiar-pedido-ygo" type="button" style="width:100%;padding:8px 10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:6px;">Copiar Pedido p/ Controle YGO</button>
+                   <div id="status-myp-assist" style="color:#cbd5e1;font-size:11px;line-height:1.35;">Pedido de venda detectado.</div>`
+                : `<div id="status-myp-assist" style="color:#94a3b8;font-size:11px;line-height:1.35;">Tela de compra — exportação desativada.</div>`
+            }
+        `;
+        document.body.appendChild(painel);
+        statusEl = document.getElementById('status-myp-assist');
+
+        if (isVenda) {
+            document.getElementById('btn-copiar-pedido-ygo').addEventListener('click', async () => {
+                const dados = extrairPedidoVendaMyp();
+                if (!dados || !dados.itens.length) {
+                    atualizarStatus('Nenhum item encontrado neste pedido.');
+                    return;
+                }
+                const jsonStr = JSON.stringify(dados, null, 2);
+                try {
+                    await navigator.clipboard.writeText(jsonStr);
+                    atualizarStatus(`Pedido #${dados.pedido_id} copiado (${dados.itens.length} item(ns))!`);
+                } catch (_err) {
+                    abrirModalFallbackJson(jsonStr);
+                    atualizarStatus('Permissão de clipboard bloqueada; copie manualmente.');
+                }
+            });
+        }
+    }
+
+    function inicializar() {
+        const pedidoArticle = document.querySelector('article#pedido-view');
+        if (pedidoArticle) {
+            criarPainelPedido(pedidoArticle);
+            return;
+        }
+        if (document.querySelector('.detail-grid .row')) {
+            criarPainel();
+        } else {
+            criarPainel();
+        }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicializar);
+    else inicializar();
 })();

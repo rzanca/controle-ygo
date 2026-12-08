@@ -38,3 +38,14 @@ Todos os CSVs usam separador `;`, encoding `UTF-8 com BOM (\ufeff)` e preço com
 - **Valores de `sync_resultado`:**
   - Sucesso (`sincronizado_myp = 1`): `OK`, `IGNORADA_JA_ZERADA`
   - Pendente/Falha (`sincronizado_myp = 0`): `BLOQUEADO_OUTRA_VARIANTE_NA_TELA`, `NAO_ENCONTRADA_VARIANTE_EXTRA`, `NAO_ENCONTRADA`, `ID_ESTOQUE_NAO_ENCONTRADO`, `FALHA_SALVAMENTO`, `IGNORADA_SEM_QTD`, `IGNORADA_QTD_INVALIDA`, `IGNORADA_SEM_PRECO`
+
+## 7. Pedido MYP via Clipboard (`controle_ygo_pedido_myp_v1`) (MYP v1.7 -> App)
+- **Origem:** página de detalhe de pedido de venda (`/pedido/<id>` com `article#pedido-view`) via botão **Copiar Pedido p/ Controle YGO**.
+- **Endpoint de resolução:** `POST /api/vendas/importar-pedido-myp`
+- **Campos do payload JSON:**
+  - `schema`: `"controle_ygo_pedido_myp_v1"`
+  - `pedido_id`, `data` (`YYYY-MM-DD`), `status_pagamento` (`PAGO` ou `PENDENTE`)
+  - `comprador`: `{ nome, apelido_myp, cidade }` (nunca inclui CPF ou endereço residencial)
+  - `valores`: `{ subtotal_centavos, frete_recebido_centavos, frete_modalidade, taxa_myp_centavos, taxa_pct, liquido_myp_centavos }` (todos os valores monetários em centavos inteiros)
+  - `itens`: lista de `{ idestoque_myp, idproduto, codigo, nome, idioma, raridade, qualidade, quantidade, preco_unitario_centavos, total_centavos }`
+- **Resolução no backend:** proteção contra duplicidade (`observacao LIKE '%Pedido MYP #<id>%'`), match de cliente por `apelido_myp`/`nome` e cruzamento de estoque em 3 níveis (`idestoque_myp` -> `idproduto` + variante -> `codigo` + variante, com fallback `PARCIAL`).

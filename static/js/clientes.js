@@ -61,10 +61,10 @@ export function abrirModalCliente(clienteId, selecionarNaVenda = false) {
   const cli = clienteId ? state.clientesCache.find(c => c.id === clienteId) : null;
   document.getElementById('mc-titulo').textContent = cli ? 'Editar Cliente' : 'Novo Cliente';
   document.getElementById('mc-id').value = cli ? cli.id : '';
-  document.getElementById('mc-nome').value = cli ? cli.nome : (selecionarNaVenda ? document.getElementById('v-comprador').value.trim() : '');
-  document.getElementById('mc-apelido').value = cli ? (cli.apelido_myp || '') : '';
+    document.getElementById('mc-nome').value = cli ? cli.nome : (selecionarNaVenda ? (document.getElementById('v-comprador').value.trim() || state.compradorSugeridoMyp?.nome || '') : '');
+  document.getElementById('mc-apelido').value = cli ? (cli.apelido_myp || '') : (selecionarNaVenda ? (state.compradorSugeridoMyp?.apelido_myp || '') : '');
   document.getElementById('mc-whats').value = cli ? (cli.whatsapp || '') : '';
-  document.getElementById('mc-cidade').value = cli ? (cli.cidade || '') : '';
+  document.getElementById('mc-cidade').value = cli ? (cli.cidade || '') : (selecionarNaVenda ? (state.compradorSugeridoMyp?.cidade || '') : '');
   document.getElementById('mc-obs').value = cli ? (cli.observacao || '') : '';
   document.getElementById('modal-cliente').style.display = 'flex';
   document.getElementById('mc-nome').focus();

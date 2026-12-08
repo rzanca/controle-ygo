@@ -1,6 +1,6 @@
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class EstoqueUpdate(BaseModel):
@@ -129,3 +129,43 @@ class VendaUpdate(BaseModel):
     observacao: Optional[str] = None
     cliente_id: Optional[int] = None
     comprador: Optional[str] = None
+
+
+class PedidoMypCompradorIn(BaseModel):
+    nome: str = ""
+    apelido_myp: str = ""
+    cidade: str = ""
+
+
+class PedidoMypValoresIn(BaseModel):
+    subtotal_centavos: int = 0
+    frete_recebido_centavos: int = 0
+    frete_modalidade: str = ""
+    taxa_myp_centavos: int = 0
+    taxa_pct: float = 0.0
+    liquido_myp_centavos: int = 0
+
+
+class PedidoMypItemIn(BaseModel):
+    idestoque_myp: str = ""
+    idproduto: str = ""
+    codigo: str = ""
+    nome: str = ""
+    idioma: str = ""
+    raridade: str = ""
+    qualidade: str = ""
+    quantidade: int = 1
+    preco_unitario_centavos: int = 0
+    total_centavos: int = 0
+
+
+class PedidoMypImportIn(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    schema_id: str = Field(default="controle_ygo_pedido_myp_v1", alias="schema")
+    pedido_id: str
+    data: str
+    status_pagamento: str = "PAGO"
+    comprador: PedidoMypCompradorIn = PedidoMypCompradorIn()
+    valores: PedidoMypValoresIn = PedidoMypValoresIn()
+    itens: list[PedidoMypItemIn] = []

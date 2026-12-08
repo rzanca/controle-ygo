@@ -6,8 +6,9 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 import database
-from schemas import VendaCreate, VendaUpdate
+from schemas import PedidoMypImportIn, VendaCreate, VendaUpdate
 from services import agora_iso
+from services.pedido_myp import resolver_pedido_myp
 
 router = APIRouter()
 
@@ -160,6 +161,14 @@ def exportar_vendas_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="vendas_ygo_{stamp}.csv"'},
     )
+
+
+@router.post("/api/vendas/importar-pedido-myp")
+def importar_pedido_myp(body: PedidoMypImportIn):
+    if body.schema_id and body.schema_id != "controle_ygo_pedido_myp_v1":
+        raise HTTPException(400, f"Schema de pedido não suportado: {body.schema_id}")
+    with database.get_conn() as conn:
+        return resolver_pedido_myp(conn, body)
 
 
 @router.post("/api/vendas")

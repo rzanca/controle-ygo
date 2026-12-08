@@ -327,7 +327,11 @@
     <!-- SUB-ABA 1: NOVA VENDA (LARGURA TOTAL) -->
     <div id="vsub-nova" class="subtab active">
       <div class="card">
-        <h3 style="margin:0 0 10px 0;">Dados da Venda e Cliente</h3>
+        <div class="row-between" style="margin-bottom:10px;">
+          <h3 style="margin:0;">Dados da Venda e Cliente</h3>
+          <button type="button" class="btn btn-blue btn-sm" onclick="abrirModalImportarPedidoMyp()">Colar Pedido MYP</button>
+        </div>
+        <div id="v-myp-import-banner" class="warn-box" style="display:none;margin-bottom:10px;"></div>
         <div class="row" style="margin-bottom:10px;">
           <label>Data: <input type="date" id="v-data" /></label>
           <label>Canal:
@@ -600,6 +604,25 @@
     <div class="row-between" style="margin-top:12px;">
       <button class="btn btn-ghost" onclick="fecharModalCliente()">Cancelar</button>
       <button class="btn btn-green" onclick="salvarClienteModal()">Salvar Cliente</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL IMPORTAR PEDIDO MYP -->
+<div class="modal-bg" id="modal-importar-pedido-myp">
+  <div class="modal modal-lg">
+    <div class="row-between" style="margin-bottom:8px;">
+      <h3 style="margin:0;">Colar Pedido MYP (JSON)</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="lerClipboardPedidoMyp()">Ler Clipboard</button>
+    </div>
+    <p class="muted" style="margin:0 0 8px 0;">
+      No detalhe do pedido de venda no MYP, clique em <strong>Copiar Pedido p/ Controle YGO</strong> e cole abaixo.
+    </p>
+    <textarea id="imp-pedido-json" rows="9" style="width:100%;font-family:monospace;font-size:11px;" placeholder='{"schema":"controle_ygo_pedido_myp_v1", ...}'></textarea>
+    <div id="imp-pedido-duplicado" class="warn-box" style="display:none;margin-top:8px;"></div>
+    <div class="row-between" style="margin-top:12px;">
+      <button type="button" class="btn btn-ghost" onclick="fecharModalImportarPedidoMyp()">Cancelar</button>
+      <button type="button" class="btn btn-green" onclick="carregarPedidoMypNaVenda(this)">Carregar na Venda</button>
     </div>
   </div>
 </div>

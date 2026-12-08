@@ -1,5 +1,5 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-07 23:13 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-08 11:01 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`catalogo_cartas`**: id:INTEGER, colecao_id:INTEGER, idproduto:TEXT, codigo:TEXT, nome:TEXT, qtd_mercado:INTEGER, min_preco_centavos:INTEGER, med_preco_centavos:INTEGER, raridades_possiveis_json:TEXT, atualizado_em:TEXT
@@ -54,12 +54,13 @@ _Gerado automaticamente em 2026-12-07 23:13 por `scripts/build_context.py`._
 - `POST /api/importar/csv` -> `importar_csv()` (L160)
 - `POST /api/importar/yugipedia/aplicar` -> `aplicar_yugipedia()` (L306)
 - `POST /api/importar/estoque/aplicar` -> `aplicar_conciliacao()` (L339)
-### `routers/vendas.py` (315 linhas)
-- `GET /api/vendas` -> `listar_vendas()` (L104)
-- `GET /api/vendas/exportar-csv` -> `exportar_vendas_csv()` (L118)
-- `POST /api/vendas` -> `criar_venda()` (L166)
-- `PATCH /api/vendas/{venda_id}` -> `atualizar_venda()` (L261)
-- `DELETE /api/vendas/{venda_id}` -> `excluir_venda()` (L301)
+### `routers/vendas.py` (324 linhas)
+- `GET /api/vendas` -> `listar_vendas()` (L105)
+- `GET /api/vendas/exportar-csv` -> `exportar_vendas_csv()` (L119)
+- `POST /api/vendas/importar-pedido-myp` -> `importar_pedido_myp()` (L167)
+- `POST /api/vendas` -> `criar_venda()` (L175)
+- `PATCH /api/vendas/{venda_id}` -> `atualizar_venda()` (L270)
+- `DELETE /api/vendas/{venda_id}` -> `excluir_venda()` (L310)
 
 ## Modelos / Classes Python
 ### `schemas.py`
@@ -77,6 +78,10 @@ _Gerado automaticamente em 2026-12-07 23:13 por `scripts/build_context.py`._
 - `VendaItemIn` (BaseModel) L102: estoque_item_id, quantidade, preco_unitario_centavos
 - `VendaCreate` (BaseModel) L108: data, canal, cliente_id, comprador, salvar_cliente_novo, desconto_centavos, forma_pagamento, status_pagamento, taxa_myp_centavos, frete_recebido_centavos, frete_custo_real_centavos, custo_embalagem_centavos
 - `VendaUpdate` (BaseModel) L126: status_pagamento, forma_pagamento, observacao, cliente_id, comprador
+- `PedidoMypCompradorIn` (BaseModel) L134: nome, apelido_myp, cidade
+- `PedidoMypValoresIn` (BaseModel) L140: subtotal_centavos, frete_recebido_centavos, frete_modalidade, taxa_myp_centavos, taxa_pct, liquido_myp_centavos
+- `PedidoMypItemIn` (BaseModel) L149: idestoque_myp, idproduto, codigo, nome, idioma, raridade, qualidade, quantidade, preco_unitario_centavos, total_centavos
+- `PedidoMypImportIn` (BaseModel) L162: schema_id, pedido_id, data, status_pagamento, comprador, valores, itens
 
 ## Funções Auxiliares Python
 ### `app.py` (66 linhas)
@@ -85,14 +90,16 @@ _Gerado automaticamente em 2026-12-07 23:13 por `scripts/build_context.py`._
 - `get_conn()` (L10), `init_db()` (L17), `parse_centavos(valor)` (L168), `parse_int(valor, default)` (L190), `format_csv_preco(centavos)` (L202), `extrair_slug_colecao(filename)` (L208), `normalizar_texto(texto)` (L216), `normalizar_codigo_carta(codigo)` (L221), `extrair_tags_variante(nome)` (L243), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L290)
 ### `routers/importacao.py` (412 linhas)
 - `_ler_csv_upload(raw_bytes)` (L16), `_garantir_colecao(conn, slug, nome_exibicao)` (L31), `_processar_sync_log(registros, col_id_forcado, slug)` (L43)
-### `routers/vendas.py` (315 linhas)
-- `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L15)
+### `routers/vendas.py` (324 linhas)
+- `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L16)
 ### `services/__init__.py` (6 linhas)
 - `agora_iso()` (L4)
 ### `services/backup.py` (119 linhas)
 - `obter_dir_backups(db_path)` (L11), `executar_backup_sqlite(destino, origem)` (L16), `_rotacionar_backups_automaticos(backups_dir, manter)` (L39), `garantir_backup_diario(manter, db_path)` (L54), `criar_backup_manual(db_path)` (L78), `listar_backups(db_path)` (L94)
 ### `services/myp_diff.py` (170 linhas)
 - `_mesma_variante(loc, csv_it)` (L4), `gerar_diff_estoque_myp(conn, col_id, col_slug, registros)` (L13)
+### `services/pedido_myp.py` (198 linhas)
+- `_norm(val)` (L5), `_mesma_variante(row, item)` (L9), `_buscar_candidatos_disponiveis(conn)` (L19), `_resolver_item(candidatos, alocados, item)` (L37), `resolver_pedido_myp(conn, payload)` (L144)
 ### `services/precificacao.py` (59 linhas)
 - `calcular_preco_centavos(ref_centavos, percentual, piso_centavos, arredondamento_centavos)` (L7), `aplicar_precificacao_lote(conn, colecao_id, body)` (L24)
 ### `services/radar_precos.py` (154 linhas)
@@ -115,15 +122,15 @@ _Gerado automaticamente em 2026-12-07 23:13 por `scripts/build_context.py`._
 - `obterQueryMesFin()` (L3), `carregarFinanceiro()` (L8), `limparMesFinanceiro()` (L12), `carregarCompras()` (L18), `salvarCompra(btn)` (L33), `excluirCompra(id)` (L57), `carregarDespesas()` (L63), `salvarDespesa(btn)` (L78), `excluirDespesa(id)` (L100)
 ### `static/js/importar.js` (392 linhas)
 - `inicializarDropzoneImportacao()` (L5), `enviarCSV(btn)` (L38), `abrirPreviewYugipedia(res)` (L96), `renderizarMapaNaoMapeadas()` (L124), `recalcularRaridadesItemYugi(it)` (L158), `definirMapaRaridade(orig, destino)` (L183), `trocarMatchYugipedia(itemIdx, yugiIdxStr)` (L189), `trocarRaridadePadraoYugi(itemIdx, val)` (L220), `alternarAplicarYugi(itemIdx, checked)` (L228), `marcarTodosYugi(marcar)` (L232), `renderizarPreviewYugipedia()` (L240), `aplicarYugipediaConfirmado(btn)` (L304), `marcarDiffs(soDivergentes)` (L332), `aplicarConciliacao(btn)` (L339), `carregarSyncLogs()` (L374)
-### `static/js/main.js` (229 linhas)
-- `abrirTab(nome, btn)` (L93)
+### `static/js/main.js` (237 linhas)
+- `abrirTab(nome, btn)` (L97)
 ### `static/js/radar_precos.js` (143 linhas)
 - `obterItensVisiveisRadar()` (L4), `atualizarContadorSelecao()` (L9), `analisarRadarPrecos(btn = null)` (L18), `renderizarTabelaRadar()` (L38), `alternarSelecaoRadar(id, checked)` (L91), `marcarTodosRadar(marcar)` (L97), `salvarPrecoRadar(id, valStr)` (L106), `aplicarReprecificacaoRadar(btn)` (L119)
 ### `static/js/state.js` (57 linhas)
 - `obterListaOpcoes(chave, valorAtual = '')` (L39)
-### `static/js/vendas.js` (436 linhas)
-- `abrirSubTabVenda(nome, btn)` (L8), `aoTrocarClienteVenda()` (L17), `alternarCanalVenda()` (L34), `buscarCartasVenda()` (L52), `addCarrinhoIdx(idx)` (L77), `renderCarrinho()` (L101), `atualizarQtdCarrinho(idx, valStr)` (L126), `atualizarPrecoCarrinho(idx, valStr)` (L134), `removerItemCarrinho(idx)` (L142), `ajustarQtdCarrinho(idx, delta)` (L148), `recalcularTaxaPct()` (L156), `atualizarResumoVenda()` (L167), `salvarVenda(btn)` (L184), `obterParamsFiltroVendas()` (L232), `carregarVendasDebounced()` (L249), `limparFiltrosVendas()` (L254), `exportarVendasCSV()` (L262), `carregarVendas()` (L267), `abrirDetalheVenda(vendaId)` (L317), `fecharModalVendaDetalhe()` (L380), `alternarStatusVenda(vendaId, novoStatus, reabrir = false)` (L384), `salvarObsVenda(vendaId)` (L397), `copiarResumoWhatsApp(vendaId)` (L409), `excluirVenda(id, fecharModal = false)` (L428)
-### `userscripts/myp_assistido.user.js` v1.6 (558 linhas)
-- `sleep(ms)` (L17), `limparTexto(el)` (L18), `obterDataLocal()` (L20), `obterHoraLocal()` (L25), `sanitizarNomeArquivo(texto)` (L30), `obterNomeColecao()` (L38), `escaparCSV(v)` (L52), `baixarArquivoCSV(nomeArquivo, linhasArray)` (L57), `parseNumero(str)` (L66), `formatarPrecoParaCampo(valorStr, referenciaStr)` (L74), `extrairOpcoesSelect(selectEl)` (L82), `obterLinhasCarta()` (L89), `exportarCSV()` (L135), `exportarEstoqueCadastrado()` (L166), `parseCSV(texto)` (L190), `definirSelect(selectEl, valorDesejado)` (L218), `preencherInput(inputEl, valor)` (L234), `aguardarSalvamento(row)` (L242), `linhaEstaOcupada(l)` (L257), `encontrarLinhaCorrespondente(linhasPagina, reg, usadasSet)` (L263), `montarLinhaLog(reg, idEstoqueFinal, resultado, detalhe)` (L307), `gerarCSVLog(colecao, logRegistros)` (L326), `processarArquivoCSV(file)` (L343), `atualizarStatus(msg)` (L518), `criarPainel()` (L520)
+### `static/js/vendas.js` (589 linhas)
+- `abrirSubTabVenda(nome, btn)` (L8), `aoTrocarClienteVenda()` (L17), `alternarCanalVenda()` (L34), `buscarCartasVenda()` (L52), `addCarrinhoIdx(idx)` (L77), `renderCarrinho()` (L101), `atualizarQtdCarrinho(idx, valStr)` (L126), `atualizarPrecoCarrinho(idx, valStr)` (L134), `removerItemCarrinho(idx)` (L142), `ajustarQtdCarrinho(idx, delta)` (L148), `recalcularTaxaPct()` (L156), `atualizarResumoVenda()` (L167), `salvarVenda(btn)` (L184), `obterParamsFiltroVendas()` (L238), `carregarVendasDebounced()` (L255), `limparFiltrosVendas()` (L260), `exportarVendasCSV()` (L268), `carregarVendas()` (L273), `abrirDetalheVenda(vendaId)` (L323), `fecharModalVendaDetalhe()` (L386), `alternarStatusVenda(vendaId, novoStatus, reabrir = false)` (L390), `salvarObsVenda(vendaId)` (L403), `copiarResumoWhatsApp(vendaId)` (L415), `abrirModalImportarPedidoMyp()` (L434), `fecharModalImportarPedidoMyp()` (L455), `lerClipboardPedidoMyp()` (L459), `carregarPedidoMypNaVenda(btn, forcarDuplicado = false)` (L470), `excluirVenda(id, fecharModal = false)` (L581)
+### `userscripts/myp_assistido.user.js` v1.7 (841 linhas)
+- `sleep(ms)` (L17), `limparTexto(el)` (L18), `obterDataLocal()` (L20), `obterHoraLocal()` (L25), `sanitizarNomeArquivo(texto)` (L30), `obterNomeColecao()` (L38), `escaparCSV(v)` (L52), `baixarArquivoCSV(nomeArquivo, linhasArray)` (L57), `parseNumero(str)` (L66), `formatarPrecoParaCampo(valorStr, referenciaStr)` (L74), `extrairOpcoesSelect(selectEl)` (L82), `obterLinhasCarta()` (L89), `exportarCSV()` (L135), `exportarEstoqueCadastrado()` (L166), `parseCSV(texto)` (L190), `definirSelect(selectEl, valorDesejado)` (L218), `preencherInput(inputEl, valor)` (L234), `aguardarSalvamento(row)` (L242), `linhaEstaOcupada(l)` (L257), `encontrarLinhaCorrespondente(linhasPagina, reg, usadasSet)` (L263), `montarLinhaLog(reg, idEstoqueFinal, resultado, detalhe)` (L307), `gerarCSVLog(colecao, logRegistros)` (L326), `processarArquivoCSV(file)` (L343), `atualizarStatus(msg)` (L518), `criarPainel()` (L520), `normSemAcento(str)` (L570), `parseCentavosMyp(str)` (L574), `mapearIdiomaMyp(title)` (L590), `extrairPedidoVendaMyp()` (L595), `ehPedidoDeVenda(article)` (L753), `abrirModalFallbackJson(jsonStr)` (L762), `criarPainelPedido(article)` (L787), `inicializar()` (L826)
 ### `userscripts/yugipedia_export.user.js` v1.1 (166 linhas)
 - `limparTexto(str)` (L13), `sanitizarNome(str)` (L17), `escaparCSV(v)` (L26), `extrairRaridadesCelula(td)` (L31), `construirGradeTabela(tabela)` (L46), `exportarYugipedia()` (L74), `criarBotao()` (L146)
