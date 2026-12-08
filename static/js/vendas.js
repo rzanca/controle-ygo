@@ -1,4 +1,4 @@
-import { api, codigoCurto, esc, fmtBRL, fmtNumInput, parseBRL, toast } from './api.js';
+import { api, atualizarBadgesGlobais, codigoCurto, comBotaoCarregando, esc, fmtBRL, fmtNumInput, parseBRL, toast } from './api.js';
 import { carregarClientes } from './clientes.js';
 import { FORMA_PGTO_LABEL, state } from './state.js';
 
@@ -181,49 +181,52 @@ export function atualizarResumoVenda() {
     ` | Líquido: <span class="text-green">${fmtBRL(liq)}</span>`;
 }
 
-export async function salvarVenda() {
+export async function salvarVenda(btn) {
   if (!state.carrinhoVenda.length) return toast('Adicione ao menos uma carta.', true);
-  const cliVal = document.getElementById('v-cliente-id').value;
-  await api('/api/vendas', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      data: document.getElementById('v-data').value,
-      canal: document.getElementById('v-canal').value,
-      cliente_id: cliVal ? parseInt(cliVal, 10) : null,
-      comprador: document.getElementById('v-comprador').value.trim(),
-      salvar_cliente_novo: document.getElementById('v-salvar-cli').checked,
-      desconto_centavos: parseBRL(document.getElementById('v-desconto').value),
-      forma_pagamento: document.getElementById('v-forma-pgto').value,
-      status_pagamento: document.getElementById('v-status-pgto').value,
-      taxa_myp_centavos: parseBRL(document.getElementById('v-taxa-rs').value),
-      frete_recebido_centavos: parseBRL(document.getElementById('v-frete-rec').value),
-      frete_custo_real_centavos: parseBRL(document.getElementById('v-frete-pago').value),
-      custo_embalagem_centavos: parseBRL(document.getElementById('v-emb').value),
-      observacao: document.getElementById('v-obs').value.trim(),
-      marcar_pendente_myp: document.getElementById('v-pendente-myp').checked,
-      itens: state.carrinhoVenda.map(i => ({
-        estoque_item_id: i.estoque_item_id,
-        quantidade: i.quantidade,
-        preco_unitario_centavos: i.preco_unitario_centavos,
-      })),
-    }),
+  await comBotaoCarregando(btn, async () => {
+    const cliVal = document.getElementById('v-cliente-id').value;
+    await api('/api/vendas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        data: document.getElementById('v-data').value,
+        canal: document.getElementById('v-canal').value,
+        cliente_id: cliVal ? parseInt(cliVal, 10) : null,
+        comprador: document.getElementById('v-comprador').value.trim(),
+        salvar_cliente_novo: document.getElementById('v-salvar-cli').checked,
+        desconto_centavos: parseBRL(document.getElementById('v-desconto').value),
+        forma_pagamento: document.getElementById('v-forma-pgto').value,
+        status_pagamento: document.getElementById('v-status-pgto').value,
+        taxa_myp_centavos: parseBRL(document.getElementById('v-taxa-rs').value),
+        frete_recebido_centavos: parseBRL(document.getElementById('v-frete-rec').value),
+        frete_custo_real_centavos: parseBRL(document.getElementById('v-frete-pago').value),
+        custo_embalagem_centavos: parseBRL(document.getElementById('v-emb').value),
+        observacao: document.getElementById('v-obs').value.trim(),
+        marcar_pendente_myp: document.getElementById('v-pendente-myp').checked,
+        itens: state.carrinhoVenda.map(i => ({
+          estoque_item_id: i.estoque_item_id,
+          quantidade: i.quantidade,
+          preco_unitario_centavos: i.preco_unitario_centavos,
+        })),
+      }),
+    });
+    state.carrinhoVenda = [];
+    document.getElementById('v-cliente-id').value = '';
+    document.getElementById('v-comprador').value = '';
+    document.getElementById('v-obs').value = '';
+    document.getElementById('v-desconto').value = '0,00';
+    document.getElementById('v-taxa-rs').value = '0,00';
+    document.getElementById('v-frete-rec').value = '0,00';
+    document.getElementById('v-frete-pago').value = '0,00';
+    document.getElementById('v-emb').value = '0,00';
+    document.getElementById('v-status-pgto').value = 'PAGO';
+    aoTrocarClienteVenda();
+    renderCarrinho();
+    toast('Venda registrada e estoque abatido.');
+    await carregarClientes();
+    await carregarVendas();
+    atualizarBadgesGlobais();
   });
-  state.carrinhoVenda = [];
-  document.getElementById('v-cliente-id').value = '';
-  document.getElementById('v-comprador').value = '';
-  document.getElementById('v-obs').value = '';
-  document.getElementById('v-desconto').value = '0,00';
-  document.getElementById('v-taxa-rs').value = '0,00';
-  document.getElementById('v-frete-rec').value = '0,00';
-  document.getElementById('v-frete-pago').value = '0,00';
-  document.getElementById('v-emb').value = '0,00';
-  document.getElementById('v-status-pgto').value = 'PAGO';
-  aoTrocarClienteVenda();
-  renderCarrinho();
-  toast('Venda registrada e estoque abatido.');
-  await carregarClientes();
-  await carregarVendas();
 }
 
 function obterParamsFiltroVendas() {
@@ -387,6 +390,7 @@ export async function alternarStatusVenda(vendaId, novoStatus, reabrir = false) 
   toast(`Venda #${vendaId} marcada como ${novoStatus}.`);
   await carregarClientes();
   await carregarVendas();
+  atualizarBadgesGlobais();
   if (reabrir) abrirDetalheVenda(vendaId);
 }
 
@@ -428,4 +432,5 @@ export async function excluirVenda(id, fecharModal = false) {
   toast('Venda estornada.');
   await carregarClientes();
   await carregarVendas();
+  atualizarBadgesGlobais();
 }

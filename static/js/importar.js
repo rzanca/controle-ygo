@@ -1,57 +1,96 @@
-import { api, codigoCurto, esc, fmtBRL, toast } from './api.js';
+import { api, atualizarBadgesGlobais, codigoCurto, comBotaoCarregando, esc, fmtBRL, toast } from './api.js';
 import { carregarColecoes } from './estoque.js';
 import { state } from './state.js';
 
-export async function enviarCSV() {
+export function inicializarDropzoneImportacao() {
+  const dz = document.getElementById('imp-dropzone');
+  const fileEl = document.getElementById('imp-file');
+  const lbl = document.getElementById('imp-dropzone-label');
+  if (!dz || !fileEl || !lbl) return;
+
+  const atualizarLabel = () => {
+    if (fileEl.files && fileEl.files.length) {
+      lbl.innerHTML = `Arquivo: <strong>${esc(fileEl.files[0].name)}</strong>`;
+    } else {
+      lbl.innerHTML = 'Arraste o CSV aqui ou <strong>clique para selecionar</strong>';
+    }
+  };
+
+  dz.addEventListener('click', () => fileEl.click());
+  dz.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileEl.click(); }
+  });
+  fileEl.addEventListener('change', atualizarLabel);
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    if (e.dataTransfer?.files?.length) {
+      const dt = new DataTransfer();
+      dt.items.add(e.dataTransfer.files[0]);
+      fileEl.files = dt.files;
+      atualizarLabel();
+    }
+  });
+}
+
+export async function enviarCSV(btn) {
   const fileEl = document.getElementById('imp-file');
   if (!fileEl.files.length) return toast('Selecione um arquivo CSV.', true);
-  const fd = new FormData();
-  fd.append('file', fileEl.files[0]);
-  fd.append('colecao_id_manual', document.getElementById('imp-colecao-id').value);
-  fd.append('colecao_slug_manual', document.getElementById('imp-slug').value.trim());
+  await comBotaoCarregando(btn, async () => {
+    const fd = new FormData();
+    fd.append('file', fileEl.files[0]);
+    fd.append('colecao_id_manual', document.getElementById('imp-colecao-id').value);
+    fd.append('colecao_slug_manual', document.getElementById('imp-slug').value.trim());
 
-  const res = await api('/api/importar/csv', { method: 'POST', body: fd });
-  fileEl.value = '';
+    const res = await api('/api/importar/csv', { method: 'POST', body: fd });
+    fileEl.value = '';
+    const lbl = document.getElementById('imp-dropzone-label');
+    if (lbl) lbl.innerHTML = 'Arraste o CSV aqui ou <strong>clique para selecionar</strong>';
 
-  document.getElementById('imp-yugi-card').style.display = 'none';
-  document.getElementById('imp-diff-card').style.display = 'none';
+    document.getElementById('imp-yugi-card').style.display = 'none';
+    document.getElementById('imp-diff-card').style.display = 'none';
 
-  if (res.tipo === 'YUGIPEDIA_PREVIEW') {
-    abrirPreviewYugipedia(res);
-  } else if (res.tipo === 'ESTOQUE_DIFF') {
-    state.diffAtual = res;
-    document.getElementById('imp-feedback').innerHTML = `<span class="badge b-blue">Análise concluída para ${esc(res.colecao_slug)}: ${res.diffs.length} registros comparados.</span>`;
-    document.getElementById('imp-diff-card').style.display = 'block';
-    document.getElementById('imp-diff-body').innerHTML = res.diffs.map((d, idx) => {
-      const checked = (d.status_diff === 'NOVO_NO_MYP' || d.status_diff === 'DIVERGENTE' || d.status_diff === 'IGUAL') ? 'checked' : '';
-      const badgeCls = d.status_diff === 'IGUAL' ? 'b-green' : (d.status_diff === 'SOMENTE_LOCAL' ? 'b-red' : 'b-amber');
-      const acaoLbl = {
-        criar: 'Criar local',
-        atualizar_local: 'Sobrescrever local c/ MYP',
-        vincular_id: 'Vincular ID MYP',
-        zerar_local: 'Zerar local (esgotou no MYP)',
-      }[d.acao_sugerida];
-      return `<tr>
-        <td><input type="checkbox" class="chk-diff" data-idx="${idx}" ${checked} /></td>
-        <td><span class="badge ${badgeCls}">${d.status_diff}</span></td>
-        <td><code>${esc(codigoCurto(d.codigo))}</code></td>
-        <td>${esc(d.nome)} <span class="muted">(${esc([d.idioma, d.qualidade, d.raridade].filter(Boolean).join(' / '))})</span></td>
-        <td class="num">${d.qtd_local}x / ${fmtBRL(d.preco_local)}</td>
-        <td class="num">${d.qtd_myp}x / ${fmtBRL(d.preco_myp)}</td>
-        <td>${acaoLbl}</td>
-      </tr>`;
-    }).join('');
-  } else if (res.tipo === 'SYNC_LOG') {
-    const cor = (res.total_falhas > 0 || res.total_pendentes > 0) ? 'b-amber' : 'b-green';
-    document.getElementById('imp-feedback').innerHTML = `<span class="badge ${cor}">${esc(res.mensagem)}</span>`;
-    toast(res.mensagem);
-    await carregarColecoes();
-    await carregarSyncLogs();
-  } else {
-    document.getElementById('imp-feedback').innerHTML = `<span class="badge b-green">${esc(res.mensagem)}</span>`;
-    toast(res.mensagem);
-    await carregarColecoes();
-  }
+    if (res.tipo === 'YUGIPEDIA_PREVIEW') {
+      abrirPreviewYugipedia(res);
+    } else if (res.tipo === 'ESTOQUE_DIFF') {
+      state.diffAtual = res;
+      document.getElementById('imp-feedback').innerHTML = `<span class="badge b-blue">Análise concluída para ${esc(res.colecao_slug)}: ${res.diffs.length} registros comparados.</span>`;
+      document.getElementById('imp-diff-card').style.display = 'block';
+      document.getElementById('imp-diff-body').innerHTML = res.diffs.map((d, idx) => {
+        const checked = (d.status_diff === 'NOVO_NO_MYP' || d.status_diff === 'DIVERGENTE' || d.status_diff === 'IGUAL') ? 'checked' : '';
+        const badgeCls = d.status_diff === 'IGUAL' ? 'b-green' : (d.status_diff === 'SOMENTE_LOCAL' ? 'b-red' : 'b-amber');
+        const acaoLbl = {
+          criar: 'Criar local',
+          atualizar_local: 'Sobrescrever local c/ MYP',
+          vincular_id: 'Vincular ID MYP',
+          zerar_local: 'Zerar local (esgotou no MYP)',
+        }[d.acao_sugerida];
+        return `<tr>
+          <td><input type="checkbox" class="chk-diff" data-idx="${idx}" ${checked} /></td>
+          <td><span class="badge ${badgeCls}">${d.status_diff}</span></td>
+          <td><code>${esc(codigoCurto(d.codigo))}</code></td>
+          <td>${esc(d.nome)} <span class="muted">(${esc([d.idioma, d.qualidade, d.raridade].filter(Boolean).join(' / '))})</span></td>
+          <td class="num">${d.qtd_local}x / ${fmtBRL(d.preco_local)}</td>
+          <td class="num">${d.qtd_myp}x / ${fmtBRL(d.preco_myp)}</td>
+          <td>${acaoLbl}</td>
+        </tr>`;
+      }).join('');
+    } else if (res.tipo === 'SYNC_LOG') {
+      const cor = (res.total_falhas > 0 || res.total_pendentes > 0) ? 'b-amber' : 'b-green';
+      document.getElementById('imp-feedback').innerHTML = `<span class="badge ${cor}">${esc(res.mensagem)}</span>`;
+      toast(res.mensagem);
+      await carregarColecoes();
+      await carregarSyncLogs();
+      atualizarBadgesGlobais();
+    } else {
+      document.getElementById('imp-feedback').innerHTML = `<span class="badge b-green">${esc(res.mensagem)}</span>`;
+      toast(res.mensagem);
+      await carregarColecoes();
+      atualizarBadgesGlobais();
+    }
+  });
 }
 
 function abrirPreviewYugipedia(res) {
@@ -262,7 +301,7 @@ export function renderizarPreviewYugipedia() {
     '<tr><td colspan="6" class="muted">Nenhum item com Atenção ou Sem Match. Desmarque o filtro acima para ver todas as cartas OK e clique em "Confirmar e Aplicar no Banco".</td></tr>';
 }
 
-export async function aplicarYugipediaConfirmado() {
+export async function aplicarYugipediaConfirmado(btn) {
   if (!state.yugiPreviewAtual) return;
   const selecionados = state.yugiPreviewAtual.itens
     .filter(it => it._aplicar && (it._raridades_finais.length > 0 || it._raridade_padrao))
@@ -275,16 +314,19 @@ export async function aplicarYugipediaConfirmado() {
 
   if (!selecionados.length) return toast('Nenhuma carta marcada para aplicar.', true);
 
-  const res = await api('/api/importar/yugipedia/aplicar', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ colecao_id: state.yugiPreviewAtual.colecao_id, itens: selecionados }),
-  });
+  await comBotaoCarregando(btn, async () => {
+    const res = await api('/api/importar/yugipedia/aplicar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ colecao_id: state.yugiPreviewAtual.colecao_id, itens: selecionados }),
+    });
 
-  toast(`Reconciliação aplicada: ${res.aplicados} carta(s) no catálogo, ${res.linhas_atualizadas} linha(s) de estoque corrigidas.`);
-  document.getElementById('imp-yugi-card').style.display = 'none';
-  state.yugiPreviewAtual = null;
-  await carregarColecoes();
+    toast(`Reconciliação aplicada: ${res.aplicados} carta(s) no catálogo, ${res.linhas_atualizadas} linha(s) de estoque corrigidas.`);
+    document.getElementById('imp-yugi-card').style.display = 'none';
+    state.yugiPreviewAtual = null;
+    await carregarColecoes();
+    atualizarBadgesGlobais();
+  });
 }
 
 export function marcarDiffs(soDivergentes) {
@@ -294,7 +336,7 @@ export function marcarDiffs(soDivergentes) {
   });
 }
 
-export async function aplicarConciliacao() {
+export async function aplicarConciliacao(btn) {
   const selecionados = [];
   document.querySelectorAll('.chk-diff:checked').forEach(chk => {
     const d = state.diffAtual.diffs[parseInt(chk.dataset.idx, 10)];
@@ -316,14 +358,17 @@ export async function aplicarConciliacao() {
     });
   });
   if (!selecionados.length) return toast('Nenhum item marcado.', true);
-  const res = await api('/api/importar/estoque/aplicar', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ colecao_id: state.diffAtual.colecao_id, itens: selecionados }),
+  await comBotaoCarregando(btn, async () => {
+    const res = await api('/api/importar/estoque/aplicar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ colecao_id: state.diffAtual.colecao_id, itens: selecionados }),
+    });
+    toast(`${res.aplicados} registro(s) conciliados com sucesso.`);
+    document.getElementById('imp-diff-card').style.display = 'none';
+    await carregarColecoes();
+    atualizarBadgesGlobais();
   });
-  toast(`${res.aplicados} registro(s) conciliados com sucesso.`);
-  document.getElementById('imp-diff-card').style.display = 'none';
-  await carregarColecoes();
 }
 
 export async function carregarSyncLogs() {

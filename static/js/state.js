@@ -10,6 +10,10 @@ export const state = {
   vendasCache: [],
   resultadosBuscaVenda: [],
   selecionarClienteAposSalvar: false,
+  estoqueSort: { col: null, dir: 'asc' },
+  radarItens: [],
+  radarResumo: null,
+  radarSelecionados: new Set(),
 };
 
 export const OPCOES_PADRAO = {
@@ -31,3 +35,23 @@ export const FORMA_PGTO_LABEL = {
   SALDO_MYP: 'Saldo MYP',
   CONTA_TROCA: 'Conta / Troca',
 };
+
+export function obterListaOpcoes(chave, valorAtual = '') {
+  const padrao = OPCOES_PADRAO[chave] || [];
+  const doMyp = state.opcoesColecaoAtual[chave] || [];
+  const mapaMyp = new Map(doMyp.map(v => [v.toLowerCase(), v]));
+  const resultado = [];
+  const vistos = new Set();
+  const adicionar = (val) => {
+    const limpo = String(val || '').trim();
+    if (!limpo) return;
+    const key = limpo.toLowerCase();
+    if (vistos.has(key)) return;
+    vistos.add(key);
+    resultado.push(mapaMyp.get(key) || limpo);
+  };
+  padrao.forEach(adicionar);
+  doMyp.forEach(adicionar);
+  if (valorAtual) adicionar(valorAtual);
+  return resultado;
+}

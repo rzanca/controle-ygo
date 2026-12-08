@@ -1,18 +1,44 @@
-import { api, codigoCurto, esc, fmtBRL, fmtNumInput, parseBRL, toast } from './api.js';
-import { OPCOES_PADRAO, state } from './state.js';
+import { api, atualizarBadgesGlobais, carregarPastas, codigoCurto, comBotaoCarregando, esc, fmtBRL, fmtNumInput, parseBRL, preencherDatalist, toast } from './api.js';
+import { analisarRadarPrecos } from './radar_precos.js';
+import { obterListaOpcoes, state } from './state.js';
+
+export function abrirSubTabEstoque(nome, btn) {
+  document.querySelectorAll('#tab-estoque .subtab').forEach(t => t.classList.remove('active'));
+  document.getElementById('esub-' + nome).classList.add('active');
+  document.querySelectorAll('#tab-estoque .subnav button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (nome === 'radar' && !state.radarResumo) {
+    analisarRadarPrecos();
+  }
+}
 
 export async function carregarColecoes() {
   state.colecoesCache = await api('/api/colecoes');
   const sel = document.getElementById('est-colecao');
   const atual = sel.value;
-  sel.innerHTML = state.colecoesCache.map(c =>
+  const optGlobal = '<option value="__ALL__">Todas as coleções (em estoque / pendentes)</option>';
+  const optsEst = state.colecoesCache.map(c =>
     `<option value="${c.id}">${esc(c.nome_exibicao)} (${c.total_unidades} un.${c.sem_preco ? ` | ${c.sem_preco} s/ preço` : ''})</option>`
-  ).join('') || '<option value="">Nenhuma coleção importada</option>';
-  if (atual && state.colecoesCache.some(c => String(c.id) === atual)) sel.value = atual;
+  ).join('');
+  sel.innerHTML = state.colecoesCache.length ? (optGlobal + optsEst) : (optGlobal + '<option value="" disabled>Nenhuma coleção importada</option>');
+  if (atual === '__ALL__' || (atual && state.colecoesCache.some(c => String(c.id) === atual))) {
+    sel.value = atual;
+  } else if (state.colecoesCache.length) {
+    sel.value = String(state.colecoesCache[0].id);
+  } else {
+    sel.value = '__ALL__';
+  }
 
   const optsColecoes = state.colecoesCache.map(c => `<option value="${c.id}">${esc(c.nome_exibicao)}</option>`).join('');
   const cpCol = document.getElementById('cp-colecao');
   if (cpCol) cpCol.innerHTML = '<option value="">Sem vínculo de coleção</option>' + optsColecoes;
+
+  const radCol = document.getElementById('rad-colecao');
+  if (radCol) {
+    const radAtual = radCol.value;
+    radCol.innerHTML = '<option value="">Todas as coleções</option>' + optsColecoes;
+    if (radAtual && state.colecoesCache.some(c => String(c.id) === radAtual)) radCol.value = radAtual;
+  }
 
   const impCol = document.getElementById('imp-colecao-id');
   if (impCol) {
@@ -24,22 +50,36 @@ export async function carregarColecoes() {
 
 export async function carregarItensColecao() {
   const colId = document.getElementById('est-colecao').value;
+  const isGlobal = colId === '__ALL__';
+
+  const acoesEl = document.getElementById('est-acoes-colecao');
+  const precEl = document.getElementById('est-prec-rapida');
+  const dicaEl = document.getElementById('est-dica-global');
+  if (acoesEl) acoesEl.style.display = isGlobal ? 'none' : 'flex';
+  if (precEl) precEl.style.display = isGlobal ? 'none' : 'flex';
+  if (dicaEl) dicaEl.style.display = isGlobal ? 'inline-block' : 'none';
+
   if (!colId) {
     document.getElementById('est-tbody').innerHTML = '';
     return;
   }
-  const data = await api(`/api/colecoes/${colId}/itens`);
-  state.itensColecaoAtual = data.itens;
-  state.opcoesColecaoAtual = data.colecao.opcoes || {};
+
+  if (isGlobal) {
+    const data = await api('/api/estoque/global');
+    state.itensColecaoAtual = data.itens || [];
+    state.opcoesColecaoAtual = data.opcoes_globais || {};
+  } else {
+    const data = await api(`/api/colecoes/${colId}/itens`);
+    state.itensColecaoAtual = data.itens;
+    state.opcoesColecaoAtual = data.colecao.opcoes || {};
+  }
+
   preencherDatalist('dl-idiomas', state.opcoesColecaoAtual.idiomas || []);
   preencherDatalist('dl-qualidades', state.opcoesColecaoAtual.qualidades || []);
   preencherDatalist('dl-raridades', state.opcoesColecaoAtual.raridades || []);
+  carregarPastas();
   atualizarBadgesColecao();
   renderizarTabelaEstoque();
-}
-
-function preencherDatalist(id, arr) {
-  document.getElementById(id).innerHTML = arr.map(v => `<option value="${esc(v)}"></option>`).join('');
 }
 
 export function atualizarBadgesColecao() {
@@ -67,28 +107,6 @@ export function filtrarSemPrecoColecao() {
   document.getElementById('flt-sem-preco').checked = true;
   document.getElementById('flt-com-estoque').checked = true;
   renderizarTabelaEstoque();
-}
-
-function obterListaOpcoes(chave, valorAtual = '') {
-  const padrao = OPCOES_PADRAO[chave] || [];
-  const doMyp = state.opcoesColecaoAtual[chave] || [];
-  const mapaMyp = new Map(doMyp.map(v => [v.toLowerCase(), v]));
-  const resultado = [];
-  const vistos = new Set();
-
-  const adicionar = (val) => {
-    const limpo = String(val || '').trim();
-    if (!limpo) return;
-    const key = limpo.toLowerCase();
-    if (vistos.has(key)) return;
-    vistos.add(key);
-    resultado.push(mapaMyp.get(key) || limpo);
-  };
-
-  padrao.forEach(adicionar);
-  doMyp.forEach(adicionar);
-  if (valorAtual) adicionar(valorAtual);
-  return resultado;
 }
 
 function montarSelectCampo(itemId, campo, chaveOpcoes, valorAtual, larguraPx) {
@@ -137,6 +155,16 @@ function montarSelectRaridade(item) {
   return html;
 }
 
+export function ordenarEstoque(col) {
+  if (state.estoqueSort.col === col) {
+    state.estoqueSort.dir = state.estoqueSort.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    state.estoqueSort.col = col;
+    state.estoqueSort.dir = 'asc';
+  }
+  renderizarTabelaEstoque();
+}
+
 export function renderizarTabelaEstoque() {
   const wrap = document.getElementById('est-table-wrap');
   const scrollAntes = wrap ? wrap.scrollTop : 0;
@@ -146,15 +174,31 @@ export function renderizarTabelaEstoque() {
   const soSemP = document.getElementById('flt-sem-preco').checked;
   const soPend = document.getElementById('flt-pendentes').checked;
 
+  const isGlobal = document.getElementById('est-colecao').value === '__ALL__';
+
   const filtrados = state.itensColecaoAtual.filter(i => {
     if (soEst && i.quantidade <= 0) return false;
     if (soSemP && !(i.quantidade > 0 && (!i.preco_venda_centavos || i.preco_venda_centavos <= 0))) return false;
     if (soPend && !(i.sincronizado_myp === 0 && (i.quantidade > 0 || i.ja_no_myp === 1))) return false;
     if (q) {
-      const hay = `${i.codigo} ${codigoCurto(i.codigo)} ${i.nome} ${i.observacao} ${i.raridade} ${i.idioma}`.toLowerCase();
+      const hay = `${i.codigo} ${codigoCurto(i.codigo)} ${i.nome} ${i.observacao} ${i.raridade} ${i.idioma} ${i.colecao_nome || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
+  });
+
+  const { col, dir } = state.estoqueSort;
+  if (col) {
+    const mult = dir === 'asc' ? 1 : -1;
+    filtrados.sort((a, b) => {
+      if (col === 'codigo') return codigoCurto(a.codigo).localeCompare(codigoCurto(b.codigo), 'pt-BR', { numeric: true }) * mult;
+      if (col === 'nome') return (a.nome || '').localeCompare(b.nome || '', 'pt-BR') * mult;
+      return ((a[col] ?? -1) - (b[col] ?? -1)) * mult;
+    });
+  }
+  document.querySelectorAll('#tab-estoque th[data-sort]').forEach(th => {
+    const ind = th.querySelector('.sort-ind');
+    if (ind) ind.textContent = th.dataset.sort === col ? (dir === 'asc' ? '▲' : '▼') : '';
   });
 
   const totalUnFiltradas = filtrados.reduce((s, x) => s + (x.quantidade > 0 ? x.quantidade : 0), 0);
@@ -172,12 +216,15 @@ export function renderizarTabelaEstoque() {
     const multiTag = (i.raridades_possiveis && i.raridades_possiveis.length > 1)
       ? ` <span class="badge b-blue" title="Raridades possíveis: ${esc(i.raridades_possiveis.join(', '))}">${i.raridades_possiveis.length} rars</span>`
       : '';
+    const colTag = (isGlobal && i.colecao_nome)
+      ? ` <span class="badge" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;">${esc(i.colecao_nome)}</span>`
+      : '';
 
     const statusAtual = i.status || 'Vender';
 
     return `<tr class="${cls}" data-id="${i.id}">
       <td class="nowrap"><code title="${esc(i.codigo)}">${esc(codigoCurto(i.codigo))}</code></td>
-      <td class="carta-col">${esc(i.nome)}${multiTag}</td>
+      <td class="carta-col">${esc(i.nome)}${colTag}${multiTag}</td>
       <td>${montarSelectCampo(i.id, 'idioma', 'idiomas', i.idioma || 'PT', 58)}</td>
       <td>${montarSelectCampo(i.id, 'qualidade', 'qualidades', i.qualidade || 'NM - Quase nova', 132)}</td>
       <td>${montarSelectRaridade(i)}</td>
@@ -192,10 +239,10 @@ export function renderizarTabelaEstoque() {
       </td>
       <td class="num muted">${fmtBRL(i.min_preco_centavos)}</td>
       <td class="num muted">${fmtBRL(i.med_preco_centavos)}</td>
-      <td class="num"><input type="text" value="${fmtNumInput(i.preco_venda_centavos)}" placeholder="${semPreco ? 'DEFINIR!' : '—'}"
+      <td class="num"><input type="text" class="est-preco-input" data-item-id="${i.id}" value="${fmtNumInput(i.preco_venda_centavos)}" placeholder="${semPreco ? 'DEFINIR!' : '—'}"
         style="width:74px;text-align:right;${semPreco ? 'border-color:#dc2626;color:#fca5a5;' : (temEst ? 'font-weight:700;' : '')}"
-        onchange="salvarPreco(${i.id}, this.value)" /></td>
-      <td><input type="text" value="${esc(i.observacao)}" placeholder="Pasta / dano..." style="width:145px;" onchange="salvarCampo(${i.id}, {observacao:this.value})" /></td>
+        onchange="salvarPreco(${i.id}, this.value)" onkeydown="aoPressionarTeclaPreco(event, ${i.id}, this)" /></td>
+      <td><input type="text" list="dl-pastas" value="${esc(i.observacao)}" placeholder="Pasta / dano..." style="width:145px;" onchange="salvarCampo(${i.id}, {observacao:this.value})" /></td>
       <td>${syncBadge}</td>
       <td class="nowrap"><button class="btn btn-ghost btn-sm" title="Adicionar outra variante desta carta" onclick="abrirModalVar(${i.id})">+Var</button></td>
     </tr>`;
@@ -222,7 +269,22 @@ export async function salvarCampo(id, payload) {
   if (idx >= 0) Object.assign(state.itensColecaoAtual[idx], updated);
   atualizarBadgesColecao();
   renderizarTabelaEstoque();
+  atualizarBadgesGlobais();
+  if ('observacao' in payload) carregarPastas();
   toast('Salvo');
+}
+
+export async function aoPressionarTeclaPreco(ev, id, el) {
+  if (ev.key !== 'Enter') return;
+  ev.preventDefault();
+  const inputs = [...document.querySelectorAll('#est-tbody input.est-preco-input')];
+  const idx = inputs.indexOf(el);
+  const nextId = idx >= 0 && idx + 1 < inputs.length ? inputs[idx + 1].dataset.itemId : null;
+  await salvarPreco(id, el.value);
+  if (nextId) {
+    const nextEl = document.querySelector(`#est-tbody input.est-preco-input[data-item-id="${nextId}"]`);
+    if (nextEl) { nextEl.focus(); nextEl.select(); }
+  }
 }
 
 export async function salvarPreco(id, valStr) {
@@ -230,28 +292,31 @@ export async function salvarPreco(id, valStr) {
   await salvarCampo(id, limpo === '' ? { limpar_preco: true } : { preco_venda_centavos: parseBRL(limpo) });
 }
 
-export async function aplicarPrecificacaoLote() {
+export async function aplicarPrecificacaoLote(btn) {
   const colId = document.getElementById('est-colecao').value;
-  if (!colId) return;
-  const body = {
-    base: document.getElementById('prec-base').value,
-    percentual: parseFloat(document.getElementById('prec-pct').value || '0'),
-    piso_centavos: parseBRL(document.getElementById('prec-piso').value),
-    arredondamento_centavos: parseInt(document.getElementById('prec-arred').value, 10),
-    escopo: document.getElementById('prec-escopo').value,
-  };
-  const r = await api(`/api/colecoes/${colId}/precificar-lote`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+  if (!colId || colId === '__ALL__') return;
+  await comBotaoCarregando(btn, async () => {
+    const body = {
+      base: document.getElementById('prec-base').value,
+      percentual: parseFloat(document.getElementById('prec-pct').value || '0'),
+      piso_centavos: parseBRL(document.getElementById('prec-piso').value),
+      arredondamento_centavos: parseInt(document.getElementById('prec-arred').value, 10),
+      escopo: document.getElementById('prec-escopo').value,
+    };
+    const r = await api(`/api/colecoes/${colId}/precificar-lote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    toast(`Precificadas: ${r.atualizados}. Sem referência no MYP: ${r.sem_referencia}.`);
+    await carregarItensColecao();
+    atualizarBadgesGlobais();
   });
-  toast(`Precificadas: ${r.atualizados}. Sem referência no MYP: ${r.sem_referencia}.`);
-  await carregarItensColecao();
 }
 
 export function exportarMYP(modo) {
   const colId = document.getElementById('est-colecao').value;
-  if (!colId) return;
+  if (!colId || colId === '__ALL__') return;
   const semPreco = state.itensColecaoAtual.filter(i => i.quantidade > 0 && (!i.preco_venda_centavos || i.preco_venda_centavos <= 0)).length;
   if (semPreco > 0 && !confirm(`Existem ${semPreco} carta(s) com estoque e SEM PREÇO definido. Elas serão ignoradas no CSV. Continuar?`)) return;
   window.location.href = `/api/colecoes/${colId}/exportar-myp?modo=${modo}`;
@@ -259,10 +324,11 @@ export function exportarMYP(modo) {
 
 export async function marcarSincronizado() {
   const colId = document.getElementById('est-colecao').value;
-  if (!colId || !confirm('Confirmar que o último CSV já foi enviado com sucesso no MYP?')) return;
+  if (!colId || colId === '__ALL__' || !confirm('Confirmar que o último CSV já foi enviado com sucesso no MYP?')) return;
   await api(`/api/colecoes/${colId}/marcar-sincronizado`, { method: 'POST' });
   toast('Coleção marcada como sincronizada.');
   await carregarItensColecao();
+  atualizarBadgesGlobais();
 }
 
 function preencherSelectModal(elId, chaveOpcoes, valorSelecionado) {
@@ -327,6 +393,7 @@ export async function confirmarNovaVariante() {
   fecharModalVar();
   toast('Variante adicionada.');
   await carregarItensColecao();
+  atualizarBadgesGlobais();
 }
 
 export function fecharModalVar() {
@@ -345,6 +412,7 @@ export async function importarLogSyncRapido(inputEl) {
     toast(res.mensagem || 'Log processado.');
     await carregarColecoes();
     await carregarItensColecao();
+    atualizarBadgesGlobais();
   } finally {
     inputEl.value = '';
   }

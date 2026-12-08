@@ -1,22 +1,39 @@
-from fastapi import APIRouter, Query
+import io
+
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import StreamingResponse
 
 import database
 from schemas import CompraCreate, DespesaCreate
+from services import relatorio_mensal
 
 router = APIRouter()
 
 
 @router.get("/api/compras")
-def listar_compras():
+def listar_compras(mes: str = Query("")):
+    mes_limpo = mes.strip()
     with database.get_conn() as conn:
-        rows = conn.execute(
-            """
-            SELECT cp.*, c.nome_exibicao AS colecao_nome
-            FROM compras_lotes cp
-            LEFT JOIN colecoes c ON c.id = cp.colecao_id
-            ORDER BY cp.data DESC, cp.id DESC
-            """
-        ).fetchall()
+        if mes_limpo:
+            rows = conn.execute(
+                """
+                SELECT cp.*, c.nome_exibicao AS colecao_nome
+                FROM compras_lotes cp
+                LEFT JOIN colecoes c ON c.id = cp.colecao_id
+                WHERE cp.data LIKE ?
+                ORDER BY cp.data DESC, cp.id DESC
+                """,
+                (f"{mes_limpo}%",),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT cp.*, c.nome_exibicao AS colecao_nome
+                FROM compras_lotes cp
+                LEFT JOIN colecoes c ON c.id = cp.colecao_id
+                ORDER BY cp.data DESC, cp.id DESC
+                """
+            ).fetchall()
         return [dict(r) for r in rows]
 
 
@@ -38,9 +55,16 @@ def excluir_compra(compra_id: int):
 
 
 @router.get("/api/despesas")
-def listar_despesas():
+def listar_despesas(mes: str = Query("")):
+    mes_limpo = mes.strip()
     with database.get_conn() as conn:
-        rows = conn.execute("SELECT * FROM despesas_operacionais ORDER BY data DESC, id DESC").fetchall()
+        if mes_limpo:
+            rows = conn.execute(
+                "SELECT * FROM despesas_operacionais WHERE data LIKE ? ORDER BY data DESC, id DESC",
+                (f"{mes_limpo}%",),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM despesas_operacionais ORDER BY data DESC, id DESC").fetchall()
         return [dict(r) for r in rows]
 
 
@@ -143,4 +167,51 @@ def dashboard(mes: str = Query("")):
             "fluxo_caixa": fluxo_caixa,
             "estoque": dict(est),
             "roi_colecoes": [dict(r) for r in roi_colecoes],
+        }
+
+
+@router.get("/api/financeiro/relatorio-mensal")
+def obter_relatorio_mensal(mes: str = Query("")):
+    try:
+        with database.get_conn() as conn:
+            return relatorio_mensal.gerar_relatorio_mensal(conn, mes)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.get("/api/financeiro/relatorio-mensal/csv")
+def exportar_relatorio_mensal_csv(mes: str = Query("")):
+    try:
+        with database.get_conn() as conn:
+            rel = relatorio_mensal.gerar_relatorio_mensal(conn, mes)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+    conteudo = relatorio_mensal.gerar_csv_relatorio_mensal(rel)
+    filename = f"relatorio_mei_{rel['mes']}.csv"
+    return StreamingResponse(
+        io.BytesIO(conteudo.encode("utf-8")),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/api/resumo-badges")
+def resumo_badges():
+    with database.get_conn() as conn:
+        est = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN sincronizado_myp = 0 AND (quantidade > 0 OR ja_no_myp = 1) THEN 1 ELSE 0 END), 0) AS pendentes_myp,
+                COALESCE(SUM(CASE WHEN quantidade > 0 AND (preco_venda_centavos IS NULL OR preco_venda_centavos <= 0) THEN 1 ELSE 0 END), 0) AS sem_preco
+            FROM estoque_itens
+            """
+        ).fetchone()
+        vendas_pendentes = conn.execute(
+            "SELECT COUNT(*) FROM vendas WHERE status_pagamento = 'PENDENTE'"
+        ).fetchone()[0]
+        return {
+            "pendentes_myp": est["pendentes_myp"],
+            "sem_preco": est["sem_preco"],
+            "vendas_pendentes": vendas_pendentes,
         }

@@ -52,3 +52,42 @@ export async function api(url, opts = {}) {
   }
   return res.json();
 }
+
+export async function comBotaoCarregando(btn, fn) {
+  if (!btn) return fn();
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    return await fn();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+export async function atualizarBadgesGlobais() {
+  try {
+    const r = await api('/api/resumo-badges');
+    const bMyp = document.getElementById('nav-badge-myp');
+    const bVendas = document.getElementById('nav-badge-vendas');
+    if (bMyp) {
+      bMyp.style.display = r.pendentes_myp > 0 ? 'inline-block' : 'none';
+      bMyp.textContent = r.pendentes_myp;
+    }
+    if (bVendas) {
+      bVendas.style.display = r.vendas_pendentes > 0 ? 'inline-block' : 'none';
+      bVendas.textContent = r.vendas_pendentes;
+    }
+  } catch {}
+}
+
+export async function carregarPastas() {
+  try {
+    const pastas = await api('/api/estoque/pastas');
+    preencherDatalist('dl-pastas', pastas);
+  } catch {}
+}
+
+export function preencherDatalist(id, arr) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = arr.map(v => `<option value="${esc(v)}"></option>`).join('');
+}

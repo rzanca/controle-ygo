@@ -33,6 +33,14 @@ class PrecificacaoLote(BaseModel):
     escopo: str = "sem_preco"
 
 
+class ReprecificacaoSeletiva(BaseModel):
+    itens_ids: list[int]
+    base: str = "min"
+    percentual: float = 0.0
+    piso_centavos: int = 50
+    arredondamento_centavos: int = 10
+
+
 class AplicarConciliacaoItem(BaseModel):
     acao: str
     estoque_item_id: Optional[int] = None

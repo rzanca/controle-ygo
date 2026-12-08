@@ -292,3 +292,177 @@ def test_financeiro_roi_dashboard_e_backup(client):
     backup = client.get("/api/backup")
     assert backup.status_code == 200
     assert backup.content.startswith(b"SQLite format 3\x00")
+
+
+def test_relatorio_mensal_mei_e_csv(client):
+    col_id, item_dm, item_re = _setup_colecao_e_itens(client)
+
+    # Venda MYP PAGO em 2026-12 (bruto=5000, taxa=400, frete_rec=1200, frete_pago=1000, emb=100 -> liquido=4700)
+    client.post(
+        "/api/vendas",
+        json={
+            "data": "2026-12-03",
+            "canal": "MYP",
+            "comprador": "Comprador MYP",
+            "status_pagamento": "PAGO",
+            "taxa_myp_centavos": 400,
+            "frete_recebido_centavos": 1200,
+            "frete_custo_real_centavos": 1000,
+            "custo_embalagem_centavos": 100,
+            "itens": [{"estoque_item_id": item_dm["id"], "quantidade": 2, "preco_unitario_centavos": 2500}],
+        },
+    )
+
+    # Venda PRESENCIAL PENDENTE em 2026-12 (subtotal=1800, desconto=300 -> bruto=1500, liquido=1500)
+    client.post(
+        "/api/vendas",
+        json={
+            "data": "2026-12-10",
+            "canal": "PRESENCIAL",
+            "comprador": "Comprador Presencial",
+            "desconto_centavos": 300,
+            "status_pagamento": "PENDENTE",
+            "itens": [{"estoque_item_id": item_re["id"], "quantidade": 1, "preco_unitario_centavos": 1800}],
+        },
+    )
+
+    # Venda de outro mês (2026-11) não deve entrar no relatório de 2026-12
+    client.post(
+        "/api/vendas",
+        json={
+            "data": "2026-11-28",
+            "canal": "PRESENCIAL",
+            "comprador": "Mes Anterior",
+            "status_pagamento": "PAGO",
+            "itens": [{"estoque_item_id": item_dm["id"], "quantidade": 1, "preco_unitario_centavos": 2500}],
+        },
+    )
+
+    # Compras em 2026-12 e 2026-11
+    client.post(
+        "/api/compras",
+        json={"data": "2026-12-02", "tipo": "LOTE", "descricao": "Lote Dez", "colecao_id": col_id, "valor_total_centavos": 3000},
+    )
+    client.post(
+        "/api/compras",
+        json={"data": "2026-11-15", "tipo": "SELADO", "descricao": "Box Nov", "colecao_id": col_id, "valor_total_centavos": 9999},
+    )
+
+    # Despesas em múltiplas categorias em 2026-12 e 1 em 2026-11
+    client.post("/api/despesas", json={"data": "2026-12-04", "categoria": "EMBALAGEM", "descricao": "Envelopes", "valor_centavos": 500})
+    client.post("/api/despesas", json={"data": "2026-12-05", "categoria": "EMBALAGEM", "descricao": "Etiquetas", "valor_centavos": 300})
+    client.post("/api/despesas", json={"data": "2026-12-06", "categoria": "MEI_IMPOSTO", "descricao": "DAS", "valor_centavos": 700})
+    client.post("/api/despesas", json={"data": "2026-11-20", "categoria": "OUTROS", "descricao": "Antiga", "valor_centavos": 5000})
+
+    r = client.get("/api/financeiro/relatorio-mensal?mes=2026-12")
+    assert r.status_code == 200
+    rel = r.json()
+
+    assert rel["mes"] == "2026-12"
+    assert rel["qtd_vendas"] == 2
+    assert rel["qtd_cartas_vendidas"] == 3
+    assert rel["faturamento_bruto_total"] == 6500
+    assert rel["faturamento_bruto_myp"] == 5000
+    assert rel["faturamento_bruto_presencial"] == 1500
+    assert rel["receita_liquida_vendas"] == 6200
+    assert rel["recebido_liquido_caixa"] == 4700
+    assert rel["a_receber_pendente"] == 1500
+    assert rel["qtd_vendas_pendentes"] == 1
+    assert rel["total_compras_estoque"] == 3000
+    assert rel["total_despesas_operacionais"] == 1500
+    assert rel["despesas_por_categoria"] == [
+        {"categoria": "EMBALAGEM", "qtd": 2, "total_centavos": 800},
+        {"categoria": "MEI_IMPOSTO", "qtd": 1, "total_centavos": 700},
+    ]
+    assert rel["resultado_competencia"] == 1700
+    assert rel["resultado_caixa"] == 200
+
+    # Validação de formato inválido de mês
+    assert client.get("/api/financeiro/relatorio-mensal?mes=2026-13").status_code == 400
+    assert client.get("/api/financeiro/relatorio-mensal?mes=invalido").status_code == 400
+
+    # Exportação CSV
+    csv_resp = client.get("/api/financeiro/relatorio-mensal/csv?mes=2026-12")
+    assert csv_resp.status_code == 200
+    assert csv_resp.content.startswith(b"\xef\xbb\xbf")
+    assert "relatorio_mei_2026-12.csv" in csv_resp.headers.get("content-disposition", "")
+
+    texto = csv_resp.content.decode("utf-8-sig")
+    assert ";" in texto
+    assert "RELATORIO MENSAL MEI - 2026-12" in texto
+    assert "DESPESAS POR CATEGORIA" in texto
+    assert "LANCAMENTOS DO MES" in texto
+    assert "Faturamento Bruto Total (MEI);65,00" in texto
+    assert "Resultado Competencia;17,00" in texto
+    assert "Resultado Caixa;2,00" in texto
+
+
+def test_pastas_filtro_mes_financeiro_e_resumo_badges(client):
+    col_id, item_dm, item_re = _setup_colecao_e_itens(client)
+
+    # Observações / pastas (incluindo duplicada, com espaços e vazia)
+    client.patch(f"/api/estoque/{item_dm['id']}", json={"observacao": "Pasta 2"})
+    client.patch(f"/api/estoque/{item_re['id']}", json={"observacao": "  Pasta 1  "})
+    client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": item_dm["catalogo_id"],
+            "idioma": "EN",
+            "qualidade": "NM - Quase nova",
+            "raridade": "Ultra Rara",
+            "status": "Vender",
+            "quantidade": 1,
+            "preco_venda_centavos": None,
+            "observacao": "Pasta 2",
+        },
+    )
+    client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": item_re["catalogo_id"],
+            "idioma": "EN",
+            "qualidade": "NM - Quase nova",
+            "raridade": "Rara Secreta",
+            "status": "Vender",
+            "quantidade": 0,
+            "observacao": "   ",
+        },
+    )
+    pastas = client.get("/api/estoque/pastas").json()
+    assert pastas == ["Pasta 1", "Pasta 2"]
+
+    # Venda pendente para contar em vendas_pendentes
+    client.post(
+        "/api/vendas",
+        json={
+            "data": "2026-12-07",
+            "canal": "PRESENCIAL",
+            "comprador": "Teste Badge",
+            "status_pagamento": "PENDENTE",
+            "itens": [{"estoque_item_id": item_dm["id"], "quantidade": 1, "preco_unitario_centavos": 2500}],
+        },
+    )
+
+    badges = client.get("/api/resumo-badges").json()
+    # item_dm (qtd=4, preco=2500, sync=0), item_re (qtd=4, preco=1800, sync=0),
+    # nova var 1 (qtd=1, preco=None, sync=0), nova var 2 (qtd=0, ja_no_myp=0, sync=1)
+    assert badges == {
+        "pendentes_myp": 3,
+        "sem_preco": 1,
+        "vendas_pendentes": 1,
+    }
+
+    # Filtro ?mes=YYYY-MM em compras e despesas
+    client.post("/api/compras", json={"data": "2026-12-02", "tipo": "LOTE", "descricao": "Compra Dez", "colecao_id": col_id, "valor_total_centavos": 2000})
+    client.post("/api/compras", json={"data": "2026-11-15", "tipo": "LOTE", "descricao": "Compra Nov", "colecao_id": col_id, "valor_total_centavos": 1000})
+    assert len(client.get("/api/compras").json()) == 2
+    compras_dez = client.get("/api/compras?mes=2026-12").json()
+    assert len(compras_dez) == 1
+    assert compras_dez[0]["descricao"] == "Compra Dez"
+
+    client.post("/api/despesas", json={"data": "2026-12-05", "categoria": "EMBALAGEM", "descricao": "Desp Dez", "valor_centavos": 500})
+    client.post("/api/despesas", json={"data": "2026-11-10", "categoria": "OUTROS", "descricao": "Desp Nov", "valor_centavos": 300})
+    assert len(client.get("/api/despesas").json()) == 2
+    despesas_nov = client.get("/api/despesas?mes=2026-11").json()
+    assert len(despesas_nov) == 1
+    assert despesas_nov[0]["descricao"] == "Desp Nov"

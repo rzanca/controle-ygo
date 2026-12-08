@@ -1,3 +1,4 @@
+import { atualizarBadgesGlobais } from './api.js';
 import {
   abrirModalCliente,
   carregarClientes,
@@ -6,10 +7,18 @@ import {
   salvarClienteModal,
   verVendasDoCliente,
 } from './clientes.js';
-import { carregarDashboard, irParaSemPreco } from './dashboard.js';
+import {
+  abrirRelatorioMensal,
+  carregarDashboard,
+  exportarRelatorioMensalCSV,
+  fecharRelatorioMensal,
+  irParaSemPreco,
+} from './dashboard.js';
 import {
   abrirModalVar,
+  abrirSubTabEstoque,
   alterarQtd,
+  aoPressionarTeclaPreco,
   aplicarPrecificacaoLote,
   carregarColecoes,
   carregarItensColecao,
@@ -19,15 +28,26 @@ import {
   filtrarSemPrecoColecao,
   importarLogSyncRapido,
   marcarSincronizado,
+  ordenarEstoque,
   renderizarTabelaEstoque,
   salvarCampo,
   salvarPreco,
 } from './estoque.js';
 import {
+  alternarSelecaoRadar,
+  analisarRadarPrecos,
+  aplicarReprecificacaoRadar,
+  marcarTodosRadar,
+  renderizarTabelaRadar,
+  salvarPrecoRadar,
+} from './radar_precos.js';
+import {
   carregarCompras,
   carregarDespesas,
+  carregarFinanceiro,
   excluirCompra,
   excluirDespesa,
+  limparMesFinanceiro,
   salvarCompra,
   salvarDespesa,
 } from './financeiro.js';
@@ -38,6 +58,7 @@ import {
   carregarSyncLogs,
   definirMapaRaridade,
   enviarCSV,
+  inicializarDropzoneImportacao,
   marcarDiffs,
   marcarTodosYugi,
   renderizarPreviewYugipedia,
@@ -85,8 +106,7 @@ export function abrirTab(nome, btn) {
   }
   if (nome === 'financeiro') {
     carregarColecoes();
-    carregarCompras();
-    carregarDespesas();
+    carregarFinanceiro();
   }
 }
 
@@ -94,9 +114,21 @@ Object.assign(window, {
   abrirTab,
   carregarDashboard,
   irParaSemPreco,
+  abrirRelatorioMensal,
+  fecharRelatorioMensal,
+  exportarRelatorioMensalCSV,
   carregarItensColecao,
+  abrirSubTabEstoque,
+  analisarRadarPrecos,
+  renderizarTabelaRadar,
+  alternarSelecaoRadar,
+  marcarTodosRadar,
+  salvarPrecoRadar,
+  aplicarReprecificacaoRadar,
   filtrarSemPrecoColecao,
   renderizarTabelaEstoque,
+  ordenarEstoque,
+  aoPressionarTeclaPreco,
   alterarQtd,
   salvarCampo,
   salvarPreco,
@@ -146,6 +178,8 @@ Object.assign(window, {
   salvarObsVenda,
   copiarResumoWhatsApp,
   excluirVenda,
+  carregarFinanceiro,
+  limparMesFinanceiro,
   salvarCompra,
   excluirCompra,
   salvarDespesa,
@@ -159,5 +193,37 @@ const hoje = new Date().toISOString().slice(0, 10);
 });
 
 alternarCanalVenda();
+inicializarDropzoneImportacao();
 carregarDashboard();
 carregarColecoes();
+atualizarBadgesGlobais();
+
+document.querySelectorAll('.modal-bg').forEach(bg => {
+  bg.addEventListener('click', (e) => {
+    if (e.target === bg) bg.style.display = 'none';
+  });
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    ['modal-var', 'modal-cliente', 'modal-venda-detalhe', 'dash-relatorio-mei'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.style.display && el.style.display !== 'none') el.style.display = 'none';
+    });
+    return;
+  }
+  if (e.key === '/') {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+    e.preventDefault();
+    let alvo = null;
+    if (document.getElementById('tab-estoque')?.classList.contains('active')) {
+      alvo = document.getElementById('est-busca');
+    } else if (document.getElementById('tab-vendas')?.classList.contains('active')) {
+      if (document.getElementById('vsub-nova')?.classList.contains('active')) alvo = document.getElementById('v-busca');
+      else if (document.getElementById('vsub-historico')?.classList.contains('active')) alvo = document.getElementById('vf-q');
+      else if (document.getElementById('vsub-clientes')?.classList.contains('active')) alvo = document.getElementById('cli-busca');
+    }
+    if (alvo) alvo.focus();
+  }
+});

@@ -15,9 +15,9 @@
   </div>
   <div class="nav">
     <button class="active" onclick="abrirTab('dashboard', this)">Dashboard</button>
-    <button onclick="abrirTab('estoque', this)">Estoque &amp; Preços</button>
+    <button onclick="abrirTab('estoque', this)">Estoque &amp; Preços <span id="nav-badge-myp" class="nav-badge b-amber" style="display:none;"></span></button>
     <button onclick="abrirTab('importar', this)">Importar MYP</button>
-    <button onclick="abrirTab('vendas', this)">Vendas</button>
+    <button onclick="abrirTab('vendas', this)">Vendas <span id="nav-badge-vendas" class="nav-badge b-amber" style="display:none;"></span></button>
     <button onclick="abrirTab('financeiro', this)">Compras &amp; Despesas</button>
     <a href="/api/backup" style="text-decoration:none;"><button class="btn btn-ghost" type="button">Backup .db</button></a>
   </div>
@@ -27,13 +27,25 @@
 
   <!-- DASHBOARD -->
   <section id="tab-dashboard" class="tab active">
-    <div class="row-between" style="margin-bottom:10px;">
+    <div class="row-between no-print" style="margin-bottom:10px;">
       <h2 style="margin:0;font-size:16px;">Visão Financeira (Preparada para CNPJ)</h2>
       <div class="row">
         <label class="muted">Mês:</label>
         <input type="month" id="dash-mes" onchange="carregarDashboard()" />
         <button class="btn btn-ghost btn-sm" onclick="document.getElementById('dash-mes').value='';carregarDashboard();">Todo o período</button>
+        <button class="btn btn-sm" onclick="abrirRelatorioMensal()">Relatório Mensal MEI</button>
+        <button class="btn btn-purple btn-sm" onclick="exportarRelatorioMensalCSV()">Exportar CSV MEI</button>
       </div>
+    </div>
+    <div id="dash-relatorio-mei" class="card" style="display:none;">
+      <div class="row-between" style="margin-bottom:10px;">
+        <h3 style="margin:0;font-size:15px;">Relatório Mensal Consolidado MEI — <span id="rel-mei-mes"></span></h3>
+        <div class="row no-print">
+          <button class="btn btn-green btn-sm" onclick="window.print()">Imprimir / Salvar PDF</button>
+          <button class="btn btn-ghost btn-sm" onclick="fecharRelatorioMensal()">Fechar</button>
+        </div>
+      </div>
+      <div id="rel-mei-conteudo"></div>
     </div>
     <div class="grid-kpi" id="dash-kpis"></div>
     <div class="card">
@@ -54,6 +66,12 @@
 
   <!-- ESTOQUE & PREÇOS -->
   <section id="tab-estoque" class="tab">
+    <div class="subnav">
+      <button id="esubbtn-estoque" class="active" onclick="abrirSubTabEstoque('estoque', this)">Estoque &amp; Preços</button>
+      <button id="esubbtn-radar" onclick="abrirSubTabEstoque('radar', this)">Radar de Preços</button>
+    </div>
+
+    <div id="esub-estoque" class="subtab active">
     <div class="card">
       <div class="row-between" style="margin-bottom:10px;">
         <div class="row">
@@ -62,15 +80,17 @@
           <span id="est-badge-sem-preco" class="badge b-red" style="display:none;cursor:pointer;" onclick="filtrarSemPrecoColecao()"></span>
           <span id="est-badge-pendentes" class="badge b-amber" style="display:none;"></span>
         </div>
-        <div class="row">
+        <div id="est-acoes-colecao" class="row">
           <button class="btn btn-green" onclick="exportarMYP('pendentes')">Exportar CSV MYP (Pendentes)</button>
           <button class="btn btn-purple" onclick="exportarMYP('todos')">Exportar Coleção Inteira</button>
           <button class="btn btn-amber" onclick="document.getElementById('est-log-file').click()">Importar Log Sync</button>
           <input type="file" id="est-log-file" accept=".csv" style="display:none;" onchange="importarLogSyncRapido(this)" />
           <button class="btn btn-ghost" onclick="marcarSincronizado()">Marcar Sincronizado</button>
         </div>
+        <span id="est-dica-global" class="muted" style="display:none;font-size:12px;">Modo global: selecione uma coleção específica para exportar CSV, precificar em lote ou marcar como sincronizado.</span>
+      </div>
 
-      <div class="row" style="background:var(--panel-2);padding:8px 10px;border-radius:6px;margin-bottom:10px;border:1px solid var(--border);">
+      <div id="est-prec-rapida" class="row" style="background:var(--panel-2);padding:8px 10px;border-radius:6px;margin-bottom:10px;border:1px solid var(--border);">
         <strong style="font-size:12px;">Precificação rápida:</strong>
         <select id="prec-base">
           <option value="min">Menor Preço MYP</option>
@@ -92,7 +112,7 @@
           <option value="sem_preco">Somente com estoque e SEM preço</option>
           <option value="todos">Todas com estoque na coleção</option>
         </select>
-        <button class="btn btn-amber" onclick="aplicarPrecificacaoLote()">Aplicar</button>
+        <button class="btn btn-amber" onclick="aplicarPrecificacaoLote(this)">Aplicar</button>
       </div>
 
       <div class="row" style="margin-bottom:8px;">
@@ -107,16 +127,16 @@
         <table>
           <thead>
             <tr>
-              <th>Código</th>
-              <th>Carta</th>
+              <th class="sortable" data-sort="codigo" onclick="ordenarEstoque('codigo')">Código <span class="sort-ind"></span></th>
+              <th class="sortable" data-sort="nome" onclick="ordenarEstoque('nome')">Carta <span class="sort-ind"></span></th>
               <th>Idioma</th>
               <th>Qualid.</th>
               <th>Raridade</th>
               <th>Status</th>
-              <th style="text-align:center;">Qtd</th>
-              <th class="num">Mín MYP</th>
+              <th class="sortable" data-sort="quantidade" style="text-align:center;" onclick="ordenarEstoque('quantidade')">Qtd <span class="sort-ind"></span></th>
+              <th class="num sortable" data-sort="min_preco_centavos" onclick="ordenarEstoque('min_preco_centavos')">Mín MYP <span class="sort-ind"></span></th>
               <th class="num">Méd MYP</th>
-              <th class="num">Seu Preço</th>
+              <th class="num sortable" data-sort="preco_venda_centavos" onclick="ordenarEstoque('preco_venda_centavos')">Seu Preço <span class="sort-ind"></span></th>
               <th>Observação (Pasta / Dano)</th>
               <th>Sync</th>
               <th></th>
@@ -124,6 +144,79 @@
           </thead>
           <tbody id="est-tbody"></tbody>
         </table>
+      </div>
+    </div>
+    </div>
+
+    <div id="esub-radar" class="subtab">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row">
+            <h3 style="margin:0;font-size:15px;">Radar de Defasagem de Preços</h3>
+            <span class="muted">Abaixo de −</span>
+            <input type="number" id="rad-abaixo" value="10" min="0" step="1" style="width:55px;text-align:center;" />
+            <span class="muted">%</span>
+            <span class="muted">Acima de +</span>
+            <input type="number" id="rad-acima" value="30" min="0" step="1" style="width:55px;text-align:center;" />
+            <span class="muted">%</span>
+            <select id="rad-colecao" style="min-width:210px;">
+              <option value="">Todas as coleções</option>
+            </select>
+            <select id="rad-tipo" onchange="renderizarTabelaRadar()">
+              <option value="">Todos os alertas</option>
+              <option value="ABAIXO">Só Abaixo (Prejuízo)</option>
+              <option value="ACIMA">Só Acima (Encalhado)</option>
+            </select>
+            <button class="btn" onclick="analisarRadarPrecos(this)">Analisar</button>
+          </div>
+        </div>
+
+        <div class="summary-strip" id="rad-resumo" style="margin-bottom:10px;"></div>
+
+        <div class="row" style="background:var(--panel-2);padding:8px 10px;border-radius:6px;margin-bottom:10px;border:1px solid var(--border);">
+          <strong style="font-size:12px;">Reprecificar selecionados:</strong>
+          <button class="btn btn-ghost btn-sm" onclick="marcarTodosRadar(true)">Marcar visíveis</button>
+          <button class="btn btn-ghost btn-sm" onclick="marcarTodosRadar(false)">Desmarcar</button>
+          <select id="rad-base">
+            <option value="min">Mín MYP</option>
+            <option value="med">Méd MYP</option>
+          </select>
+          <span>+</span>
+          <input type="number" id="rad-pct" value="0" step="1" style="width:55px;text-align:center;" />
+          <span>%</span>
+          <span class="muted">Piso R$:</span>
+          <input type="text" id="rad-piso" value="0,50" style="width:58px;text-align:right;" />
+          <span class="muted">Arred.:</span>
+          <select id="rad-arred">
+            <option value="10">R$ 0,10</option>
+            <option value="50">R$ 0,50</option>
+            <option value="100">R$ 1,00</option>
+            <option value="0">Exato</option>
+          </select>
+          <button class="btn btn-amber" onclick="aplicarReprecificacaoRadar(this)">Aplicar nos selecionados</button>
+          <span class="muted" id="rad-sel-count">0 selecionado(s)</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="text-align:center;"><input type="checkbox" id="rad-check-all" onchange="marcarTodosRadar(this.checked)" /></th>
+                <th>Código</th>
+                <th>Carta / Coleção / Variante</th>
+                <th>Pasta (Obs)</th>
+                <th style="text-align:center;">Qtd</th>
+                <th class="num">Mín MYP</th>
+                <th class="num">Méd MYP</th>
+                <th class="num">Seu Preço</th>
+                <th class="num">Desvio</th>
+                <th>Alerta</th>
+                <th>Sync</th>
+              </tr>
+            </thead>
+            <tbody id="rad-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
@@ -141,8 +234,11 @@
         <input type="text" id="imp-slug" placeholder="Ou nome manual (nova coleção)" style="width:220px;" />
       </div>
       <div class="row">
-        <input type="file" id="imp-file" accept=".csv" />
-        <button class="btn" onclick="enviarCSV()">Importar / Analisar CSV</button>
+        <div id="imp-dropzone" class="dropzone" tabindex="0">
+          <input type="file" id="imp-file" accept=".csv" style="display:none;" />
+          <span id="imp-dropzone-label">Arraste o CSV aqui ou <strong>clique para selecionar</strong></span>
+        </div>
+        <button class="btn" onclick="enviarCSV(this)">Importar / Analisar CSV</button>
       </div>
       <div id="imp-feedback" style="margin-top:10px;"></div>
     </div>
@@ -158,7 +254,7 @@
           <label><input type="checkbox" id="yugi-so-problemas" onchange="renderizarPreviewYugipedia()" /> Mostrar só Atenção / Sem Match</label>
           <button class="btn btn-ghost btn-sm" onclick="marcarTodosYugi(true)">Marcar com match</button>
           <button class="btn btn-ghost btn-sm" onclick="marcarTodosYugi(false)">Desmarcar todos</button>
-          <button class="btn btn-green" onclick="aplicarYugipediaConfirmado()">Confirmar e Aplicar no Banco</button>
+          <button class="btn btn-green" onclick="aplicarYugipediaConfirmado(this)">Confirmar e Aplicar no Banco</button>
         </div>
       </div>
 
@@ -188,7 +284,7 @@
         <div class="row">
           <button class="btn btn-ghost btn-sm" onclick="marcarDiffs(true)">Marcar divergentes/novos</button>
           <button class="btn btn-ghost btn-sm" onclick="marcarDiffs(false)">Desmarcar todos</button>
-          <button class="btn btn-green" onclick="aplicarConciliacao()">Aplicar selecionados no banco local</button>
+          <button class="btn btn-green" onclick="aplicarConciliacao(this)">Aplicar selecionados no banco local</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -307,7 +403,7 @@
 
         <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
           <div id="v-resumo-valores" style="font-size:14px;font-weight:600;"></div>
-          <button class="btn btn-green" style="padding:8px 18px;font-size:13px;" onclick="salvarVenda()">Finalizar Venda</button>
+          <button class="btn btn-green" style="padding:8px 18px;font-size:13px;" onclick="salvarVenda(this)">Finalizar Venda</button>
         </div>
       </div>
     </div>
@@ -398,6 +494,14 @@
 
   <!-- COMPRAS & DESPESAS -->
   <section id="tab-financeiro" class="tab">
+    <div class="row-between" style="margin-bottom:10px;">
+      <h2 style="margin:0;font-size:16px;">Compras &amp; Despesas</h2>
+      <div class="row">
+        <label class="muted">Mês:</label>
+        <input type="month" id="fin-mes" onchange="carregarFinanceiro()" />
+        <button class="btn btn-ghost btn-sm" onclick="limparMesFinanceiro()">Todo o período</button>
+      </div>
+    </div>
     <div class="split-2">
       <div class="card">
         <h3 style="margin:0 0 10px 0;">Compras de Estoque (Selados / Lotes / Avulsas)</h3>
@@ -413,12 +517,13 @@
         <div class="row" style="margin-bottom:10px;">
           <input type="text" id="cp-desc" placeholder="Ex: 1x Display Coleção X" style="flex:1;" />
           <input type="text" id="cp-val" placeholder="Valor R$" style="width:95px;" />
-          <button class="btn" onclick="salvarCompra()">Lançar</button>
+          <button class="btn" onclick="salvarCompra(this)">Lançar</button>
         </div>
         <div class="table-wrap" style="max-height:45vh;">
           <table>
             <thead><tr><th>Data</th><th>Tipo</th><th>Descrição / Coleção</th><th class="num">Valor</th><th></th></tr></thead>
             <tbody id="cp-lista"></tbody>
+            <tfoot><tr><td colspan="3"><strong>Total de Compras</strong></td><td class="num"><strong id="cp-total">R$ 0,00</strong></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>
@@ -438,12 +543,13 @@
         <div class="row" style="margin-bottom:10px;">
           <input type="text" id="dp-desc" placeholder="Ex: 10 pacotes Sleeve Japanese Size" style="flex:1;" />
           <input type="text" id="dp-val" placeholder="Valor R$" style="width:95px;" />
-          <button class="btn btn-amber" onclick="salvarDespesa()">Lançar</button>
+          <button class="btn btn-amber" onclick="salvarDespesa(this)">Lançar</button>
         </div>
         <div class="table-wrap" style="max-height:45vh;">
           <table>
             <thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
             <tbody id="dp-lista"></tbody>
+            <tfoot><tr><td colspan="3"><strong>Total de Despesas</strong></td><td class="num"><strong id="dp-total">R$ 0,00</strong></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>
@@ -471,7 +577,7 @@
         <input type="number" id="mv-qtd" value="1" min="0" style="width:80px;text-align:center;" />
         <input type="text" id="mv-preco" placeholder="Preço R$ (opcional)" style="flex:1;" />
       </div>
-      <input type="text" id="mv-obs" placeholder="Observação (ex: Pasta 2 - risco leve)" />
+      <input type="text" id="mv-obs" list="dl-pastas" placeholder="Observação (ex: Pasta 2 - risco leve)" />
     </div>
     <div class="row-between" style="margin-top:12px;">
       <button class="btn btn-ghost" onclick="fecharModalVar()">Cancelar</button>
@@ -512,6 +618,7 @@
 <datalist id="dl-idiomas"></datalist>
 <datalist id="dl-qualidades"></datalist>
 <datalist id="dl-raridades"></datalist>
+<datalist id="dl-pastas"></datalist>
 <div class="toast" id="toast"></div>
 
 <script type="module" src="/static/js/main.js"></script>

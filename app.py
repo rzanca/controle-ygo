@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -7,13 +8,23 @@ from fastapi.staticfiles import StaticFiles
 
 import database
 from routers import clientes, colecoes, estoque, financeiro, importacao, vendas
+from services import backup
 
-app = FastAPI(title="Controle YGO + MYP")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    database.init_db()
+    try:
+        backup.garantir_backup_diario()
+    except Exception as exc:
+        print(f"[backup] Falha ao executar backup diário automático: {exc}")
+    yield
+
+
+app = FastAPI(title="Controle YGO + MYP", lifespan=lifespan)
 STATIC_DIR = Path(__file__).parent / "static"
 STATIC_DIR.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-
-database.init_db()
 
 
 @app.exception_handler(Exception)
@@ -36,6 +47,19 @@ def baixar_backup():
         filename=f"backup_estoque_ygo_{stamp}.db",
         media_type="application/octet-stream",
     )
+
+
+@app.get("/api/backups")
+def listar_backups():
+    return backup.listar_backups()
+
+
+@app.post("/api/backups/agora")
+def criar_backup_agora():
+    try:
+        return backup.criar_backup_manual()
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
 
 
 for _router in (colecoes.router, importacao.router, estoque.router, clientes.router, vendas.router, financeiro.router):

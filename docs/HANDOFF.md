@@ -1,0 +1,26 @@
+# HANDOFF — Controle YGO + MYP
+
+- **Data:** 2026-12-07
+- **Estado:** V1.5 operacional em produção local (`http://127.0.0.1:8000`) com banco real `estoque_ygo.db`.
+- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.6) e `userscripts/yugipedia_export.user.js` (v1.1).
+
+## O que já está pronto e validado
+- Importação MYP (Catálogo, Opções, Estoque com match em 4 níveis e Log de Confirmação).
+- Reconciliação Yugipedia com suporte a sufixos (`P1` / `Extended Art`) e mapeamento de raridades novas.
+- Estoque por coleção com dropdowns (`idioma`, `qualidade`, `raridade`, `status`), precificação em lote e observação por carta.
+- Vendas com sub-abas (Nova Venda, Histórico com filtros + export CSV + WhatsApp, Clientes), desconto, forma e status de pagamento (`PAGO` / `PENDENTE`).
+- Financeiro (Compras de selados, Despesas operacionais, Dashboard CNPJ/ROI).
+- **REF-01 concluída:** `app.py` fatiado em `schemas.py`, `services/` (`myp_diff.py`, `yugipedia_match.py`, `precificacao.py`) e `routers/` (`colecoes.py`, `importacao.py`, `estoque.py`, `clientes.py`, `vendas.py`, `financeiro.py`).
+- **REF-02 concluída:** CSS extraído para `static/styles.css` e `static/app.js` fatiado em ES Modules nativos em `static/js/` (`state.js`, `api.js`, `dashboard.js`, `estoque.js`, `importar.js`, `clientes.js`, `vendas.js`, `financeiro.js`, `main.js`).
+
+- **REF-03 concluída:** suíte ampliada com `tests/test_reconciliacao.py` e `tests/test_vendas_caixa.py` (10 testes passando).
+- **YGO-04 concluída:** backup automático diário rotativo em `services/backup.py` (14 snapshots `auto_estoque_ygo_*.db` via `sqlite3.backup`), integrado ao startup em `app.py` e rotas `GET /api/backups` + `POST /api/backups/agora` (14 testes passando).
+- **YGO-02 concluída:** Relatório Mensal Consolidado MEI em `services/relatorio_mensal.py` e `routers/financeiro.py` (`GET /api/financeiro/relatorio-mensal` e `/csv`), painel no Dashboard (`static/js/dashboard.js`, `@media print` em `static/styles.css`) e testes em `tests/test_vendas_caixa.py` (15 testes passando).
+- **YGO-05 concluída:** Ergonomia e UI/UX (`GET /api/estoque/pastas`, `GET /api/resumo-badges`, filtro `?mes=` em `/api/compras` e `/api/despesas`, largura fluida 1680px/96vw, badges na navbar, `comBotaoCarregando`, `confirm()` em exclusões, autocomplete `dl-pastas`, dropzone CSV, ordenação na tabela de estoque, atalhos `Esc`/`/`/`Enter` e totais em Compras/Despesas; 16 testes passando).
+- **YGO-06 concluída:** Visão Global (`GET /api/estoque/global` + modo `__ALL__`) e Radar de Defasagem de Preços (`services/radar_precos.py`, `GET /api/estoque/radar-precos`, `POST /api/estoque/reprecificar-selecionados`, `static/js/radar_precos.js`; 19 testes passando).
+
+## Estado da Fase 2
+- Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
+
+## Próxima tarefa imediata
+- **YGO-07** (Casador de Lista / Decklist em `docs/BACKLOG.md`).
