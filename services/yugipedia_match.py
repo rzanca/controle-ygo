@@ -57,6 +57,7 @@ def analisar_yugipedia_preview(conn, col_id: int, col_slug: str, opcoes_json: st
             cat.id AS catalogo_id,
             cat.codigo,
             cat.nome,
+            cat.qtd_mercado,
             (SELECT e.raridade FROM estoque_itens e WHERE e.catalogo_id = cat.id ORDER BY e.id ASC LIMIT 1) AS raridade_atual,
             (SELECT MAX(e.ja_no_myp) FROM estoque_itens e WHERE e.catalogo_id = cat.id) AS ja_no_myp,
             (SELECT COALESCE(SUM(e.quantidade), 0) FROM estoque_itens e WHERE e.catalogo_id = cat.id) AS qtd_estoque
@@ -82,11 +83,19 @@ def analisar_yugipedia_preview(conn, col_id: int, col_slug: str, opcoes_json: st
     for base, grupo_myp in myp_por_base.items():
         candidatos = yugi_por_base.get(base, [])
         usados_no_grupo = set()
+        tem_base_com_mercado = any(
+            (not x["_cod"]["sufixo"]) and ((x["qtd_mercado"] or 0) > 0)
+            for x in grupo_myp
+        )
 
         for cm in grupo_myp:
             melhor = None
             confianca = "SEM_MATCH"
             motivo = "Código não encontrado no CSV do Yugipedia"
+            herdado_sufixo = False
+            qtd_merc = cm["qtd_mercado"] or 0
+            qtd_est = cm["qtd_estoque"] or 0
+            sufixo = cm["_cod"]["sufixo"]
 
             if candidatos:
                 mesma_tag = [
@@ -98,22 +107,35 @@ def analisar_yugipedia_preview(conn, col_id: int, col_slug: str, opcoes_json: st
                     confianca = "OK"
                     motivo = "Código + variante confirmados" if cm["_tags"] else "Código confirmado"
                 else:
-                    if cm["_cod"]["sufixo"]:
+                    if sufixo:
                         com_tag = [y for y in candidatos if y["idx"] not in usados_no_grupo and len(y["tags"]) > 0]
                         if com_tag:
                             melhor = com_tag[0]
                             confianca = "ATENCAO"
-                            motivo = f"Casado por sufixo {cm['_cod']['sufixo']} com variante do Yugipedia — conferir"
+                            motivo = f"Casado por sufixo {sufixo} com variante do Yugipedia — conferir"
                     if not melhor:
                         restantes = [y for y in candidatos if y["idx"] not in usados_no_grupo]
                         if len(restantes) == 1 and len(grupo_myp) == 1:
                             melhor = restantes[0]
                             confianca = "ATENCAO"
                             motivo = "Casado pelo código base (variante diferente) — conferir"
-                        elif len(candidatos) == 1 and not cm["_cod"]["sufixo"]:
+                        elif len(candidatos) == 1 and not sufixo:
                             melhor = candidatos[0]
                             confianca = "ATENCAO"
                             motivo = "Mesmo código base com nome/tag diferente — conferir"
+                        elif (
+                            sufixo
+                            and len(candidatos) == 1
+                            and candidatos[0]["idx"] in usados_no_grupo
+                            and not candidatos[0]["tags"]
+                        ):
+                            melhor = candidatos[0]
+                            confianca = "ATENCAO"
+                            herdado_sufixo = True
+                            if qtd_merc == 0:
+                                motivo = f"Sufixo {sufixo} sem linha separada no Yugipedia (0 ofertas no MYP — provável entrada legada/fantasma)"
+                            else:
+                                motivo = f"Sufixo {sufixo} sem linha separada no Yugipedia — herdado da carta base (conferir raridade)"
 
             if melhor:
                 usados_no_grupo.add(melhor["idx"])
@@ -135,7 +157,15 @@ def analisar_yugipedia_preview(conn, col_id: int, col_slug: str, opcoes_json: st
 
             rars_orig = melhor["raridades_originais"] if melhor else []
             rars_map = melhor["raridades_mapeadas"] if melhor else []
-            rar_padrao = rars_map[0] if rars_map else (cm["raridade_atual"] or "")
+            if rars_map:
+                rar_padrao = rars_map[-1] if (herdado_sufixo and len(rars_map) >= 2) else rars_map[0]
+            else:
+                rar_padrao = cm["raridade_atual"] or ""
+
+            fantasma_myp = bool(sufixo) and (qtd_merc == 0) and tem_base_com_mercado
+            aplicar_sugerido = bool(melhor)
+            if fantasma_myp and qtd_est == 0:
+                aplicar_sugerido = False
 
             itens_preview.append(
                 {
@@ -144,7 +174,9 @@ def analisar_yugipedia_preview(conn, col_id: int, col_slug: str, opcoes_json: st
                     "nome_myp": cm["nome"],
                     "raridade_atual": cm["raridade_atual"] or "",
                     "ja_no_myp": ja_myp,
-                    "qtd_estoque": cm["qtd_estoque"] or 0,
+                    "qtd_estoque": qtd_est,
+                    "qtd_mercado": qtd_merc,
+                    "fantasma_myp": fantasma_myp,
                     "status": confianca,
                     "motivo": motivo,
                     "yugipedia_idx": melhor["idx"] if melhor else None,
@@ -154,7 +186,7 @@ def analisar_yugipedia_preview(conn, col_id: int, col_slug: str, opcoes_json: st
                     "raridades_mapeadas": rars_map,
                     "raridade_padrao": rar_padrao,
                     "tem_nao_mapeada": melhor["tem_nao_mapeada"] if melhor else False,
-                    "aplicar_sugerido": bool(melhor),
+                    "aplicar_sugerido": aplicar_sugerido,
                     "atualizar_estoque_sugerido": bool(melhor) and (not ja_myp),
                 }
             )

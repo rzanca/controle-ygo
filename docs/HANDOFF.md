@@ -22,6 +22,7 @@
 - **YGO-07 concluída:** Casador de Lista / Wantlist (`services/decklist_match.py`, `POST /api/estoque/casar-lista`, sub-aba `Casar Lista` em `static/js/decklist.js` com suporte a `.txt`/`.ydk`, orçamento WhatsApp e envio ao carrinho de Nova Venda; 22 testes passando).
 - **YGO-08 concluída:** Reservas e Orçamentos com validade (`reservas`/`reserva_itens` em `database.py`, `routers/reservas.py`, trava visual `Res: X` no estoque/busca, badges e conversão em 1 clique para Nova Venda em `static/js/reservas.js`; 24 testes passando).
 - **YGO-09 concluída:** Picking List ordenada (`Pasta → Coleção → Código`) e Comprovante p/ Cliente para Vendas e Reservas (`services/picking.py`, `GET /api/vendas|reservas/{id}/picking`, modal `#modal-picking` em `static/js/picking.js` com seletor `A4` vs `80mm` e `@media print` isolado; 26 testes passando).
+- **YGO-11 concluída:** Match `P1` sem linha separada + flag `fantasma_myp` em `services/yugipedia_match.py`, importação em lote `POST /api/importar/lote` em `routers/importacao.py`, dropzone multi-arquivo + filtro/alerta `0 ofertas MYP` no frontend (`static/js/importar.js`, `static/js/estoque.js`).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).

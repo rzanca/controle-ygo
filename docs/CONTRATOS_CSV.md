@@ -1,6 +1,7 @@
 # Contratos de CSV — Controle YGO <-> Violentmonkey
 
 Todos os CSVs usam separador `;`, encoding `UTF-8 com BOM (\ufeff)` e preço com vírgula decimal (`12,50`).
+Também é suportada a importação em lote via `POST /api/importar/lote` (`files`), com ordenação automática `CATALOGO -> OPCOES -> YUGIPEDIA -> ESTOQUE -> SYNC_LOG` e propagação do `colecao_id`.
 
 ## 1. Catálogo da Coleção (MYP v1.6 -> App)
 - **Arquivo:** `mypcards_<colecao>_<YYYY-MM-DD>.csv`

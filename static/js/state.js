@@ -15,6 +15,7 @@ export const state = {
   radarResumo: null,
   radarSelecionados: new Set(),
   reservaEmConversaoId: null,
+  arquivosImportacao: [],
 };
 
 export const OPCOES_PADRAO = {

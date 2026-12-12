@@ -165,6 +165,15 @@ export function ordenarEstoque(col) {
   renderizarTabelaEstoque();
 }
 
+function infoCodigoLocal(codigo) {
+  const limpo = String(codigo || '').trim().replace(/^yugioh[_\-\s]*/i, '').toUpperCase();
+  const m = limpo.match(/^([A-Z0-9]+)-(?:(EN|PT|DE|FR|IT|ES|JP|KR|AE|SP))?([A-Z]*\d+)(?:-?([A-Z]\d*|[A-Z]+))?$/);
+  if (m) {
+    return { baseSemRegiao: `${m[1]}-${m[3]}`, sufixo: m[4] || '' };
+  }
+  return { baseSemRegiao: limpo, sufixo: '' };
+}
+
 export function renderizarTabelaEstoque() {
   const wrap = document.getElementById('est-table-wrap');
   const scrollAntes = wrap ? wrap.scrollTop : 0;
@@ -173,13 +182,23 @@ export function renderizarTabelaEstoque() {
   const soEst = document.getElementById('flt-com-estoque').checked;
   const soSemP = document.getElementById('flt-sem-preco').checked;
   const soPend = document.getElementById('flt-pendentes').checked;
+  const ocultarZeroMyp = document.getElementById('flt-ocultar-zero-myp')?.checked;
 
   const isGlobal = document.getElementById('est-colecao').value === '__ALL__';
+
+  const basesComMercado = new Set();
+  for (const x of state.itensColecaoAtual) {
+    if ((x.qtd_mercado || 0) > 0) {
+      const inf = infoCodigoLocal(x.codigo);
+      if (!inf.sufixo) basesComMercado.add(`${x.colecao_id || ''}:${inf.baseSemRegiao}`);
+    }
+  }
 
   const filtrados = state.itensColecaoAtual.filter(i => {
     if (soEst && i.quantidade <= 0) return false;
     if (soSemP && !(i.quantidade > 0 && (!i.preco_venda_centavos || i.preco_venda_centavos <= 0))) return false;
     if (soPend && !(i.sincronizado_myp === 0 && (i.quantidade > 0 || i.ja_no_myp === 1))) return false;
+    if (ocultarZeroMyp && (i.qtd_mercado || 0) === 0 && (i.quantidade || 0) === 0 && !i.ja_no_myp) return false;
     if (q) {
       const hay = `${i.codigo} ${codigoCurto(i.codigo)} ${i.nome} ${i.observacao} ${i.raridade} ${i.idioma} ${i.colecao_nome || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -219,12 +238,16 @@ export function renderizarTabelaEstoque() {
     const colTag = (isGlobal && i.colecao_nome)
       ? ` <span class="badge" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;">${esc(i.colecao_nome)}</span>`
       : '';
+    const infCod = infoCodigoLocal(i.codigo);
+    const zeroOfertasTag = ((i.qtd_mercado || 0) === 0 && infCod.sufixo && basesComMercado.has(`${i.colecao_id || ''}:${infCod.baseSemRegiao}`))
+      ? ` <span class="badge" style="background:#334155;color:#cbd5e1;font-size:10px;" title="0 ofertas no MYP; carta base possui ofertas">0 ofertas</span>`
+      : '';
 
     const statusAtual = i.status || 'Vender';
 
     return `<tr class="${cls}" data-id="${i.id}">
       <td class="nowrap"><code title="${esc(i.codigo)}">${esc(codigoCurto(i.codigo))}</code></td>
-      <td class="carta-col">${esc(i.nome)}${colTag}${multiTag}</td>
+      <td class="carta-col">${esc(i.nome)}${colTag}${multiTag}${zeroOfertasTag}</td>
       <td>${montarSelectCampo(i.id, 'idioma', 'idiomas', i.idioma || 'PT', 58)}</td>
       <td>${montarSelectCampo(i.id, 'qualidade', 'qualidades', i.qualidade || 'NM - Quase nova', 132)}</td>
       <td>${montarSelectRaridade(i)}</td>
@@ -255,8 +278,22 @@ export function renderizarTabelaEstoque() {
 export async function alterarQtd(id, delta) {
   const item = state.itensColecaoAtual.find(x => x.id === id);
   if (!item) return;
-  const novaQtd = Math.max(0, (item.quantidade || 0) + delta);
-  if (novaQtd === item.quantidade) return;
+  const qtdAtual = item.quantidade || 0;
+  const novaQtd = Math.max(0, qtdAtual + delta);
+  if (novaQtd === qtdAtual) return;
+  if (delta > 0 && qtdAtual === 0 && (item.qtd_mercado || 0) === 0) {
+    const info = infoCodigoLocal(item.codigo);
+    if (info.sufixo) {
+      const temBaseComMercado = state.itensColecaoAtual.some(x => {
+        if (x.id === item.id || (x.qtd_mercado || 0) <= 0) return false;
+        const infX = infoCodigoLocal(x.codigo);
+        return !infX.sufixo && infX.baseSemRegiao === info.baseSemRegiao && (!x.colecao_id || !item.colecao_id || x.colecao_id === item.colecao_id);
+      });
+      if (temBaseComMercado && !confirm(`Atenção: '${codigoCurto(item.codigo)}' tem 0 ofertas no MYP; o mercado está concentrado na carta normal. Deseja adicionar estoque mesmo assim?`)) {
+        return;
+      }
+    }
+  }
   await salvarCampo(id, { quantidade: novaQtd });
 }
 

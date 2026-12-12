@@ -218,3 +218,97 @@ def test_trava_variante_base_e_csv_invalido(client):
     # CSV com cabeçalho não reconhecido -> 400
     invalido = "foo;bar;baz\r\n1;2;3"
     assert _upload_csv(client, "desconhecido.csv", invalido).status_code == 400
+
+
+def test_yugipedia_wisu_p1_sem_linha_separada_e_fantasma_myp(client):
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "7001;yugioh_wisu-en001;Xeno Meteossauro / Xeno Meteorus;50;10,00;15,00;PT;NM - Quase nova;10000 Secret Rare;Vender;;",
+        "7002;yugioh_wisu-en001p1;Xeno Meteossauro / Xeno Meteorus;0;0,00;0,00;PT;NM - Quase nova;10000 Secret Rare;Vender;;",
+        "7003;yugioh_wisu-en002;Carta Recem Lancada;0;0,00;0,00;PT;NM - Quase nova;10000 Secret Rare;Vender;;",
+        "7004;yugioh_wisu-en002p1;Carta Recem Lancada;0;0,00;0,00;PT;NM - Quase nova;10000 Secret Rare;Vender;;",
+    ])
+    col_id = _upload_csv(client, "mypcards_Wild_Survivors_2026-12-08.csv", cat_csv).json()["colecao_id"]
+
+    op_csv = "\r\n".join([
+        "idiomas;qualidades;raridades;status",
+        "PT;NM - Quase nova;Super Rara;Vender",
+        "EN;SP - Pouco jogada;Collector's Rare;Exibir",
+    ])
+    assert _upload_csv(client, "mypcards_Wild_Survivors_opcoes_2026-12-08.csv", op_csv, str(col_id)).status_code == 200
+
+    yugi_csv = "\r\n".join([
+        "yugipedia_card_number;name;rarities",
+        "WISU-EN001;Xeno Meteorus;Super Rare|Collector's Rare",
+        "WISU-EN002;New Release Card;Super Rare|Collector's Rare",
+    ])
+    r = _upload_csv(client, "yugipedia_Wild_Survivors_2026-12-08.csv", yugi_csv, str(col_id))
+    assert r.status_code == 200
+    body = r.json()
+    por_cod = {it["codigo_myp"]: it for it in body["itens"]}
+
+    en001 = por_cod["yugioh_wisu-en001"]
+    assert en001["status"] == "OK"
+    assert en001["raridade_padrao"] == "Super Rara"
+    assert en001["fantasma_myp"] is False
+    assert en001["qtd_mercado"] == 50
+
+    en001p1 = por_cod["yugioh_wisu-en001p1"]
+    assert en001p1["status"] == "ATENCAO"
+    assert en001p1["raridades_mapeadas"] == ["Super Rara", "Collector's Rare"]
+    assert en001p1["raridade_padrao"] == "Collector's Rare"
+    assert en001p1["fantasma_myp"] is True
+    assert en001p1["qtd_mercado"] == 0
+    assert en001p1["aplicar_sugerido"] is False
+
+    # Set recém-lançado (base e P1 com qtd_mercado=0) -> fantasma_myp deve ser False
+    en002p1 = por_cod["yugioh_wisu-en002p1"]
+    assert en002p1["status"] == "ATENCAO"
+    assert en002p1["fantasma_myp"] is False
+    assert en002p1["aplicar_sugerido"] is True
+
+
+def test_importar_lote_fora_de_ordem_e_csv_invalido(client):
+    yugi_csv = "\r\n".join([
+        "yugipedia_card_number;name;rarities",
+        "WISU-EN001;Xeno Meteorus;Super Rare|Collector's Rare",
+    ])
+    op_csv = "\r\n".join([
+        "idiomas;qualidades;raridades;status",
+        "PT;NM - Quase nova;Super Rara;Vender",
+        "EN;SP - Pouco jogada;Collector's Rare;Exibir",
+    ])
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "8001;yugioh_wisu-en001;Xeno Meteossauro;30;12,00;15,00;PT;NM - Quase nova;10000 Secret Rare;Vender;;",
+    ])
+
+    resp = client.post(
+        "/api/importar/lote",
+        files=[
+            ("files", ("yugipedia_Wild_Survivors.csv", yugi_csv.encode("utf-8-sig"), "text/csv")),
+            ("files", ("mypcards_Wild_Survivors_opcoes.csv", op_csv.encode("utf-8-sig"), "text/csv")),
+            ("files", ("mypcards_Wild_Survivors_Sobreviventes_Selvagens.csv", cat_csv.encode("utf-8-sig"), "text/csv")),
+        ],
+        data={"colecao_id_manual": "", "colecao_slug_manual": ""},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["tipo"] == "LOTE"
+    assert body["colecao_id"] is not None
+    assert [e["tipo"] for e in body["etapas"]] == ["CATALOGO", "OPCOES", "YUGIPEDIA"]
+    assert body["yugipedia_preview"] is not None
+    assert body["yugipedia_preview"]["colecao_id"] == body["colecao_id"]
+    assert body["yugipedia_preview"]["itens"][0]["raridades_mapeadas"] == ["Super Rara", "Collector's Rare"]
+
+    # Lote com CSV inválido deve retornar 400 citando o filename
+    resp_err = client.post(
+        "/api/importar/lote",
+        files=[
+            ("files", ("mypcards_Wild_Survivors_opcoes.csv", op_csv.encode("utf-8-sig"), "text/csv")),
+            ("files", ("arquivo_quebrado.csv", b"col_x;col_y\r\n1;2", "text/csv")),
+        ],
+        data={"colecao_id_manual": "", "colecao_slug_manual": ""},
+    )
+    assert resp_err.status_code == 400
+    assert "arquivo_quebrado.csv" in resp_err.json()["detail"]

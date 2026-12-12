@@ -156,20 +156,38 @@ def _processar_sync_log(registros: list[dict], col_id_forcado: int | None, slug:
     }
 
 
-@router.post("/api/importar/csv")
-async def importar_csv(
-    file: UploadFile = File(...),
-    colecao_slug_manual: str = Form(""),
-    colecao_id_manual: str = Form(""),
-):
-    raw = await file.read()
-    headers, registros = _ler_csv_upload(raw)
-    if not headers or not registros:
-        raise HTTPException(400, "CSV vazio ou formato inválido.")
+_PRIORIDADE_LOTE = {
+    "CATALOGO": 1,
+    "OPCOES": 2,
+    "YUGIPEDIA": 3,
+    "ESTOQUE": 4,
+    "SYNC_LOG": 5,
+}
 
-    col_id_forcado = int(colecao_id_manual) if colecao_id_manual.strip().isdigit() else None
-    slug = (colecao_slug_manual or "").strip() or database.extrair_slug_colecao(file.filename or "colecao")
+
+def _classificar_csv(headers: list[str]) -> str:
     hset = set(headers)
+    if "sync_resultado" in hset:
+        return "SYNC_LOG"
+    if "yugipedia_card_number" in hset or {"card number", "rarity"}.issubset(hset):
+        return "YUGIPEDIA"
+    if {"idiomas", "qualidades", "raridades"}.issubset(hset):
+        return "OPCOES"
+    if "quantidade_cadastrada" in hset or "idestoque" in hset:
+        return "ESTOQUE"
+    if {"idproduto", "codigo", "nome"}.issubset(hset):
+        return "CATALOGO"
+    return "DESCONHECIDO"
+
+
+def _processar_csv_unico(
+    tipo: str,
+    registros: list[dict],
+    filename: str,
+    col_id_forcado: int | None,
+    colecao_slug_manual: str = "",
+) -> dict:
+    slug = (colecao_slug_manual or "").strip() or database.extrair_slug_colecao(filename or "colecao")
 
     def resolver_colecao(conn) -> tuple[int, str]:
         if col_id_forcado:
@@ -180,12 +198,10 @@ async def importar_csv(
         cid = _garantir_colecao(conn, slug)
         return cid, slug
 
-    # -1) Arquivo de LOG DE CONFIRMAÇÃO DO MYP
-    if "sync_resultado" in hset:
+    if tipo == "SYNC_LOG":
         return _processar_sync_log(registros, col_id_forcado, slug)
 
-    # 0) Arquivo do YUGIPEDIA -> abre reconciliação antes de gravar
-    if "yugipedia_card_number" in hset or {"card number", "rarity"}.issubset(hset):
+    if tipo == "YUGIPEDIA":
         with database.get_conn() as conn:
             if col_id_forcado:
                 row_col = conn.execute("SELECT id, nome_slug, opcoes_json FROM colecoes WHERE id = ?", (col_id_forcado,)).fetchone()
@@ -202,8 +218,7 @@ async def importar_csv(
                 conn, row_col["id"], row_col["nome_slug"], row_col["opcoes_json"] or "{}", registros
             )
 
-    # 1) Arquivo de OPÇÕES
-    if {"idiomas", "qualidades", "raridades"}.issubset(hset):
+    if tipo == "OPCOES":
         opcoes = {
             "idiomas": sorted({r.get("idiomas", "") for r in registros if r.get("idiomas")}),
             "qualidades": sorted({r.get("qualidades", "") for r in registros if r.get("qualidades")}),
@@ -224,14 +239,12 @@ async def importar_csv(
             "opcoes": opcoes,
         }
 
-    # 2) Arquivo de ESTOQUE CADASTRADO (gera preview de conciliação/Diff em 4 fases)
-    if "quantidade_cadastrada" in hset or "idestoque" in hset:
+    if tipo == "ESTOQUE":
         with database.get_conn() as conn:
             col_id, col_slug = resolver_colecao(conn)
             return gerar_diff_estoque_myp(conn, col_id, col_slug, registros)
 
-    # 3) Arquivo de CATÁLOGO DA COLEÇÃO
-    if {"idproduto", "codigo", "nome"}.issubset(hset):
+    if tipo == "CATALOGO":
         novas = 0
         atualizadas = 0
         agora = agora_iso()
@@ -300,6 +313,95 @@ async def importar_csv(
         }
 
     raise HTTPException(400, "Cabeçalho CSV não reconhecido como Catálogo, Opções, Estoque MYP ou Yugipedia.")
+
+
+@router.post("/api/importar/csv")
+async def importar_csv(
+    file: UploadFile = File(...),
+    colecao_slug_manual: str = Form(""),
+    colecao_id_manual: str = Form(""),
+):
+    raw = await file.read()
+    headers, registros = _ler_csv_upload(raw)
+    if not headers or not registros:
+        raise HTTPException(400, "CSV vazio ou formato inválido.")
+
+    tipo = _classificar_csv(headers)
+    if tipo == "DESCONHECIDO":
+        raise HTTPException(400, "Cabeçalho CSV não reconhecido como Catálogo, Opções, Estoque MYP ou Yugipedia.")
+
+    col_id_forcado = int(colecao_id_manual) if colecao_id_manual.strip().isdigit() else None
+    return _processar_csv_unico(tipo, registros, file.filename or "colecao", col_id_forcado, colecao_slug_manual)
+
+
+@router.post("/api/importar/lote")
+async def importar_lote(
+    files: list[UploadFile] = File(...),
+    colecao_id_manual: str = Form(""),
+    colecao_slug_manual: str = Form(""),
+):
+    if not files:
+        raise HTTPException(400, "Nenhum arquivo CSV enviado.")
+
+    itens_lote = []
+    for f in files:
+        fname = f.filename or "arquivo.csv"
+        raw = await f.read()
+        headers, registros = _ler_csv_upload(raw)
+        if not headers or not registros:
+            raise HTTPException(400, f"CSV vazio ou formato inválido: '{fname}'.")
+        tipo = _classificar_csv(headers)
+        if tipo == "DESCONHECIDO":
+            raise HTTPException(400, f"Cabeçalho CSV não reconhecido no arquivo '{fname}'.")
+        itens_lote.append({"filename": fname, "tipo": tipo, "registros": registros})
+
+    itens_lote.sort(key=lambda x: _PRIORIDADE_LOTE[x["tipo"]])
+
+    col_id_atual = int(colecao_id_manual) if colecao_id_manual.strip().isdigit() else None
+    col_slug_atual = (colecao_slug_manual or "").strip()
+
+    etapas = []
+    yugipedia_preview = None
+    estoque_diff = None
+    sync_logs = []
+
+    for item in itens_lote:
+        res = _processar_csv_unico(
+            item["tipo"],
+            item["registros"],
+            item["filename"],
+            col_id_atual,
+            col_slug_atual,
+        )
+        if not col_id_atual and res.get("colecao_id"):
+            col_id_atual = res["colecao_id"]
+        if not col_slug_atual and res.get("colecao_slug"):
+            col_slug_atual = res["colecao_slug"]
+
+        if item["tipo"] == "YUGIPEDIA":
+            yugipedia_preview = res
+            r_y = res.get("resumo", {})
+            msg = f"Análise Yugipedia pronta: {r_y.get('ok', 0)} OK, {r_y.get('atencao', 0)} Atenção, {r_y.get('sem_match', 0)} Sem Match."
+        elif item["tipo"] == "ESTOQUE":
+            estoque_diff = res
+            msg = f"Conciliação de estoque pronta: {len(res.get('diffs', []))} registro(s) comparado(s)."
+        elif item["tipo"] == "SYNC_LOG":
+            sync_logs.append(res)
+            msg = res.get("mensagem", "Log processado.")
+        else:
+            msg = res.get("mensagem", "Importado.")
+
+        etapas.append({"arquivo": item["filename"], "tipo": item["tipo"], "mensagem": msg})
+
+    return {
+        "tipo": "LOTE",
+        "colecao_id": col_id_atual,
+        "colecao_slug": col_slug_atual,
+        "etapas": etapas,
+        "yugipedia_preview": yugipedia_preview,
+        "estoque_diff": estoque_diff,
+        "sync_logs": sync_logs,
+    }
 
 
 @router.post("/api/importar/yugipedia/aplicar")

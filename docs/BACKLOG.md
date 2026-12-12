@@ -22,6 +22,7 @@
 
 ### Onda 3 — Automação de Entrada Online
 - [x] **YGO-10:** Importador de Pedido MYP em 1 clique (`userscripts/myp_assistido.user.js` → colar pedido em Nova Venda usando HTML real de venda como referência).
+- [x] **YGO-11:** Match Yugipedia `P1` sem linha separada + alerta/filtro `0 ofertas MYP` (`fantasma_myp`) + Importação em Lote (`POST /api/importar/lote`) com ordenação automática e fila visual na dropzone.
 
 ### Estacionados (pós-Onda 3)
 - [ ] **YGO-01:** Controle de trocas / entrada de avulsas como parte do pagamento.

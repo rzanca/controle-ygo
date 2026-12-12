@@ -212,6 +212,7 @@
         <label><input type="checkbox" id="flt-com-estoque" onchange="renderizarTabelaEstoque()" /> Só com estoque</label>
         <label><input type="checkbox" id="flt-sem-preco" onchange="renderizarTabelaEstoque()" /> Só sem preço</label>
         <label><input type="checkbox" id="flt-pendentes" onchange="renderizarTabelaEstoque()" /> Só pendentes MYP</label>
+        <label><input type="checkbox" id="flt-ocultar-zero-myp" onchange="renderizarTabelaEstoque()" /> Ocultar 0 ofertas MYP</label>
         <span class="muted" id="est-resumo-filtro"></span>
       </div>
 
@@ -419,11 +420,12 @@
       </div>
       <div class="row">
         <div id="imp-dropzone" class="dropzone" tabindex="0">
-          <input type="file" id="imp-file" accept=".csv" style="display:none;" />
-          <span id="imp-dropzone-label">Arraste o CSV aqui ou <strong>clique para selecionar</strong></span>
+          <input type="file" id="imp-file" accept=".csv" multiple style="display:none;" />
+          <span id="imp-dropzone-label">Arraste 1 ou mais CSVs aqui ou <strong>clique para selecionar</strong></span>
         </div>
         <button class="btn" onclick="enviarCSV(this)">Importar / Analisar CSV</button>
       </div>
+      <div id="imp-fila" style="margin-top:8px;"></div>
       <div id="imp-feedback" style="margin-top:10px;"></div>
     </div>
 
