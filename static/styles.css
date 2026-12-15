@@ -61,7 +61,23 @@ tr.pendente td:first-child { border-left: 3px solid var(--amber); }
 .qty-box { display: inline-flex; align-items: center; gap: 3px; }
 .qty-btn { width: 24px; height: 26px; border-radius: 5px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-weight: 700; font-size: 14px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .qty-btn:hover { background: #334155; }
-.qty-input { width: 42px; height: 26px; text-align: center; font-size: 13px; font-weight: 700; padding: 2px; }
+.qty-input { width: 42px; height: 26px; text-align: center; font-size: 13px; font-weight: 700; padding: 2px; font-variant-numeric: tabular-nums; }
+.est-preco-input { font-variant-numeric: tabular-nums; }
+.est-paginacao { margin-top: 8px; padding: 6px 2px 0; font-size: 12px; }
+.est-empty-cell { text-align: center; padding: 22px 12px; color: var(--muted); }
+.cell-read { display: inline-block; padding: 3px 6px; border-radius: 4px; border: 1px solid transparent; cursor: pointer; min-width: 28px; transition: background .12s, border-color .12s; }
+.cell-read:hover, .cell-read:focus { background: #0f172a; border-color: var(--border); outline: none; }
+.cell-read-multi { border-color: rgba(59, 130, 246, 0.55); background: rgba(37, 99, 235, 0.08); }
+.cell-saving { opacity: 0.65; }
+@keyframes cellPulseOk {
+  0% { background: rgba(16, 185, 129, 0.38); }
+  100% { background: transparent; }
+}
+.cell-saved-ok { animation: cellPulseOk 0.75s ease-out; }
+.cell-save-err { background: rgba(220, 38, 38, 0.28) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .cell-saved-ok { animation: none; background: rgba(16, 185, 129, 0.22); }
+}
 .qty-input.qty-zero { color: #64748b; font-weight: 500; border-color: #263245; }
 .qty-input.qty-pos { color: #34d399; background: rgba(5, 150, 105, 0.18); border-color: #10b981; font-size: 14px; }
 .warn-box { background: rgba(217, 119, 6, 0.14); border: 1px solid var(--amber); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }

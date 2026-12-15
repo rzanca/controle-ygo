@@ -18,7 +18,6 @@ import {
   abrirModalVar,
   abrirSubTabEstoque,
   alterarQtd,
-  aoPressionarTeclaPreco,
   aplicarPrecificacaoLote,
   carregarColecoes,
   carregarItensColecao,
@@ -29,10 +28,17 @@ import {
   importarLogSyncRapido,
   marcarSincronizado,
   ordenarEstoque,
-  renderizarTabelaEstoque,
   salvarCampo,
   salvarPreco,
 } from './estoque.js';
+import {
+  filtrarEstoqueDebounced,
+  inicializarGridEstoque,
+  limparFiltrosEstoque,
+  mudarPaginaEstoque,
+  mudarPorPaginaEstoque,
+  renderizarTabelaEstoque,
+} from './estoque_grid.js';
 import {
   alternarSelecaoRadar,
   analisarRadarPrecos,
@@ -159,9 +165,12 @@ Object.assign(window, {
   salvarPrecoRadar,
   aplicarReprecificacaoRadar,
   filtrarSemPrecoColecao,
+  filtrarEstoqueDebounced,
+  limparFiltrosEstoque,
+  mudarPaginaEstoque,
+  mudarPorPaginaEstoque,
   renderizarTabelaEstoque,
   ordenarEstoque,
-  aoPressionarTeclaPreco,
   alterarQtd,
   salvarCampo,
   salvarPreco,
@@ -254,6 +263,7 @@ const hoje = new Date().toISOString().slice(0, 10);
 
 alternarCanalVenda();
 inicializarDropzoneImportacao();
+inicializarGridEstoque({ alterarQtd, salvarCampo, salvarPreco, abrirModalVar, abrirTab });
 carregarDashboard();
 carregarColecoes();
 atualizarBadgesGlobais();

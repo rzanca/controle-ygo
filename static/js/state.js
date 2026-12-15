@@ -11,6 +11,11 @@ export const state = {
   resultadosBuscaVenda: [],
   selecionarClienteAposSalvar: false,
   estoqueSort: { col: null, dir: 'asc' },
+  estoquePagina: 1,
+  estoquePorPagina: [50, 100, 200].includes(Number(localStorage.getItem('ygo_est_por_pagina')))
+    ? Number(localStorage.getItem('ygo_est_por_pagina'))
+    : 100,
+  estoqueFiltrados: [],
   radarItens: [],
   radarResumo: null,
   radarSelecionados: new Set(),

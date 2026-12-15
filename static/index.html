@@ -208,7 +208,7 @@
       </div>
 
       <div class="row" style="margin-bottom:8px;">
-        <input type="text" id="est-busca" placeholder="Buscar por código, nome, raridade ou observação (ex: Pasta 1)..." style="width:360px;" oninput="renderizarTabelaEstoque()" />
+        <input type="text" id="est-busca" placeholder="Buscar por código, nome, raridade ou observação (ex: Pasta 1)..." style="width:360px;" oninput="filtrarEstoqueDebounced()" />
         <label><input type="checkbox" id="flt-com-estoque" onchange="renderizarTabelaEstoque()" /> Só com estoque</label>
         <label><input type="checkbox" id="flt-sem-preco" onchange="renderizarTabelaEstoque()" /> Só sem preço</label>
         <label><input type="checkbox" id="flt-pendentes" onchange="renderizarTabelaEstoque()" /> Só pendentes MYP</label>
@@ -238,6 +238,7 @@
           <tbody id="est-tbody"></tbody>
         </table>
       </div>
+      <div id="est-paginacao" class="est-paginacao row-between"></div>
     </div>
     </div>
 

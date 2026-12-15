@@ -122,3 +122,44 @@ def test_reprecificar_selecionados_seletivo_e_pendente_myp(client):
     # Item não selecionado permanece intacto e sincronizado
     assert depois[id3]["preco_venda_centavos"] == 2500
     assert depois[id3]["sincronizado_myp"] == 1
+
+
+def test_regressao_grade_estoque_global_obs_e_ativos_offline(client):
+    csv_a = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "5001;yugioh_grd-en001;Carta Grade A;4;10,00;12,00;PT;NM - Quase nova;Ultra Rara;Vender;;",
+    ])
+    csv_b = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "5002;yugioh_grb-en001;Carta Grade B;7;5,00;6,00;PT;NM - Quase nova;Super Rara;Vender;;",
+    ])
+    col_a = _upload_csv(client, "mypcards_GRD_2026-12-07.csv", csv_a).json()["colecao_id"]
+    col_b = _upload_csv(client, "mypcards_GRB_2026-12-07.csv", csv_b).json()["colecao_id"]
+
+    id_a = client.get(f"/api/colecoes/{col_a}/itens").json()["itens"][0]["id"]
+    id_b = client.get(f"/api/colecoes/{col_b}/itens").json()["itens"][0]["id"]
+
+    client.patch(f"/api/estoque/{id_a}", json={"quantidade": 2, "preco_venda_centavos": 1000})
+    client.patch(f"/api/estoque/{id_b}", json={"quantidade": 1, "preco_venda_centavos": 500})
+    client.post(f"/api/colecoes/{col_a}/marcar-sincronizado")
+
+    # Alterar apenas observacao mantem sincronizado_myp = 1
+    res_obs = client.patch(f"/api/estoque/{id_a}", json={"observacao": "P1 | topo"})
+    assert res_obs.status_code == 200
+    assert res_obs.json()["sincronizado_myp"] == 1
+    assert res_obs.json()["observacao"] == "P1 | topo"
+
+    # Global retorna campos de mercado, reserva e colecao para multiplos itens
+    res_global = client.get("/api/estoque/global")
+    assert res_global.status_code == 200
+    itens = res_global.json()["itens"]
+    assert len(itens) == 2
+    for it in itens:
+        for campo in ("qtd_mercado", "qtd_reservada", "qtd_disponivel_visual", "colecao_id", "colecao_nome"):
+            assert campo in it
+
+    # Ativos estaticos 200 e 100% offline (sem CDN http:// ou https://)
+    for rota in ("/", "/static/styles.css", "/static/js/estoque_grid.js"):
+        resp = client.get(rota)
+        assert resp.status_code == 200
+        assert "http://" not in resp.text and "https://" not in resp.text
