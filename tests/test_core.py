@@ -154,3 +154,35 @@ def test_venda_cliente_desconto_estorno_e_dashboard(client):
     client.delete(f"/api/vendas/{v['id']}")
     item_depois = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"][0]
     assert item_depois["quantidade"] == 3
+
+
+def test_preset_transicao_zero_para_n_consolidado(client):
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "4001;yugioh_wisu-en001;Vanquish Soul Razen;8;15,00;20,00;PT;NM - Quase nova;Ultra Rara;Vender;;",
+    ])
+    col_id = _upload_csv(client, "mypcards_WISU_2026-12-15.csv", cat_csv).json()["colecao_id"]
+    item = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"][0]
+    assert item["quantidade"] == 0
+    assert item["sincronizado_myp"] == 1
+
+    resp = client.patch(
+        f"/api/estoque/{item['id']}",
+        json={
+            "quantidade": 2,
+            "idioma": "EN",
+            "qualidade": "SP - Pouco jogada",
+            "status": "Exibir",
+            "observacao": "CX-WISU",
+            "preco_venda_centavos": 1500,
+        },
+    )
+    assert resp.status_code == 200
+    upd = resp.json()
+    assert upd["quantidade"] == 2
+    assert upd["idioma"] == "EN"
+    assert upd["qualidade"] == "SP - Pouco jogada"
+    assert upd["status"] == "Exibir"
+    assert upd["observacao"] == "CX-WISU"
+    assert upd["preco_venda_centavos"] == 1500
+    assert upd["sincronizado_myp"] == 0

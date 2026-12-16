@@ -40,6 +40,12 @@ import {
   renderizarTabelaEstoque,
 } from './estoque_grid.js';
 import {
+  alternarPresetSessao,
+  atualizarCampoPreset,
+  limparPresetSessao,
+  renderizarPresetSessao,
+} from './estoque_preset.js';
+import {
   alternarSelecaoRadar,
   analisarRadarPrecos,
   aplicarReprecificacaoRadar,
@@ -174,6 +180,9 @@ Object.assign(window, {
   alterarQtd,
   salvarCampo,
   salvarPreco,
+  alternarPresetSessao,
+  atualizarCampoPreset,
+  limparPresetSessao,
   aplicarPrecificacaoLote,
   exportarMYP,
   marcarSincronizado,
@@ -264,6 +273,7 @@ const hoje = new Date().toISOString().slice(0, 10);
 alternarCanalVenda();
 inicializarDropzoneImportacao();
 inicializarGridEstoque({ alterarQtd, salvarCampo, salvarPreco, abrirModalVar, abrirTab });
+renderizarPresetSessao();
 carregarDashboard();
 carregarColecoes();
 atualizarBadgesGlobais();

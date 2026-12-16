@@ -24,9 +24,10 @@
 - **YGO-09 concluída:** Picking List ordenada (`Pasta → Coleção → Código`) e Comprovante p/ Cliente para Vendas e Reservas (`services/picking.py`, `GET /api/vendas|reservas/{id}/picking`, modal `#modal-picking` em `static/js/picking.js` com seletor `A4` vs `80mm` e `@media print` isolado; 26 testes passando).
 - **YGO-11 concluída:** Match `P1` sem linha separada + flag `fantasma_myp` em `services/yugipedia_match.py`, importação em lote `POST /api/importar/lote` em `routers/importacao.py`, dropzone multi-arquivo + filtro/alerta `0 ofertas MYP` no frontend (`static/js/importar.js`, `static/js/estoque.js`).
 - **YGO-12 concluída:** Motor da Grade de Estoque extraído para `static/js/estoque_grid.js` com paginação local (50/100/200), delegação no `#est-tbody`, Read-View click-to-edit (`Idioma`/`Qualidade`/`Raridade`/`Status`), `inputmode`, navegação `Enter`/`Shift+Enter`/`Esc`, pulso verde inline (`.cell-saved-ok`) e empty states (29 testes passando).
+- **YGO-13 concluída:** Preset de Sessão (`0 → N`) em `static/js/estoque_preset.js` com estado em `sessionStorage` (`ygo_preset_sessao_v1`), faixa retrátil `#est-preset-bar` e consolidação em 1 único `PATCH /api/estoque/{id}` via `salvarCampo` sem sobrescrever itens com `quantidade >= 1` (30 testes passando).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
 
 ## Próxima tarefa imediata
-- **YGO-13** em `docs/BACKLOG.md` (Preset de Sessão `0 → N`).
+- **YGO-14** em `docs/BACKLOG.md` (Filtros Facetados Retráteis, Chips e Visões Salvas).

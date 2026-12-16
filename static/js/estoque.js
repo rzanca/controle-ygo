@@ -7,6 +7,7 @@ import {
   renderizarTabelaEstoque,
 } from './estoque_grid.js';
 import { analisarRadarPrecos } from './radar_precos.js';
+import { aplicarPresetEmTransicao, popularOpcoesPreset } from './estoque_preset.js';
 import { obterListaOpcoes, state } from './state.js';
 
 export function abrirSubTabEstoque(nome, btn) {
@@ -83,6 +84,7 @@ export async function carregarItensColecao() {
   }
 
   prepararIndicesBuscaEstoque(state.itensColecaoAtual);
+  popularOpcoesPreset();
   preencherDatalist('dl-idiomas', state.opcoesColecaoAtual.idiomas || []);
   preencherDatalist('dl-qualidades', state.opcoesColecaoAtual.qualidades || []);
   preencherDatalist('dl-raridades', state.opcoesColecaoAtual.raridades || []);
@@ -153,12 +155,16 @@ export async function alterarQtd(id, delta, cellEl = null) {
 export async function salvarCampo(id, payload, opts = {}) {
   const { cellEl = null, silencioso = true } = opts;
   const colIdx = cellEl ? cellEl.cellIndex : -1;
+  const itemAtual = state.itensColecaoAtual.find(x => x.id === id);
+  const bodyPayload = (itemAtual && Object.prototype.hasOwnProperty.call(payload, 'quantidade'))
+    ? aplicarPresetEmTransicao(itemAtual, payload.quantidade, payload)
+    : payload;
   if (cellEl) cellEl.classList.add('cell-saving');
   try {
     const updated = await api(`/api/estoque/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(bodyPayload),
     });
     const idx = state.itensColecaoAtual.findIndex(x => x.id === id);
     if (idx >= 0) {
@@ -168,7 +174,7 @@ export async function salvarCampo(id, payload, opts = {}) {
     atualizarBadgesColecao();
     const novaTr = atualizarLinhaEstoque(id);
     atualizarBadgesGlobais();
-    if ('observacao' in payload) carregarPastas();
+    if ('observacao' in bodyPayload) carregarPastas();
 
     const targetCell = (novaTr && colIdx >= 0) ? novaTr.children[colIdx] : cellEl;
     if (targetCell) {

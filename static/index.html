@@ -207,6 +207,20 @@
         <button class="btn btn-amber" onclick="aplicarPrecificacaoLote(this)">Aplicar</button>
       </div>
 
+      <div id="est-preset-bar" class="preset-bar row">
+        <button type="button" id="preset-toggle-btn" class="btn btn-ghost btn-sm" onclick="alternarPresetSessao()">⚡ Entrada Rápida (0 → N): OFF</button>
+        <span id="preset-hint" class="muted" style="font-size:11px;">Ative para herdar Idioma, Qualidade, Status, Pasta e Mín MYP apenas na entrada de cartas zeradas (0 → N).</span>
+        <div id="est-preset-campos" class="row" style="display:none;">
+          <label class="muted">Idioma: <select id="preset-idioma" onchange="atualizarCampoPreset()"></select></label>
+          <label class="muted">Qualid.: <select id="preset-qualidade" onchange="atualizarCampoPreset()"></select></label>
+          <label class="muted">Status: <select id="preset-status" onchange="atualizarCampoPreset()"></select></label>
+          <label class="muted">Pasta: <input type="text" id="preset-obs" list="dl-pastas" placeholder="Ex: CX-WISU, P1..." style="width:135px;" oninput="atualizarCampoPreset()" /></label>
+          <label class="row" style="gap:4px;cursor:pointer;"><input type="checkbox" id="preset-sugerir-min" onchange="atualizarCampoPreset()" /> Sugerir Mín MYP</label>
+          <label class="muted">Piso R$: <input type="text" id="preset-piso" inputmode="decimal" value="0,50" style="width:54px;text-align:right;" onchange="atualizarCampoPreset()" /></label>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="limparPresetSessao()">Limpar</button>
+        </div>
+      </div>
+
       <div class="row" style="margin-bottom:8px;">
         <input type="text" id="est-busca" placeholder="Buscar por código, nome, raridade ou observação (ex: Pasta 1)..." style="width:360px;" oninput="filtrarEstoqueDebounced()" />
         <label><input type="checkbox" id="flt-com-estoque" onchange="renderizarTabelaEstoque()" /> Só com estoque</label>

@@ -30,7 +30,7 @@
 
 ## Fase 4 — Evolução V3 (Escala, Lote, Filtros e Dashboard)
 - [x] **YGO-12:** Motor da Grade de Estoque (Paginação local 50/100/200 + Delegação de eventos + Read-View + `inputmode` + pulso verde inline + empty states).
-- [ ] **YGO-13:** Preset de Sessão para entrada rápida de caixas/latas (transição `0 → N`).
+- [x] **YGO-13:** Preset de Sessão para entrada rápida de caixas/latas (transição `0 → N`).
 - [ ] **YGO-14:** Filtros facetados retráteis, chips removíveis e 6 Visões Salvas (+ presets customizados em `localStorage`).
 - [ ] **YGO-15:** Edição em Lote contextual (barra flutuante + `Shift+Clique` + Dry-Run + Undo 1 passo em SQLite).
 - [ ] **YGO-16:** Auto-Classificador determinístico de pastas (regras editáveis com raridades reais MYP e `{SET}`).

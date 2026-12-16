@@ -1,5 +1,5 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-15 21:44 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-15 21:54 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`catalogo_cartas`**: id:INTEGER, colecao_id:INTEGER, idproduto:TEXT, codigo:TEXT, nome:TEXT, qtd_mercado:INTEGER, min_preco_centavos:INTEGER, med_preco_centavos:INTEGER, raridades_possiveis_json:TEXT, atualizado_em:TEXT
@@ -137,16 +137,18 @@ _Gerado automaticamente em 2026-12-15 21:44 por `scripts/build_context.py`._
 - `carregarDashboard(abrirTabFn)` (L3), `irParaSemPreco()` (L44), `obterMesSelecionado()` (L50), `abrirRelatorioMensal()` (L54), `fecharRelatorioMensal()` (L128), `exportarRelatorioMensalCSV()` (L132)
 ### `static/js/decklist.js` (271 linhas)
 - `carregarArquivoDecklist(inputEl)` (L15), `limparDecklist()` (L32), `cruzarListaEstoque(btn = null)` (L44), `formatarOpcaoCandidato(c)` (L72), `atualizarTotaisDecklist()` (L79), `renderizarResultadoDecklist()` (L104), `trocarCandidatoDecklist(idx, candIdxStr)` (L176), `atualizarQtdDecklist(idx, valStr)` (L188), `coletarItensSelecionados()` (L199), `copiarOrcamentoDecklist()` (L220), `enviarDecklistParaVenda()` (L252), `criarReservaDecklist(btn)` (L262)
-### `static/js/estoque.js` (318 linhas)
-- `abrirSubTabEstoque(nome, btn)` (L12), `carregarColecoes()` (L22), `carregarItensColecao()` (L58), `atualizarBadgesColecao()` (L94), `filtrarSemPrecoColecao()` (L115), `ordenarEstoque(col)` (L121), `alterarQtd(id, delta, cellEl = null)` (L131), `salvarCampo(id, payload, opts = {})` (L153), `salvarPreco(id, valStr, opts = {})` (L189), `aplicarPrecificacaoLote(btn)` (L194), `exportarMYP(modo)` (L216), `marcarSincronizado()` (L224), `preencherSelectModal(elId, chaveOpcoes, valorSelecionado)` (L233), `abrirModalVar(itemId)` (L242), `confirmarNovaVariante()` (L276), `fecharModalVar()` (L298), `importarLogSyncRapido(inputEl)` (L302)
+### `static/js/estoque.js` (324 linhas)
+- `abrirSubTabEstoque(nome, btn)` (L13), `carregarColecoes()` (L23), `carregarItensColecao()` (L59), `atualizarBadgesColecao()` (L96), `filtrarSemPrecoColecao()` (L117), `ordenarEstoque(col)` (L123), `alterarQtd(id, delta, cellEl = null)` (L133), `salvarCampo(id, payload, opts = {})` (L155), `salvarPreco(id, valStr, opts = {})` (L195), `aplicarPrecificacaoLote(btn)` (L200), `exportarMYP(modo)` (L222), `marcarSincronizado()` (L230), `preencherSelectModal(elId, chaveOpcoes, valorSelecionado)` (L239), `abrirModalVar(itemId)` (L248), `confirmarNovaVariante()` (L282), `fecharModalVar()` (L304), `importarLogSyncRapido(inputEl)` (L308)
 ### `static/js/estoque_grid.js` (367 linhas)
 - `normBusca(s)` (L7), `infoCodigoLocal(codigo)` (L11), `atualizarIndiceBuscaItem(item)` (L17), `prepararIndicesBuscaEstoque(itens)` (L23), `filtrarEstoqueDebounced()` (L35), `mudarPaginaEstoque(delta)` (L40), `mudarPorPaginaEstoque(valor)` (L50), `limparFiltrosEstoque()` (L58), `renderSpanReadView(item, field, valor)` (L69), `montarHtmlSelectCampo(itemId, campo, chaveOpcoes, valorAtual, larguraPx)` (L76), `montarHtmlSelectRaridade(item)` (L84), `criarLinhaEstoque(i, isGlobal)` (L107), `criarLinhaVazia()` (L152), `renderizarPaginacao(totalFiltrados, inicio, fim)` (L171), `renderizarPaginaEstoque()` (L186), `renderizarTabelaEstoque(manterPagina = false)` (L204), `atualizarLinhaEstoque(id)` (L243), `abrirEdicaoCelula(spanEl)` (L255), `restaurarReadView(td, item, field)` (L268), `inicializarGridEstoque(callbacks)` (L274)
+### `static/js/estoque_preset.js` (149 linhas)
+- `carregarPresetSessao()` (L18), `salvarPresetSessao(preset)` (L40), `preencherSelectPreset(elId, chaveOpcoes, valorAtual)` (L49), `popularOpcoesPreset()` (L59), `renderizarPresetSessao()` (L66), `alternarPresetSessao()` (L95), `atualizarCampoPreset()` (L102), `limparPresetSessao()` (L121), `aplicarPresetEmTransicao(item, novaQtd, payloadBase = {})` (L127)
 ### `static/js/financeiro.js` (104 linhas)
 - `obterQueryMesFin()` (L3), `carregarFinanceiro()` (L8), `limparMesFinanceiro()` (L12), `carregarCompras()` (L18), `salvarCompra(btn)` (L33), `excluirCompra(id)` (L57), `carregarDespesas()` (L63), `salvarDespesa(btn)` (L78), `excluirDespesa(id)` (L100)
 ### `static/js/importar.js` (494 linhas)
 - `estimarTipoArquivo(nome)` (L5), `fmtTamanhoArquivo(bytes)` (L14), `renderizarFilaImportacao()` (L19), `adicionarArquivosFila(fileList)` (L49), `removerArquivoImportacao(idx)` (L61), `limparFilaImportacao()` (L66), `inicializarDropzoneImportacao()` (L73), `selecionarColecaoPosImportacao(colecaoId)` (L99), `renderizarDiffEstoque(res)` (L108), `enviarCSV(btn)` (L132), `abrirPreviewYugipedia(res, manterFeedback = false)` (L195), `renderizarMapaNaoMapeadas()` (L225), `recalcularRaridadesItemYugi(it)` (L259), `definirMapaRaridade(orig, destino)` (L284), `trocarMatchYugipedia(itemIdx, yugiIdxStr)` (L290), `trocarRaridadePadraoYugi(itemIdx, val)` (L321), `alternarAplicarYugi(itemIdx, checked)` (L329), `marcarTodosYugi(marcar)` (L333), `renderizarPreviewYugipedia()` (L342), `aplicarYugipediaConfirmado(btn)` (L406), `marcarDiffs(soDivergentes)` (L434), `aplicarConciliacao(btn)` (L441), `carregarSyncLogs()` (L476)
-### `static/js/main.js` (300 linhas)
-- `abrirTab(nome, btn)` (L132)
+### `static/js/main.js` (310 linhas)
+- `abrirTab(nome, btn)` (L138)
 ### `static/js/picking.js` (178 linhas)
 - `abrirModalPicking(origem, id)` (L6), `fecharModalPicking()` (L21), `aoMudarFormatoPicking()` (L25), `renderizarSeparacao(doc, is80)` (L31), `renderizarComprovante(doc, is80)` (L94), `renderizarPicking()` (L153), `imprimirPicking()` (L167)
 ### `static/js/radar_precos.js` (143 linhas)
