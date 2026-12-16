@@ -21,6 +21,7 @@
 
 ## Definição de Pronto (DoD)
 Antes de encerrar qualquer tarefa:
-1. Rodar `powershell -ExecutionPolicy Bypass -File .\scripts\verify_ygo.ps1` e garantir 100% de aprovação.
+1. Rodar `.\.venv\Scripts\python.exe .\scripts\verify_ygo.py` e garantir 100% de aprovação (a auditoria de handlers inline já roda automaticamente no `[3/5]` do `verify_ygo.py`, dispensando comandos extras ad-hoc).
+   - **NUNCA invocar `powershell -File` aninhado para rodar verificações** (evita bloqueio de perfil OneDrive e travamento de *Background Task* no Windows); caso rode algum `.ps1` excepcionalmente, usar sempre `-NoProfile -NonInteractive -InputFormat None`.
 2. Atualizar `docs/HANDOFF.md` (máximo 5 linhas) e marcar a tarefa concluída em `docs/BACKLOG.md`.
 3. Responder de forma concisa: arquivos alterados, testes executados e eventual impacto em contrato.
