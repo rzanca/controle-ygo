@@ -8,7 +8,9 @@ import {
   verVendasDoCliente,
 } from './clientes.js';
 import {
+  abrirDestinoAlertaDashboard,
   abrirRelatorioMensal,
+  aoAlternarGraficosDashboard,
   carregarDashboard,
   exportarRelatorioMensalCSV,
   fecharRelatorioMensal,
@@ -191,6 +193,8 @@ export function abrirTab(nome, btn) {
 
 Object.assign(window, {
   abrirTab,
+  abrirDestinoAlertaDashboard,
+  aoAlternarGraficosDashboard,
   carregarDashboard,
   irParaSemPreco,
   abrirRelatorioMensal,

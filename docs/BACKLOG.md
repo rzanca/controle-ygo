@@ -34,5 +34,5 @@
 - [x] **YGO-14:** Filtros facetados retráteis, chips removíveis e 6 Visões Salvas (+ presets customizados em `localStorage`).
 - [x] **YGO-15:** Edição em Lote contextual (barra flutuante + `Shift+Clique` + Dry-Run + Undo 1 passo em SQLite).
 - [x] **YGO-16:** Auto-Classificador determinístico de pastas (regras editáveis com raridades reais MYP e `{SET}`).
-- [ ] **YGO-17:** Dashboard acionável (Fila de Ação, Concentração de Capital, Aging via `entrada_estoque_em` e 2 gráficos SVG opcionais em `<details>`).
+- [x] **YGO-17:** Dashboard acionável (Fila de Ação, Concentração de Capital, Aging via `entrada_estoque_em` e 2 gráficos SVG opcionais em `<details>`).
 - [ ] **YGO-18:** *(Opcional)* Paleta de comandos `Ctrl+K` em `<dialog>` nativo.

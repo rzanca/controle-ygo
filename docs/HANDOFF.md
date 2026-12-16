@@ -1,6 +1,6 @@
 # HANDOFF — Controle YGO + MYP
 
-- **Data:** 2026-12-15
+- **Data:** 2026-12-16
 - **Estado:** V1.5 operacional em produção local (`http://127.0.0.1:8000`) com banco real `estoque_ygo.db`.
 - **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.7) e `userscripts/yugipedia_export.user.js` (v1.1).
 
@@ -28,9 +28,10 @@
 - **YGO-14 concluída:** Filtros facetados retráteis, chips removíveis, 6 Visões Salvas nativas + presets customizados em `localStorage` (`ygo_filtros_presets_v1`), persistência em hash `#estoque?...`, atalho `f` e `abrirEstoqueComPreset` em `static/js/estoque_filtros.js` (35 testes passando).
 - **YGO-15 concluída:** Edição em Lote contextual (`services/lote_estoque.py`, `routers/estoque_lote.py`, `static/js/estoque_lote.js`, tabela `lote_undo_snapshot` em `database.py`) com seleção `Shift+Clique`, barra flutuante, Dry-Run, preservação de `sincronizado_myp` para `observacao`, commit `BEGIN IMMEDIATE` e Undo 1 passo com detecção `409 Conflict` (42 testes passando).
 - **YGO-16 concluída:** Auto-Classificador determinístico de pastas (`services/classificador_pastas.py`, `routers/estoque_lote.py`, `static/js/estoque_classificador.js`, tabela `app_config` em `database.py`) com 4 regras editáveis (*First-Match-Wins*), `{SET}` via código da carta, revisão agrupada, preservação de `sincronizado_myp` e integração com `lote_undo_snapshot` (46 testes passando).
+- **YGO-17 concluída:** Dashboard Acionável + Aging real via `entrada_estoque_em` (`database.py`, `services/dashboard_insights.py`, `GET /api/dashboard/insights`, `static/js/svg_charts.js`, `static/js/dashboard.js`) com Fila de Ação clicável, Concentração de Capital por faixa, Aging (`0–30d`/`31–90d`/`90+`) e 2 gráficos SVG inline opcionais em `<details>` ocultos em `@media print` (49 testes passando).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
 
 ## Próxima tarefa imediata
-- **YGO-17** em `docs/BACKLOG.md` (Dashboard acionável + Aging via `entrada_estoque_em` + 2 gráficos SVG opcionais).
+- **YGO-18** *(opcional)* em `docs/BACKLOG.md` (Paleta de comandos `Ctrl+K` em `<dialog>` nativo).

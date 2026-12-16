@@ -7,6 +7,7 @@ from fastapi.responses import StreamingResponse
 import database
 from schemas import CompraCreate, DespesaCreate
 from services import relatorio_mensal
+from services.dashboard_insights import obter_dashboard_insights
 
 router = APIRouter()
 
@@ -169,6 +170,15 @@ def dashboard(mes: str = Query("")):
             "estoque": dict(est),
             "roi_colecoes": [dict(r) for r in roi_colecoes],
         }
+
+
+@router.get("/api/dashboard/insights")
+def dashboard_insights(
+    meses: int = Query(6, ge=3, le=12),
+    dias_defasagem: int = Query(30, ge=1, le=365),
+):
+    with database.get_conn() as conn:
+        return obter_dashboard_insights(conn, meses=meses, dias_defasagem=dias_defasagem)
 
 
 @router.get("/api/financeiro/relatorio-mensal")

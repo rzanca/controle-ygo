@@ -66,7 +66,8 @@ def init_db() -> None:
                 precificado_auto INTEGER NOT NULL DEFAULT 0,
                 ja_no_myp INTEGER NOT NULL DEFAULT 0,
                 sincronizado_myp INTEGER NOT NULL DEFAULT 1,
-                atualizado_em TEXT
+                atualizado_em TEXT,
+                entrada_estoque_em TEXT DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS compras_lotes (
@@ -172,6 +173,18 @@ def init_db() -> None:
         cols_cat = {r["name"] for r in conn.execute("PRAGMA table_info(catalogo_cartas)").fetchall()}
         if "raridades_possiveis_json" not in cols_cat:
             conn.execute("ALTER TABLE catalogo_cartas ADD COLUMN raridades_possiveis_json TEXT DEFAULT '[]'")
+
+        cols_estoque = {r["name"] for r in conn.execute("PRAGMA table_info(estoque_itens)").fetchall()}
+        if "entrada_estoque_em" not in cols_estoque:
+            conn.execute("ALTER TABLE estoque_itens ADD COLUMN entrada_estoque_em TEXT DEFAULT ''")
+        conn.execute(
+            """
+            UPDATE estoque_itens
+            SET entrada_estoque_em = COALESCE(atualizado_em, '')
+            WHERE quantidade > 0
+              AND (entrada_estoque_em IS NULL OR TRIM(entrada_estoque_em) = '')
+            """
+        )
 
         # Migração segura de Vendas (clientes, desconto e controle de pagamento)
         cols_vendas = {r["name"] for r in conn.execute("PRAGMA table_info(vendas)").fetchall()}

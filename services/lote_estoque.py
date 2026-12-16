@@ -66,6 +66,7 @@ def _carregar_itens_lote(conn, itens_ids: list[int]) -> list[dict]:
             e.id, e.catalogo_id, e.idioma, e.qualidade, e.raridade, e.status,
             e.quantidade, e.preco_venda_centavos, e.observacao,
             e.precificado_auto, e.ja_no_myp, e.sincronizado_myp, e.atualizado_em,
+            e.entrada_estoque_em,
             cat.codigo, cat.nome, cat.min_preco_centavos, cat.med_preco_centavos
         FROM estoque_itens e
         JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
@@ -236,6 +237,7 @@ def montar_snapshot_item(a: dict, agora: str) -> dict:
         "observacao": a["observacao"] or "",
         "sincronizado_myp": int(a["sincronizado_myp"]),
         "precificado_auto": int(a["precificado_auto"] or 0),
+        "entrada_estoque_em": a.get("entrada_estoque_em") or "",
         "atualizado_em_pos_lote": agora,
     }
 
@@ -275,18 +277,21 @@ def aplicar_lote_estoque(conn, body) -> dict:
         for entry in afetados:
             item_id = entry["antes"]["id"]
             d = entry["depois"]
+            entrada_atual = entry["antes"].get("entrada_estoque_em") or ""
+            nova_entrada = agora if (int(entry["antes"]["quantidade"] or 0) == 0 and d["quantidade"] > 0) else entrada_atual
             conn.execute(
                 """
                 UPDATE estoque_itens
                 SET idioma = ?, qualidade = ?, raridade = ?, status = ?,
                     quantidade = ?, preco_venda_centavos = ?, observacao = ?,
-                    precificado_auto = ?, sincronizado_myp = ?, atualizado_em = ?
+                    precificado_auto = ?, sincronizado_myp = ?, atualizado_em = ?,
+                    entrada_estoque_em = ?
                 WHERE id = ?
                 """,
                 (
                     d["idioma"], d["qualidade"], d["raridade"], d["status"],
                     d["quantidade"], d["preco_venda_centavos"], d["observacao"],
-                    d["precificado_auto"], d["sincronizado_myp"], agora, item_id,
+                    d["precificado_auto"], d["sincronizado_myp"], agora, nova_entrada, item_id,
                 ),
             )
         conn.commit()
@@ -368,13 +373,15 @@ def desfazer_ultimo_lote(conn, token: str, ignorar_conflitos: bool = False) -> d
                 UPDATE estoque_itens
                 SET idioma = ?, qualidade = ?, raridade = ?, status = ?,
                     quantidade = ?, preco_venda_centavos = ?, observacao = ?,
-                    sincronizado_myp = ?, precificado_auto = ?, atualizado_em = ?
+                    sincronizado_myp = ?, precificado_auto = ?, atualizado_em = ?,
+                    entrada_estoque_em = COALESCE(?, entrada_estoque_em)
                 WHERE id = ?
                 """,
                 (
                     it["idioma"], it["qualidade"], it["raridade"], it["status"],
                     it["quantidade"], it["preco_venda_centavos"], it["observacao"],
-                    it["sincronizado_myp"], it["precificado_auto"], agora, it["id"],
+                    it["sincronizado_myp"], it["precificado_auto"], agora,
+                    it.get("entrada_estoque_em"), it["id"],
                 ),
             )
             restaurados += 1

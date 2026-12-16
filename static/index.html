@@ -48,6 +48,21 @@
       <div id="rel-mei-conteudo"></div>
     </div>
     <div class="grid-kpi" id="dash-kpis"></div>
+    <div id="dash-fila-acao" class="card no-print"></div>
+    <div id="dash-saude-estoque" class="split-2 no-print" style="margin-bottom:14px;"></div>
+    <details id="dash-graficos-opt" class="card no-print" ontoggle="aoAlternarGraficosDashboard(this.open)">
+      <summary style="cursor:pointer;font-weight:600;font-size:13px;">Mostrar gráficos básicos (2 · SVG offline)</summary>
+      <div class="split-2" style="margin-top:12px;">
+        <div>
+          <h4 style="margin:0 0 8px 0;font-size:13px;">Faturamento Bruto vs. Saídas (Mensal)</h4>
+          <div id="dash-svg-mensal"></div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 8px 0;font-size:13px;">Capital em Estoque por Faixa de Preço</h4>
+          <div id="dash-svg-capital"></div>
+        </div>
+      </div>
+    </details>
     <div class="card">
       <h3 style="margin:0 0 10px 0;font-size:14px;">ROI por Coleção (Selados/Lotes vs. Retorno)</h3>
       <div class="table-wrap">

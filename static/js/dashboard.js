@@ -1,9 +1,174 @@
 import { api, esc, fmtBRL } from './api.js';
 import { abrirEstoqueComPreset } from './estoque_filtros.js';
+import { renderizarGraficoCapitalSVG, renderizarGraficoMensalSVG } from './svg_charts.js';
+
+const LS_GRAFICOS_KEY = 'ygo_dash_graficos_open';
+let ultimoInsights = null;
+
+function renderizarFilaAcao(alertas) {
+  const el = document.getElementById('dash-fila-acao');
+  if (!el || !alertas) return;
+
+  const itens = [];
+  if (alertas.radar_abaixo > 0) {
+    itens.push({
+      tipo: 'radar_abaixo',
+      cls: 'dash-alert-critico',
+      tag: 'CRÍTICO',
+      texto: `${alertas.radar_abaixo} carta(s) <= -10% do Mín MYP`,
+    });
+  }
+  if (alertas.reservas_vencidas > 0) {
+    itens.push({
+      tipo: 'reservas_vencidas',
+      cls: 'dash-alert-critico',
+      tag: 'CRÍTICO',
+      texto: `${alertas.reservas_vencidas} reserva(s) vencida(s)`,
+    });
+  }
+  if (alertas.sem_preco > 0) {
+    itens.push({
+      tipo: 'sem_preco',
+      cls: 'dash-alert-atencao',
+      tag: 'ATENÇÃO',
+      texto: `${alertas.sem_preco} carta(s) sem preço`,
+    });
+  }
+  if (alertas.sem_pasta > 0) {
+    itens.push({
+      tipo: 'sem_pasta',
+      cls: 'dash-alert-atencao',
+      tag: 'ATENÇÃO',
+      texto: `${alertas.sem_pasta} carta(s) sem pasta`,
+    });
+  }
+  const colAnt = alertas.colecoes_cotacao_antiga;
+  if (colAnt && colAnt.total > 0) {
+    const nomes = (colAnt.colecoes || []).slice(0, 3).map(c => c.nome_exibicao).join(', ');
+    const extra = colAnt.total > 3 ? ` +${colAnt.total - 3}` : '';
+    itens.push({
+      tipo: 'colecoes_cotacao_antiga',
+      cls: 'dash-alert-atencao',
+      tag: 'ATENÇÃO',
+      texto: `${colAnt.total} coleção(ões) com cotação antiga (${nomes}${extra})`,
+    });
+  }
+  if (alertas.pendentes_myp > 0) {
+    itens.push({
+      tipo: 'pendentes_myp',
+      cls: 'dash-alert-atencao',
+      tag: 'ATENÇÃO',
+      texto: `${alertas.pendentes_myp} pendente(s) MYP`,
+    });
+  }
+
+  if (itens.length === 0) {
+    el.innerHTML = '<div class="row-between"><strong style="font-size:13px;">Fila de Ação</strong><span class="text-green" style="font-size:12px;">Sem pendências operacionais ✓</span></div>';
+    return;
+  }
+
+  const botoes = itens.map(it => `
+    <button type="button" class="dash-alert-btn ${it.cls}" onclick="abrirDestinoAlertaDashboard('${it.tipo}')">
+      <span>${it.tag}</span>
+      <span>${esc(it.texto)}</span>
+    </button>
+  `).join('');
+
+  el.innerHTML = `
+    <div class="row-between" style="margin-bottom:8px;">
+      <strong style="font-size:13px;">Fila de Ação</strong>
+      <span class="muted" style="font-size:11px;">Clique para ir direto à pendência</span>
+    </div>
+    <div class="dash-fila-grid">${botoes}</div>
+  `;
+}
+
+function renderizarSaudeEstoque(faixas, aging) {
+  const el = document.getElementById('dash-saude-estoque');
+  if (!el) return;
+
+  const faixasRows = (faixas || []).map(f => `
+    <tr>
+      <td>${esc(f.label)}</td>
+      <td class="num">${f.unidades}</td>
+      <td class="num">${fmtBRL(f.valor_centavos)}</td>
+      <td class="num">${Number(f.pct_capital || 0).toFixed(1)}%</td>
+    </tr>
+  `).join('');
+
+  const agingRows = (aging || []).map(a => `
+    <tr>
+      <td>${esc(a.label)}</td>
+      <td class="num">${a.skus}</td>
+      <td class="num">${a.unidades}</td>
+      <td class="num">${fmtBRL(a.valor_centavos)}</td>
+    </tr>
+  `).join('');
+
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:0;">
+      <h3 style="margin:0 0 8px 0;font-size:14px;">Concentração de Capital por Faixa</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Faixa</th><th class="num">Unidades</th><th class="num">Valor</th><th class="num">%</th></tr></thead>
+          <tbody>${faixasRows}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:0;">
+      <h3 style="margin:0 0 8px 0;font-size:14px;">Envelhecimento (Aging — sem giro)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Idade</th><th class="num">SKUs</th><th class="num">Unidades</th><th class="num">Valor</th></tr></thead>
+          <tbody>${agingRows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderizarGraficosSeAberto() {
+  const det = document.getElementById('dash-graficos-opt');
+  if (!det || !det.open || !ultimoInsights) return;
+  const elMensal = document.getElementById('dash-svg-mensal');
+  const elCapital = document.getElementById('dash-svg-capital');
+  if (elMensal) elMensal.innerHTML = renderizarGraficoMensalSVG(ultimoInsights.serie_mensal);
+  if (elCapital) elCapital.innerHTML = renderizarGraficoCapitalSVG(ultimoInsights.faixas_preco);
+}
+
+export function aoAlternarGraficosDashboard(open) {
+  try {
+    localStorage.setItem(LS_GRAFICOS_KEY, open ? '1' : '0');
+  } catch { /* ignore */ }
+  if (open) renderizarGraficosSeAberto();
+}
+
+export function abrirDestinoAlertaDashboard(tipo) {
+  if (tipo === 'sem_preco') return abrirEstoqueComPreset('sem_preco', { forcarGlobal: true });
+  if (tipo === 'sem_pasta') return abrirEstoqueComPreset('sem_pasta', { forcarGlobal: true });
+  if (tipo === 'pendentes_myp') return abrirEstoqueComPreset('pendentes', { forcarGlobal: true });
+  if (tipo === 'radar_abaixo') {
+    if (window.abrirTab) window.abrirTab('estoque', document.querySelectorAll('.nav button')[1]);
+    if (window.abrirSubTabEstoque) window.abrirSubTabEstoque('radar', document.getElementById('esubbtn-radar'));
+    return;
+  }
+  if (tipo === 'reservas_vencidas') {
+    if (window.abrirTab) window.abrirTab('vendas', document.querySelectorAll('.nav button')[3]);
+    if (window.abrirSubTabVenda) window.abrirSubTabVenda('reservas', document.getElementById('subbtn-reservas'));
+    return;
+  }
+  if (tipo === 'colecoes_cotacao_antiga') {
+    if (window.abrirTab) window.abrirTab('importar', document.querySelectorAll('.nav button')[2]);
+  }
+}
 
 export async function carregarDashboard(abrirTabFn) {
   const mes = document.getElementById('dash-mes').value;
-  const d = await api('/api/dashboard' + (mes ? `?mes=${mes}` : ''));
+  const [d, insights] = await Promise.all([
+    api('/api/dashboard' + (mes ? `?mes=${encodeURIComponent(mes)}` : '')),
+    api('/api/dashboard/insights'),
+  ]);
+  ultimoInsights = insights;
   const badgeGlobal = document.getElementById('alerta-global-sem-preco');
   if (d.estoque.sem_preco > 0) {
     badgeGlobal.textContent = `${d.estoque.sem_preco} carta(s) com estoque SEM PREÇO`;
@@ -40,6 +205,19 @@ export async function carregarDashboard(abrirTabFn) {
       <td class="num">${fmtBRL(r.valor_restante)}</td>
     </tr>`;
   }).join('') || '<tr><td colspan="6" class="muted">Nenhuma coleção cadastrada ainda. Importe um CSV na aba Importar MYP.</td></tr>';
+
+  renderizarFilaAcao(insights?.alertas);
+  renderizarSaudeEstoque(insights?.faixas_preco, insights?.aging);
+
+  const det = document.getElementById('dash-graficos-opt');
+  if (det) {
+    let aberto = false;
+    try {
+      aberto = localStorage.getItem(LS_GRAFICOS_KEY) === '1';
+    } catch { /* ignore */ }
+    det.open = aberto;
+    if (aberto) renderizarGraficosSeAberto();
+  }
 }
 
 export function irParaSemPreco() {

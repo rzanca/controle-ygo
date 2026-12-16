@@ -1,5 +1,8 @@
 import csv
+from datetime import date, timedelta
 import io
+
+import database
 
 
 def _upload_csv(client, filename: str, content: str, colecao_id: str = ""):
@@ -634,3 +637,130 @@ def test_importar_pedido_myp_resolucao_duplicidade_e_calculo(client):
     res2 = r2.json()
     assert res2["duplicado"] is True
     assert res2["venda_existente_id"] == venda["id"]
+
+
+def test_entrada_estoque_em_transicao_e_invariante_observacao(client):
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "8101;yugioh_aged-en001;Kuriboh;5;5,00;6,00;PT;NM - Quase nova;Comum;Vender;;",
+    ])
+    col_id = _upload_csv(client, "mypcards_AGED_2026-12-07.csv", cat_csv).json()["colecao_id"]
+    item = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"][0]
+    assert item["quantidade"] == 0
+    assert (item.get("entrada_estoque_em") or "") == ""
+
+    # Transição 0 -> 2 deve preencher entrada_estoque_em
+    p1 = client.patch(f"/api/estoque/{item['id']}", json={"quantidade": 2, "preco_venda_centavos": 500})
+    assert p1.status_code == 200
+    d1 = p1.json()
+    entrada_inicial = d1["entrada_estoque_em"]
+    assert entrada_inicial != ""
+    assert d1["sincronizado_myp"] == 0
+
+    # Marcar sincronizado para validar invariante completa ao editar observacao
+    client.post(f"/api/colecoes/{col_id}/marcar-sincronizado")
+
+    p2 = client.patch(f"/api/estoque/{item['id']}", json={"observacao": "P1 | topo"})
+    assert p2.status_code == 200
+    d2 = p2.json()
+    assert d2["entrada_estoque_em"] == entrada_inicial
+    assert d2["sincronizado_myp"] == 1
+
+
+def test_dashboard_insights_alertas_faixas_aging_e_serie_mensal(client):
+    hoje = date.today()
+    data_antiga_100d = (hoje - timedelta(days=100)).isoformat()
+    cotacao_antiga_45d = (hoje - timedelta(days=45)).isoformat()
+    data_hoje = hoje.isoformat()
+    mes_atual = hoje.strftime("%Y-%m")
+
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "9001;yugioh_ins-en001;Carta Alto;5;40,00;45,00;PT;NM;Ultra Rara;Vender;;",
+        "9002;yugioh_ins-en002;Carta Medio Alto;5;20,00;22,00;PT;NM;Super Rara;Vender;;",
+        "9003;yugioh_ins-en003;Carta Medio Baixo;5;5,00;6,00;PT;NM;Rara;Vender;;",
+        "9004;yugioh_ins-en004;Carta Bulk;5;1,00;1,50;PT;NM;Comum;Vender;;",
+        "9005;yugioh_ins-en005;Carta Sem Preco;5;2,00;3,00;PT;NM;Comum;Vender;;",
+    ])
+    col_id = _upload_csv(client, "mypcards_INS_2026-12-01.csv", cat_csv).json()["colecao_id"]
+    itens = {it["codigo"]: it for it in client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]}
+
+    # Alto (>3000): 2 x 3500 = 7000 (também abaixo de 4000 -> -12.5%, dispara radar_abaixo)
+    client.patch(f"/api/estoque/{itens['yugioh_ins-en001']['id']}", json={"quantidade": 2, "preco_venda_centavos": 3500, "observacao": "P1"})
+    # Medio Alto (1001..3000): 1 x 2000 = 2000
+    client.patch(f"/api/estoque/{itens['yugioh_ins-en002']['id']}", json={"quantidade": 1, "preco_venda_centavos": 2000, "observacao": "P1"})
+    # Medio Baixo (201..1000): 3 x 500 = 1500
+    client.patch(f"/api/estoque/{itens['yugioh_ins-en003']['id']}", json={"quantidade": 3, "preco_venda_centavos": 500, "observacao": "CX-INS"})
+    # Bulk (1..200): 4 x 100 = 400
+    client.patch(f"/api/estoque/{itens['yugioh_ins-en004']['id']}", json={"quantidade": 4, "preco_venda_centavos": 100, "observacao": "BLK"})
+    # Sem preço e sem pasta: 2 unid
+    client.patch(f"/api/estoque/{itens['yugioh_ins-en005']['id']}", json={"quantidade": 2})
+
+    # Força 1 coleção com cotação > 30d e 1 item com entrada_estoque_em > 90d
+    with database.get_conn() as conn:
+        conn.execute("UPDATE colecoes SET ultima_cotacao_em = ? WHERE id = ?", (cotacao_antiga_45d, col_id))
+        conn.execute(
+            "UPDATE estoque_itens SET entrada_estoque_em = ? WHERE id = ?",
+            (data_antiga_100d, itens["yugioh_ins-en002"]["id"]),
+        )
+
+    # 1 venda (1 unid da Carta Alto a 3500) + 1 compra (1200) + 1 despesa (300) no mês atual
+    v_resp = client.post(
+        "/api/vendas",
+        json={
+            "data": data_hoje,
+            "canal": "PRESENCIAL",
+            "comprador": "Cliente Insights",
+            "itens": [{"estoque_item_id": itens["yugioh_ins-en001"]["id"], "quantidade": 1, "preco_unitario_centavos": 3500}],
+        },
+    )
+    assert v_resp.status_code == 200
+    assert client.post("/api/compras", json={"data": data_hoje, "tipo": "LOTE", "descricao": "Lote teste", "valor_total_centavos": 1200}).status_code == 200
+    assert client.post("/api/despesas", json={"data": data_hoje, "categoria": "Embalagem", "descricao": "Sleeves", "valor_centavos": 300}).status_code == 200
+
+    resp = client.get("/api/dashboard/insights?meses=6&dias_defasagem=30")
+    assert resp.status_code == 200
+    ins = resp.json()
+
+    # Fila de ação
+    alertas = ins["alertas"]
+    assert alertas["radar_abaixo"] == 1
+    assert alertas["sem_preco"] == 1
+    assert alertas["sem_pasta"] == 1
+    assert alertas["pendentes_myp"] == 5
+    assert alertas["colecoes_cotacao_antiga"]["total"] == 1
+    assert alertas["colecoes_cotacao_antiga"]["colecoes"][0]["id"] == col_id
+
+    # Faixas de capital (Carta Alto ficou com 1 unid * 3500 após a venda)
+    faixas = {f["chave"]: f for f in ins["faixas_preco"]}
+    assert faixas["alto"]["valor_centavos"] == 3500
+    assert faixas["medio_alto"]["valor_centavos"] == 2000
+    assert faixas["medio_baixo"]["valor_centavos"] == 1500
+    assert faixas["bulk"]["valor_centavos"] == 400
+    assert faixas["sem_preco"]["unidades"] == 2
+    assert sum(f["valor_centavos"] for f in ins["faixas_preco"]) == 7400
+
+    # Aging: Carta Medio Alto tem entrada_estoque_em há 100 dias (> 90)
+    aging = {a["chave"]: a for a in ins["aging"]}
+    assert aging["90_mais"]["skus"] == 1
+    assert aging["90_mais"]["unidades"] == 1
+    assert aging["90_mais"]["valor_centavos"] == 2000
+
+    # Série mensal contínua de 6 meses (5 vazios com 0 + mês atual com venda/saída)
+    serie = ins["serie_mensal"]
+    assert len(serie) == 6
+    assert serie[-1]["mes"] == mes_atual
+    assert serie[-1]["faturamento_bruto_centavos"] == 3500
+    assert serie[-1]["saidas_centavos"] == 1500
+    assert serie[-1]["liquido_caixa_centavos"] == 2000
+    assert all(
+        m["faturamento_bruto_centavos"] == 0 and m["saidas_centavos"] == 0 and m["liquido_caixa_centavos"] == 0
+        for m in serie[:-1]
+    )
+
+
+def test_ativos_svg_charts_offline(client):
+    resp = client.get("/static/js/svg_charts.js")
+    assert resp.status_code == 200
+    assert "http://" not in resp.text
+    assert "https://" not in resp.text

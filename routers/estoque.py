@@ -16,16 +16,18 @@ router = APIRouter()
 @router.post("/api/estoque")
 def criar_variante(body: NovaVariante):
     agora = agora_iso()
-    pendente = 0 if body.quantidade > 0 else 1
+    qtd = max(0, body.quantidade)
+    pendente = 0 if qtd > 0 else 1
+    entrada_em = agora if qtd > 0 else ""
     with database.get_conn() as conn:
         cur = conn.execute(
             """
-            INSERT INTO estoque_itens (catalogo_id, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, observacao, sincronizado_myp, atualizado_em)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO estoque_itens (catalogo_id, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, observacao, sincronizado_myp, atualizado_em, entrada_estoque_em)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 body.catalogo_id, body.idioma, body.qualidade, body.raridade, body.status,
-                max(0, body.quantidade), body.preco_venda_centavos, body.observacao, pendente, agora,
+                qtd, body.preco_venda_centavos, body.observacao, pendente, agora, entrada_em,
             ),
         )
         return {"id": cur.lastrowid}
@@ -54,6 +56,9 @@ def atualizar_estoque(item_id: int, body: EstoqueUpdate):
             if qtd != atual["quantidade"]:
                 campos.append("quantidade = ?")
                 valores.append(qtd)
+                if atual["quantidade"] == 0 and qtd > 0:
+                    campos.append("entrada_estoque_em = ?")
+                    valores.append(agora_iso())
                 if qtd > 0 or atual["ja_no_myp"] == 1:
                     alterou_myp = True
 

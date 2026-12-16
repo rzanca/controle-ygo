@@ -465,12 +465,13 @@ def aplicar_conciliacao(payload: AplicarConciliacaoPayload):
                     )
                     cat_id = cur.lastrowid
 
+                entrada_em = agora if item.quantidade > 0 else ""
                 conn.execute(
                     """
-                    INSERT INTO estoque_itens (catalogo_id, idestoque_myp, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, ja_no_myp, sincronizado_myp, atualizado_em)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
+                    INSERT INTO estoque_itens (catalogo_id, idestoque_myp, idioma, qualidade, raridade, status, quantidade, preco_venda_centavos, ja_no_myp, sincronizado_myp, atualizado_em, entrada_estoque_em)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)
                     """,
-                    (cat_id, item.idestoque_myp, item.idioma, item.qualidade, item.raridade, item.status, item.quantidade, item.preco_centavos, agora),
+                    (cat_id, item.idestoque_myp, item.idioma, item.qualidade, item.raridade, item.status, item.quantidade, item.preco_centavos, agora, entrada_em),
                 )
                 aplicados += 1
 
@@ -479,12 +480,14 @@ def aplicar_conciliacao(payload: AplicarConciliacaoPayload):
                     """
                     UPDATE estoque_itens
                     SET idestoque_myp = ?, idioma = ?, qualidade = ?, raridade = ?, status = ?,
-                        quantidade = ?, preco_venda_centavos = ?, ja_no_myp = 1, sincronizado_myp = 1, atualizado_em = ?
+                        quantidade = ?, preco_venda_centavos = ?, ja_no_myp = 1, sincronizado_myp = 1, atualizado_em = ?,
+                        entrada_estoque_em = CASE WHEN quantidade = 0 AND ? > 0 THEN ? ELSE entrada_estoque_em END
                     WHERE id = ?
                     """,
                     (
                         item.idestoque_myp, item.idioma, item.qualidade, item.raridade, item.status,
-                        item.quantidade, item.preco_centavos, agora, item.estoque_item_id,
+                        item.quantidade, item.preco_centavos, agora,
+                        item.quantidade, agora, item.estoque_item_id,
                     ),
                 )
                 aplicados += 1
