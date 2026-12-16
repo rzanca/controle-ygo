@@ -1216,6 +1216,7 @@
   <button type="button" class="btn btn-sm" onclick="abrirModalLoteAcao('pasta')">Pasta</button>
   <button type="button" class="btn btn-sm" onclick="abrirModalLoteAcao('atributos')">Atributos</button>
   <button type="button" class="btn btn-sm" onclick="abrirModalLoteAcao('quantidade')">Quantidade</button>
+  <button type="button" class="btn btn-sm" onclick="abrirModalLoteAcao('entrada')">Data Entrada</button>
   <button type="button" class="btn btn-amber btn-sm" onclick="abrirModalLoteAcao('reprecificar')">Reprecificar</button>
   <button type="button" class="btn btn-ghost btn-sm" onclick="limparSelecaoLote()">Limpar</button>
 </div>
@@ -1287,6 +1288,20 @@
             <option value="0">Exato</option>
           </select>
         </label>
+      </div>
+    </div>
+
+    <div id="lote-sec-entrada" style="display:none;gap:8px;margin-bottom:10px;">
+      <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;">
+        <label class="muted">Puxar data de uma compra lançada (opcional):
+          <select id="lote-entrada-compra" onchange="aoSelecionarCompraEntrada()">
+            <option value="">(Selecionar compra...)</option>
+          </select>
+        </label>
+        <label class="muted">Data de entrada no estoque:
+          <input type="date" id="lote-entrada-data" oninput="limparPreviewLoteModal()" />
+        </label>
+        <div class="muted" style="font-size:11px;">Atualiza o cálculo de Aging na Dashboard sem alterar o status de sincronização do MYP.</div>
       </div>
     </div>
 

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -223,6 +224,23 @@ class LoteEstoqueIn(BaseModel):
     quantidade_modo: Optional[Literal["definir", "somar", "zerar"]] = None
     quantidade_valor: Optional[int] = None
     reprecificar: Optional[ReprecificacaoLoteAcaoIn] = None
+    entrada_estoque_em: Optional[str] = None
+
+    @field_validator("entrada_estoque_em", mode="before")
+    @classmethod
+    def validar_entrada_estoque_em(cls, v):
+        if v is None:
+            return None
+        texto = str(v).strip()
+        if not texto:
+            return None
+        try:
+            dt = datetime.strptime(texto, "%Y-%m-%d")
+        except ValueError as exc:
+            raise ValueError("entrada_estoque_em deve estar no formato YYYY-MM-DD.") from exc
+        if dt.strftime("%Y-%m-%d") != texto:
+            raise ValueError("entrada_estoque_em deve estar no formato YYYY-MM-DD.")
+        return texto
 
 
 class LoteUndoIn(BaseModel):

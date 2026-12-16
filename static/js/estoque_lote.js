@@ -5,6 +5,7 @@ import {
   codigoCurto,
   comBotaoCarregando,
   esc,
+  fmtBRL,
   parseBRL,
   toast,
 } from './api.js';
@@ -19,6 +20,7 @@ const TITULOS_ACAO = {
   atributos: 'Alterar Atributos em Lote',
   quantidade: 'Alterar Quantidade em Lote',
   reprecificar: 'Reprecificar Selecionados em Lote',
+  entrada: 'Alterar Data de Entrada em Lote',
 };
 
 const CAMPO_LABEL = {
@@ -29,6 +31,7 @@ const CAMPO_LABEL = {
   status: 'Status',
   quantidade: 'Qtd',
   preco_venda_centavos: 'Preço',
+  entrada_estoque_em: 'Data Entrada',
 };
 
 function obterFatiaPaginaAtual() {
@@ -182,13 +185,53 @@ export function atualizarCamposModalLote() {
   if (wrapArred) wrapArred.style.display = ehPct ? 'inline-flex' : 'none';
 }
 
+async function carregarComprasEntradaLote(mostrarTodas = false) {
+  const sel = document.getElementById('lote-entrada-compra');
+  if (!sel) return;
+  const colVal = document.getElementById('est-colecao')?.value || '';
+  const filtrarPorColecao = !mostrarTodas && colVal && colVal !== '__ALL__';
+  const url = filtrarPorColecao
+    ? `/api/compras?colecao_id=${encodeURIComponent(colVal)}`
+    : '/api/compras';
+  sel.innerHTML = '<option value="">Carregando compras...</option>';
+  try {
+    const compras = await api(url);
+    const opts = ['<option value="">(Selecionar compra...)</option>'];
+    for (const c of compras) {
+      const data = (c.data || '').slice(0, 10);
+      const label = `${data} — ${c.descricao || 'Compra'} (${fmtBRL(c.valor_total_centavos)})`;
+      opts.push(`<option value="${esc(data)}">${esc(label)}</option>`);
+    }
+    if (filtrarPorColecao) {
+      opts.push('<option value="__TODAS__">↻ Mostrar compras de todas as coleções...</option>');
+    }
+    sel.innerHTML = opts.join('');
+  } catch {
+    sel.innerHTML = '<option value="">(Erro ao carregar compras)</option>';
+  }
+}
+
+export async function aoSelecionarCompraEntrada() {
+  const sel = document.getElementById('lote-entrada-compra');
+  const inp = document.getElementById('lote-entrada-data');
+  if (!sel || !inp) return;
+  if (sel.value === '__TODAS__') {
+    await carregarComprasEntradaLote(true);
+    return;
+  }
+  if (sel.value) {
+    inp.value = sel.value;
+  }
+  limparPreviewLoteModal();
+}
+
 export function abrirModalLoteAcao(tipo) {
   if (!state.estoqueSelecionados.size) return;
   _acaoAtual = tipo;
   document.getElementById('lote-modal-titulo').textContent = TITULOS_ACAO[tipo] || 'Edição em Lote';
   document.getElementById('lote-modal-sub').textContent = `${state.estoqueSelecionados.size} item(ns) selecionado(s).`;
 
-  ['pasta', 'atributos', 'quantidade', 'reprecificar'].forEach(sec => {
+  ['pasta', 'atributos', 'quantidade', 'reprecificar', 'entrada'].forEach(sec => {
     const el = document.getElementById(`lote-sec-${sec}`);
     if (el) el.style.display = sec === tipo ? 'grid' : 'none';
   });
@@ -209,6 +252,10 @@ export function abrirModalLoteAcao(tipo) {
     document.getElementById('lote-rep-val').value = '0,00';
     document.getElementById('lote-rep-piso').value = '0,50';
     document.getElementById('lote-rep-arred').value = '10';
+  } else if (tipo === 'entrada') {
+    const inp = document.getElementById('lote-entrada-data');
+    if (inp) inp.value = '';
+    carregarComprasEntradaLote(false);
   }
 
   atualizarCamposModalLote();
@@ -243,6 +290,9 @@ function montarPayloadLote() {
       piso_centavos: parseBRL(document.getElementById('lote-rep-piso').value),
       arredondamento_centavos: parseInt(document.getElementById('lote-rep-arred').value || '10', 10),
     };
+  } else if (_acaoAtual === 'entrada') {
+    const dataEntrada = document.getElementById('lote-entrada-data')?.value || '';
+    if (dataEntrada) payload.entrada_estoque_em = dataEntrada;
   }
   return payload;
 }

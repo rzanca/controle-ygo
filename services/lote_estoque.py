@@ -98,6 +98,7 @@ def _planejar_lote(conn, body) -> tuple[dict, list[dict]]:
     piso_count = 0
 
     for item in itens:
+        entrada_atual = item.get("entrada_estoque_em") or ""
         novo = {
             "idioma": item["idioma"] or "",
             "qualidade": item["qualidade"] or "",
@@ -107,6 +108,7 @@ def _planejar_lote(conn, body) -> tuple[dict, list[dict]]:
             "preco_venda_centavos": item["preco_venda_centavos"],
             "observacao": item["observacao"] or "",
             "precificado_auto": int(item["precificado_auto"] or 0),
+            "entrada_estoque_em": entrada_atual,
         }
 
         if body.modo_observacao is not None or body.observacao is not None:
@@ -153,6 +155,17 @@ def _planejar_lote(conn, body) -> tuple[dict, list[dict]]:
                 })
                 if campo in CAMPOS_COMERCIAIS:
                     alterou_comercial = True
+
+        nova_data_entrada = getattr(body, "entrada_estoque_em", None)
+        if nova_data_entrada:
+            atual_data_entrada = entrada_atual[:10]
+            if atual_data_entrada != nova_data_entrada:
+                novo["entrada_estoque_em"] = nova_data_entrada
+                mudancas.append({
+                    "campo": "entrada_estoque_em",
+                    "antes": atual_data_entrada or "—",
+                    "depois": nova_data_entrada,
+                })
 
         if not mudancas:
             continue
@@ -220,6 +233,8 @@ def _descrever_lote(body, total_afetados: int) -> str:
         acoes.append("Quantidade")
     if body.reprecificar:
         acoes.append("Reprecificação")
+    if getattr(body, "entrada_estoque_em", None):
+        acoes.append("Data Entrada")
     rotulo = ", ".join(acoes) if acoes else "Edição"
     return f"Lote ({rotulo}) em {total_afetados} item(ns)"
 
@@ -278,7 +293,12 @@ def aplicar_lote_estoque(conn, body) -> dict:
             item_id = entry["antes"]["id"]
             d = entry["depois"]
             entrada_atual = entry["antes"].get("entrada_estoque_em") or ""
-            nova_entrada = agora if (int(entry["antes"]["quantidade"] or 0) == 0 and d["quantidade"] > 0) else entrada_atual
+            if getattr(body, "entrada_estoque_em", None):
+                nova_entrada = body.entrada_estoque_em
+            elif int(entry["antes"]["quantidade"] or 0) == 0 and d["quantidade"] > 0:
+                nova_entrada = agora
+            else:
+                nova_entrada = entrada_atual
             conn.execute(
                 """
                 UPDATE estoque_itens

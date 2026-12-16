@@ -1,5 +1,6 @@
 import io
 from datetime import datetime
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -13,29 +14,28 @@ router = APIRouter()
 
 
 @router.get("/api/compras")
-def listar_compras(mes: str = Query("")):
+def listar_compras(mes: str = Query(""), colecao_id: Optional[int] = Query(None)):
     mes_limpo = mes.strip()
+    conds = []
+    params = []
+    if mes_limpo:
+        conds.append("cp.data LIKE ?")
+        params.append(f"{mes_limpo}%")
+    if colecao_id is not None:
+        conds.append("cp.colecao_id = ?")
+        params.append(colecao_id)
+    where_sql = ("WHERE " + " AND ".join(conds)) if conds else ""
     with database.get_conn() as conn:
-        if mes_limpo:
-            rows = conn.execute(
-                """
-                SELECT cp.*, c.nome_exibicao AS colecao_nome
-                FROM compras_lotes cp
-                LEFT JOIN colecoes c ON c.id = cp.colecao_id
-                WHERE cp.data LIKE ?
-                ORDER BY cp.data DESC, cp.id DESC
-                """,
-                (f"{mes_limpo}%",),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                """
-                SELECT cp.*, c.nome_exibicao AS colecao_nome
-                FROM compras_lotes cp
-                LEFT JOIN colecoes c ON c.id = cp.colecao_id
-                ORDER BY cp.data DESC, cp.id DESC
-                """
-            ).fetchall()
+        rows = conn.execute(
+            f"""
+            SELECT cp.*, c.nome_exibicao AS colecao_nome
+            FROM compras_lotes cp
+            LEFT JOIN colecoes c ON c.id = cp.colecao_id
+            {where_sql}
+            ORDER BY cp.data DESC, cp.id DESC
+            """,
+            params,
+        ).fetchall()
         return [dict(r) for r in rows]
 
 

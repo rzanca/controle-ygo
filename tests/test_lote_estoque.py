@@ -1,3 +1,6 @@
+import database
+
+
 def _upload_csv(client, filename: str, content: str):
     return client.post(
         "/api/importar/csv",
@@ -427,3 +430,126 @@ def test_classificador_aplicar_preserva_sync_myp_e_suporta_undo(client):
     assert restaurado["yugioh_wisu-en003"]["observacao"] == ""
     assert restaurado["yugioh_wisu-en004"]["observacao"] == ""
     assert all(it["sincronizado_myp"] == 1 for it in restaurado.values())
+
+
+def _ler_entrada_e_sync_db(ids: list[int]) -> dict[int, tuple[str, int]]:
+    placeholders = ",".join("?" for _ in ids)
+    with database.get_conn() as conn:
+        rows = conn.execute(
+            f"SELECT id, COALESCE(entrada_estoque_em, '') AS entrada_estoque_em, sincronizado_myp FROM estoque_itens WHERE id IN ({placeholders})",
+            ids,
+        ).fetchall()
+    return {r["id"]: (r["entrada_estoque_em"], r["sincronizado_myp"]) for r in rows}
+
+
+def test_lote_entrada_estoque_em_preserva_sync_myp_e_suporta_undo(client):
+    col_id, itens = _criar_lote_itens(client)
+    ids = [it["id"] for it in itens]
+    estado_original = _ler_entrada_e_sync_db(ids)
+
+    prev = client.post(
+        "/api/estoque/lote/preview",
+        json={"itens_ids": ids, "entrada_estoque_em": "2024-06-15"},
+    )
+    assert prev.status_code == 200
+    prev_data = prev.json()
+    assert prev_data["total_afetados"] == 3
+    assert prev_data["ficarao_pendentes_myp"] == 0
+    assert prev_data["mantem_sync_myp"] == 3
+
+    assert _ler_entrada_e_sync_db(ids) == estado_original
+
+    apl = client.post(
+        "/api/estoque/lote/aplicar",
+        json={"itens_ids": ids, "entrada_estoque_em": "2024-06-15"},
+    )
+    assert apl.status_code == 200
+    apl_data = apl.json()
+    assert apl_data["ficarao_pendentes_myp"] == 0
+    assert apl_data["mantem_sync_myp"] == 3
+    token = apl_data["undo_token"]
+    assert token
+
+    apos = _ler_entrada_e_sync_db(ids)
+    assert all(data_ent == "2024-06-15" for data_ent, _ in apos.values())
+    assert all(sync == 1 for _, sync in apos.values())
+
+    insights = client.get("/api/dashboard/insights").json()
+    bucket_90 = next(b for b in insights["aging"] if b["chave"] == "90_mais")
+    assert bucket_90["skus"] == 3
+    assert bucket_90["unidades"] == 6
+
+    undo = client.post("/api/estoque/lote/desfazer", json={"token": token})
+    assert undo.status_code == 200
+    assert undo.json()["restaurados"] == 3
+
+    restaurado = _ler_entrada_e_sync_db(ids)
+    assert restaurado == estado_original
+
+
+def test_lote_entrada_estoque_em_invalida_retorna_422(client):
+    _, itens = _criar_lote_itens(client)
+    ids = [itens[0]["id"]]
+
+    r1 = client.post(
+        "/api/estoque/lote/preview",
+        json={"itens_ids": ids, "entrada_estoque_em": "15/06/2024"},
+    )
+    assert r1.status_code == 422
+
+    r2 = client.post(
+        "/api/estoque/lote/aplicar",
+        json={"itens_ids": ids, "entrada_estoque_em": "2024-02-30"},
+    )
+    assert r2.status_code == 422
+
+
+def test_compras_filtro_colecao_id(client):
+    res1 = _upload_csv(
+        client,
+        "mypcards_WISU_2026-12-15.csv",
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco\r\n"
+        "5001;yugioh_wisu-en010;Stake Your Soul!;10;12,00;18,00;PT;NM - Quase nova;Ultra Rara;Vender;;",
+    )
+    res2 = _upload_csv(
+        client,
+        "mypcards_INFO_2026-12-15.csv",
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco\r\n"
+        "5002;yugioh_info-en010;Fiendsmith Engraver;10;12,00;18,00;PT;NM - Quase nova;Ultra Rara;Vender;;",
+    )
+    col1 = res1.json()["colecao_id"]
+    col2 = res2.json()["colecao_id"]
+
+    client.post(
+        "/api/compras",
+        json={
+            "data": "2025-01-10",
+            "tipo": "DISPLAY",
+            "descricao": "Box WISU",
+            "colecao_id": col1,
+            "valor_total_centavos": 35000,
+        },
+    )
+    client.post(
+        "/api/compras",
+        json={
+            "data": "2025-02-10",
+            "tipo": "DISPLAY",
+            "descricao": "Box INFO",
+            "colecao_id": col2,
+            "valor_total_centavos": 42000,
+        },
+    )
+
+    todas = client.get("/api/compras").json()
+    assert len(todas) == 2
+
+    filtradas_col1 = client.get(f"/api/compras?colecao_id={col1}").json()
+    assert len(filtradas_col1) == 1
+    assert filtradas_col1[0]["colecao_id"] == col1
+    assert filtradas_col1[0]["descricao"] == "Box WISU"
+
+    filtradas_col2 = client.get(f"/api/compras?colecao_id={col2}").json()
+    assert len(filtradas_col2) == 1
+    assert filtradas_col2[0]["colecao_id"] == col2
+    assert filtradas_col2[0]["descricao"] == "Box INFO"
