@@ -238,6 +238,7 @@
         <div class="row">
           <input type="text" id="est-busca" placeholder="Buscar por código, nome, raridade ou observação (ex: Pasta 1)..." style="width:340px;" oninput="filtrarEstoqueDebounced()" />
           <button type="button" id="btn-filtros-toggle" class="btn btn-ghost btn-sm" onclick="alternarPainelFiltros()" title="Abrir/fechar filtros (atalho: f)">Filtros ▾</button>
+          <button type="button" id="btn-auto-classificar" class="btn btn-ghost btn-sm" onclick="abrirModalClassificador()" title="Organizar cartas sem pasta usando regras automáticas">🗂️ Auto-classificar</button>
           <span class="muted" id="est-resumo-filtro"></span>
         </div>
         <button type="button" id="btn-desfazer-ultimo-lote" class="btn btn-ghost btn-sm" style="display:none;" onclick="desfazerUltimoLote()">↶ Desfazer último lote</button>
@@ -1282,6 +1283,73 @@
         <button type="button" class="btn" onclick="previsualizarLoteAcao(this)">Pré-visualizar (Dry-Run)</button>
         <button type="button" id="btn-lote-confirmar" class="btn btn-green" disabled onclick="confirmarAplicarLote(this)">Confirmar e Aplicar</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AUTO-CLASSIFICADOR DE PASTAS -->
+<div class="modal-bg" id="modal-classificador">
+  <div class="modal modal-lg" style="width:860px;">
+    <div class="row-between" style="margin-bottom:8px;">
+      <div>
+        <h3 style="margin:0;">Auto-Classificador de Pastas</h3>
+        <span class="muted" style="font-size:12px;">Escopo atual: <strong id="clf-escopo-texto">Todas as coleções</strong> · Alteração apenas de pasta/observação mantém o Sync MYP intacto.</span>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="fecharModalClassificador()">Fechar</button>
+    </div>
+
+    <div class="row-between" style="background:var(--panel-2);padding:8px 10px;border-radius:6px;border:1px solid var(--border);margin-bottom:10px;">
+      <div class="row">
+        <label class="row" style="gap:4px;cursor:pointer;"><input type="checkbox" id="clf-sem-pasta" checked /> Apenas sem pasta</label>
+        <label class="row" style="gap:4px;cursor:pointer;"><input type="checkbox" id="clf-em-estoque" checked /> Apenas em estoque</label>
+      </div>
+      <button type="button" class="btn btn-blue btn-sm" onclick="simularClassificadorPastas(this)">Simular</button>
+    </div>
+
+    <details id="clf-regras-details" style="margin-bottom:10px;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;">
+      <summary style="cursor:pointer;font-weight:600;font-size:12px;">Configurar regras (ordem de prioridade: primeira que casar vence)</summary>
+      <div class="table-wrap" style="margin-top:8px;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:48px;text-align:center;">Ativa</th>
+              <th>Regra</th>
+              <th>Critério</th>
+              <th style="width:130px;">Pasta Destino</th>
+            </tr>
+          </thead>
+          <tbody id="clf-regras-tbody"></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="restaurarRegrasClassificador(this)">Restaurar padrão</button>
+        <button type="button" class="btn btn-green btn-sm" onclick="salvarRegrasClassificador(this)">Salvar regras</button>
+      </div>
+    </details>
+
+    <div id="clf-resultado-wrap" style="display:none;">
+      <div id="clf-resumo" class="summary-strip" style="margin-bottom:8px;"></div>
+      <div id="clf-grupos" class="clf-grupos"></div>
+      <div class="table-wrap" style="max-height:36vh;margin-bottom:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:32px;text-align:center;">✓</th>
+              <th>Código</th>
+              <th>Carta</th>
+              <th>Raridade</th>
+              <th class="num">Preço</th>
+              <th>Pasta Sugerida</th>
+            </tr>
+          </thead>
+          <tbody id="clf-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="row-between" style="margin-top:10px;">
+      <button type="button" class="btn btn-ghost" onclick="fecharModalClassificador()">Cancelar</button>
+      <button type="button" id="btn-clf-aplicar" class="btn btn-green" disabled onclick="aplicarClassificadorPastas(this)">Aplicar Pastas (0)</button>
     </div>
   </div>
 </div>

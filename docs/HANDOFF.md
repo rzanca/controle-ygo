@@ -27,9 +27,10 @@
 - **YGO-13 concluída:** Preset de Sessão (`0 → N`) em `static/js/estoque_preset.js` com `sessionStorage` (`ygo_preset_sessao_v1`), pílula ativa `#est-preset-pilula` visível mesmo com painel `#est-preset-panel` recolhido, fluxo unificado `alterarQuantidadeItem` (`+` e digitação direta) com trava `P1`/`0 ofertas MYP`, e cobertura em `tests/test_lote_estoque.py` (34 testes passando).
 - **YGO-14 concluída:** Filtros facetados retráteis, chips removíveis, 6 Visões Salvas nativas + presets customizados em `localStorage` (`ygo_filtros_presets_v1`), persistência em hash `#estoque?...`, atalho `f` e `abrirEstoqueComPreset` em `static/js/estoque_filtros.js` (35 testes passando).
 - **YGO-15 concluída:** Edição em Lote contextual (`services/lote_estoque.py`, `routers/estoque_lote.py`, `static/js/estoque_lote.js`, tabela `lote_undo_snapshot` em `database.py`) com seleção `Shift+Clique`, barra flutuante, Dry-Run, preservação de `sincronizado_myp` para `observacao`, commit `BEGIN IMMEDIATE` e Undo 1 passo com detecção `409 Conflict` (42 testes passando).
+- **YGO-16 concluída:** Auto-Classificador determinístico de pastas (`services/classificador_pastas.py`, `routers/estoque_lote.py`, `static/js/estoque_classificador.js`, tabela `app_config` em `database.py`) com 4 regras editáveis (*First-Match-Wins*), `{SET}` via código da carta, revisão agrupada, preservação de `sincronizado_myp` e integração com `lote_undo_snapshot` (46 testes passando).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
 
 ## Próxima tarefa imediata
-- **YGO-16** em `docs/BACKLOG.md` (Auto-Classificador determinístico de pastas com raridades reais MYP e `{SET}`).
+- **YGO-17** em `docs/BACKLOG.md` (Dashboard acionável + Aging via `entrada_estoque_em` + 2 gráficos SVG opcionais).

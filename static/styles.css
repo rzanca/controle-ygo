@@ -124,6 +124,8 @@ tr.tr-selected { background: rgba(37, 99, 235, 0.16) !important; }
 .picking-preview.fmt-80mm { width: 72mm; max-width: 100%; margin: 0 auto; font-size: 11px; padding: 10px; }
 .picking-group-title { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 700; margin-top: 8px; font-size: 12px; }
 .picking-item-80mm { border-bottom: 1px dashed #cbd5e1; padding: 5px 0; }
+.clf-grupos { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.clf-grupo-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
 
 @media print {
   header, .toast, .no-print, button.btn, .modal-bg { display: none !important; }

@@ -2,7 +2,20 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
 import database
-from schemas import LoteEstoqueIn, LoteUndoIn
+from schemas import (
+    ClassificadorAplicarIn,
+    ClassificadorSimularIn,
+    LoteEstoqueIn,
+    LoteUndoIn,
+    RegrasPastasPayload,
+)
+from services.classificador_pastas import (
+    aplicar_classificacao_pastas,
+    carregar_regras_pastas,
+    obter_regras_padrao,
+    salvar_regras_pastas,
+    simular_classificacao_pastas,
+)
 from services.lote_estoque import (
     ConflitoUndoError,
     SnapshotNaoEncontradoError,
@@ -46,3 +59,39 @@ def desfazer_lote(body: LoteUndoIn):
                 status_code=409,
                 content={"detail": str(exc), "conflitos": exc.conflitos},
             )
+
+
+@router.get("/api/estoque/classificador/regras")
+def obter_regras_classificador():
+    with database.get_conn() as conn:
+        return {
+            "regras": carregar_regras_pastas(conn),
+            "padrao": obter_regras_padrao(),
+        }
+
+
+@router.put("/api/estoque/classificador/regras")
+def atualizar_regras_classificador(body: RegrasPastasPayload):
+    with database.get_conn() as conn:
+        try:
+            regras = salvar_regras_pastas(conn, body.regras)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        return {"regras": regras}
+
+
+@router.post("/api/estoque/classificador/simular")
+def simular_classificador(body: ClassificadorSimularIn):
+    with database.get_conn() as conn:
+        return simular_classificacao_pastas(
+            conn,
+            colecao_id=body.colecao_id,
+            apenas_sem_pasta=body.apenas_sem_pasta,
+            apenas_em_estoque=body.apenas_em_estoque,
+        )
+
+
+@router.post("/api/estoque/classificador/aplicar")
+def aplicar_classificador(body: ClassificadorAplicarIn):
+    with database.get_conn() as conn:
+        return aplicar_classificacao_pastas(conn, body.itens)

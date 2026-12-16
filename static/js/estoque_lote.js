@@ -296,20 +296,30 @@ export async function confirmarAplicarLote(btn) {
     await carregarItensColecao();
     atualizarBadgesGlobais();
     carregarPastas();
-
-    const fb = document.getElementById('est-lote-feedback');
-    if (fb) {
-      fb.style.display = 'flex';
-      fb.innerHTML = `
-        <span><strong>${esc(res.descricao)}</strong> — ${res.ficarao_pendentes_myp} pendente(s) MYP, ${res.mantem_sync_myp} com sync intacto.</span>
-        <div class="row">
-          <button type="button" class="btn btn-amber btn-sm" onclick="desfazerUltimoLote('${esc(res.undo_token)}')">Desfazer</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('est-lote-feedback').style.display='none'">Fechar</button>
-        </div>
-      `;
-    }
+    exibirFeedbackUndoLote(res);
     toast(`Lote aplicado em ${res.total_afetados} item(ns).`);
   });
+}
+
+export function exibirFeedbackUndoLote(res) {
+  if (!res || !res.undo_token) return;
+  state.ultimoUndoLote = {
+    token: res.undo_token,
+    descricao: res.descricao,
+    total_itens: res.total_afetados,
+  };
+  renderizarBotaoUltimoUndo();
+  const fb = document.getElementById('est-lote-feedback');
+  if (fb) {
+    fb.style.display = 'flex';
+    fb.innerHTML = `
+      <span><strong>${esc(res.descricao)}</strong> — ${res.ficarao_pendentes_myp} pendente(s) MYP, ${res.mantem_sync_myp} com sync intacto.</span>
+      <div class="row">
+        <button type="button" class="btn btn-amber btn-sm" onclick="desfazerUltimoLote('${esc(res.undo_token)}')">Desfazer</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('est-lote-feedback').style.display='none'">Fechar</button>
+      </div>
+    `;
+  }
 }
 
 export async function desfazerUltimoLote(tokenOpt = null, ignorarConflitos = false) {

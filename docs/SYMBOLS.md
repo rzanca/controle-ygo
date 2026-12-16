@@ -1,7 +1,8 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-16 06:55 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-16 07:00 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
+- **`app_config`**: chave:TEXT, valor_json:TEXT, atualizado_em:TEXT
 - **`catalogo_cartas`**: id:INTEGER, colecao_id:INTEGER, idproduto:TEXT, codigo:TEXT, nome:TEXT, qtd_mercado:INTEGER, min_preco_centavos:INTEGER, med_preco_centavos:INTEGER, raridades_possiveis_json:TEXT, atualizado_em:TEXT
 - **`clientes`**: id:INTEGER, nome:TEXT, apelido_myp:TEXT, whatsapp:TEXT, cidade:TEXT, observacao:TEXT, criado_em:TEXT
 - **`colecoes`**: id:INTEGER, nome_slug:TEXT, nome_exibicao:TEXT, opcoes_json:TEXT, ultima_cotacao_em:TEXT
@@ -43,11 +44,15 @@ _Gerado automaticamente em 2026-12-16 06:55 por `scripts/build_context.py`._
 - `GET /api/estoque/radar-precos` -> `obter_radar_precos()` (L227)
 - `POST /api/estoque/reprecificar-selecionados` -> `reprecificar_selecionados()` (L237)
 - `POST /api/estoque/casar-lista` -> `casar_lista()` (L250)
-### `routers/estoque_lote.py` (48 linhas)
-- `POST /api/estoque/lote/preview` -> `preview_lote()` (L19)
-- `POST /api/estoque/lote/aplicar` -> `aplicar_lote()` (L25)
-- `GET /api/estoque/lote/ultimo-undo` -> `ultimo_undo()` (L31)
-- `POST /api/estoque/lote/desfazer` -> `desfazer_lote()` (L38)
+### `routers/estoque_lote.py` (97 linhas)
+- `POST /api/estoque/lote/preview` -> `preview_lote()` (L32)
+- `POST /api/estoque/lote/aplicar` -> `aplicar_lote()` (L38)
+- `GET /api/estoque/lote/ultimo-undo` -> `ultimo_undo()` (L44)
+- `POST /api/estoque/lote/desfazer` -> `desfazer_lote()` (L51)
+- `GET /api/estoque/classificador/regras` -> `obter_regras_classificador()` (L65)
+- `PUT /api/estoque/classificador/regras` -> `atualizar_regras_classificador()` (L74)
+- `POST /api/estoque/classificador/simular` -> `simular_classificador()` (L84)
+- `POST /api/estoque/classificador/aplicar` -> `aplicar_classificador()` (L95)
 ### `routers/financeiro.py` (231 linhas)
 - `GET /api/compras` -> `listar_compras()` (L15)
 - `POST /api/compras` -> `criar_compra()` (L42)
@@ -106,6 +111,11 @@ _Gerado automaticamente em 2026-12-16 06:55 por `scripts/build_context.py`._
 - `ReprecificacaoLoteAcaoIn` (BaseModel) L200: modo, percentual, valor_centavos, piso_centavos, arredondamento_centavos
 - `LoteEstoqueIn` (BaseModel) L215: itens_ids, observacao, modo_observacao, idioma, qualidade, raridade, status, quantidade_modo, quantidade_valor, reprecificar
 - `LoteUndoIn` (BaseModel) L228: token, ignorar_conflitos
+- `RegraPastaIn` (BaseModel) L239: id, nome, ativa, destino, raridades_termos, preco_min_centavos, preco_max_centavos
+- `RegrasPastasPayload` (BaseModel) L254: regras
+- `ClassificadorSimularIn` (BaseModel) L258: colecao_id, apenas_sem_pasta, apenas_em_estoque
+- `ClassificadorAplicarItemIn` (BaseModel) L264: estoque_item_id, pasta
+- `ClassificadorAplicarIn` (BaseModel) L269: itens
 ### `services/lote_estoque.py`
 - `SnapshotNaoEncontradoError` (Exception) L21: 
 - `ConflitoUndoError` (Exception) L25: 
@@ -113,20 +123,24 @@ _Gerado automaticamente em 2026-12-16 06:55 por `scripts/build_context.py`._
 ## Funções Auxiliares Python
 ### `app.py` (66 linhas)
 - `lifespan(_app)` (L15), `global_exception_handler(request, exc)` (L31)
-### `database.py` (342 linhas)
-- `get_conn()` (L10), `init_db()` (L18), `parse_centavos(valor)` (L202), `parse_int(valor, default)` (L224), `format_csv_preco(centavos)` (L236), `extrair_slug_colecao(filename)` (L242), `normalizar_texto(texto)` (L250), `normalizar_codigo_carta(codigo)` (L255), `extrair_tags_variante(nome)` (L277), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L324)
+### `database.py` (348 linhas)
+- `get_conn()` (L10), `init_db()` (L18), `parse_centavos(valor)` (L208), `parse_int(valor, default)` (L230), `format_csv_preco(centavos)` (L242), `extrair_slug_colecao(filename)` (L248), `normalizar_texto(texto)` (L256), `normalizar_codigo_carta(codigo)` (L261), `extrair_tags_variante(nome)` (L283), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L330)
 ### `routers/importacao.py` (514 linhas)
 - `_ler_csv_upload(raw_bytes)` (L16), `_garantir_colecao(conn, slug, nome_exibicao)` (L31), `_processar_sync_log(registros, col_id_forcado, slug)` (L43), `_classificar_csv(headers)` (L168), `_processar_csv_unico(tipo, registros, filename, col_id_forcado, colecao_slug_manual)` (L183)
 ### `routers/vendas.py` (340 linhas)
 - `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L17)
+### `schemas.py` (270 linhas)
+- `_validar_int_centavos(v)` (L233)
 ### `services/__init__.py` (6 linhas)
 - `agora_iso()` (L4)
 ### `services/backup.py` (119 linhas)
 - `obter_dir_backups(db_path)` (L11), `executar_backup_sqlite(destino, origem)` (L16), `_rotacionar_backups_automaticos(backups_dir, manter)` (L39), `garantir_backup_diario(manter, db_path)` (L54), `criar_backup_manual(db_path)` (L78), `listar_backups(db_path)` (L94)
+### `services/classificador_pastas.py` (302 linhas)
+- `obter_regras_padrao()` (L55), `extrair_sigla_set(codigo)` (L60), `_normalizar_regra(regra)` (L72), `carregar_regras_pastas(conn)` (L96), `salvar_regras_pastas(conn, regras)` (L113), `_regra_casa_item(regra, item)` (L130), `_avaliar_item_regras(regras, item)` (L157), `simular_classificacao_pastas(conn, colecao_id, apenas_sem_pasta, apenas_em_estoque)` (L166), `aplicar_classificacao_pastas(conn, itens)` (L250)
 ### `services/decklist_match.py` (251 linhas)
 - `parsear_linhas_lista(texto)` (L21), `_carregar_estoque_ativo(conn, apenas_com_preco)` (L86), `_ordenar_candidatos(candidatos)` (L119), `_serializar_candidato(item)` (L131), `casar_lista_estoque(conn, texto, apenas_com_preco)` (L146)
-### `services/lote_estoque.py` (380 linhas)
-- `_agora_preciso_iso()` (L8), `_resolver_observacao(atual, modo, texto)` (L31), `_resolver_quantidade(atual, modo, valor)` (L48), `_carregar_itens_lote(conn, itens_ids)` (L58), `_fmt_valor_amostra(campo, val)` (L80), `_planejar_lote(conn, body)` (L90), `simular_lote_estoque(conn, body)` (L207), `_descrever_lote(body, total_afetados)` (L212), `aplicar_lote_estoque(conn, body)` (L226), `obter_ultimo_undo(conn)` (L299), `desfazer_ultimo_lote(conn, token, ignorar_conflitos)` (L314)
+### `services/lote_estoque.py` (387 linhas)
+- `_agora_preciso_iso()` (L8), `_resolver_observacao(atual, modo, texto)` (L31), `_resolver_quantidade(atual, modo, valor)` (L48), `_carregar_itens_lote(conn, itens_ids)` (L58), `_fmt_valor_amostra(campo, val)` (L80), `_planejar_lote(conn, body)` (L90), `simular_lote_estoque(conn, body)` (L207), `_descrever_lote(body, total_afetados)` (L212), `montar_snapshot_item(a, agora)` (L226), `gravar_undo_snapshot(conn, token, agora, descricao, snapshot_itens)` (L243), `aplicar_lote_estoque(conn, body)` (L254), `obter_ultimo_undo(conn)` (L306), `desfazer_ultimo_lote(conn, token, ignorar_conflitos)` (L321)
 ### `services/myp_diff.py` (170 linhas)
 - `_mesma_variante(loc, csv_it)` (L4), `gerar_diff_estoque_myp(conn, col_id, col_slug, registros)` (L13)
 ### `services/pedido_myp.py` (198 linhas)
@@ -153,20 +167,22 @@ _Gerado automaticamente em 2026-12-16 06:55 por `scripts/build_context.py`._
 - `carregarArquivoDecklist(inputEl)` (L15), `limparDecklist()` (L32), `cruzarListaEstoque(btn = null)` (L44), `formatarOpcaoCandidato(c)` (L72), `atualizarTotaisDecklist()` (L79), `renderizarResultadoDecklist()` (L104), `trocarCandidatoDecklist(idx, candIdxStr)` (L176), `atualizarQtdDecklist(idx, valStr)` (L188), `coletarItensSelecionados()` (L199), `copiarOrcamentoDecklist()` (L220), `enviarDecklistParaVenda()` (L252), `criarReservaDecklist(btn)` (L262)
 ### `static/js/estoque.js` (342 linhas)
 - `abrirSubTabEstoque(nome, btn)` (L15), `carregarColecoes()` (L25), `carregarItensColecao()` (L61), `atualizarBadgesColecao()` (L108), `filtrarSemPrecoColecao()` (L129), `ordenarEstoque(col)` (L133), `alterarQuantidadeItem(id, novaQtd, cellEl = null)` (L143), `alterarQtd(id, delta, cellEl = null)` (L166), `salvarCampo(id, payload, opts = {})` (L173), `salvarPreco(id, valStr, opts = {})` (L213), `aplicarPrecificacaoLote(btn)` (L218), `exportarMYP(modo)` (L240), `marcarSincronizado()` (L248), `preencherSelectModal(elId, chaveOpcoes, valorSelecionado)` (L257), `abrirModalVar(itemId)` (L266), `confirmarNovaVariante()` (L300), `fecharModalVar()` (L322), `importarLogSyncRapido(inputEl)` (L326)
+### `static/js/estoque_classificador.js` (271 linhas)
+- `obterColecaoSelecionadaInfo()` (L22), `renderizarRegrasClassificador()` (L32), `coletarRegrasDoModal()` (L63), `chaveGrupo(pasta, regraId)` (L90), `atualizarBotaoAplicar()` (L94), `renderizarRevisaoClassificador()` (L102), `abrirModalClassificador()` (L165), `fecharModalClassificador()` (L182), `salvarRegrasClassificador(btn)` (L186), `restaurarRegrasClassificador(btn)` (L200), `simularClassificadorPastas(btn)` (L214), `alternarGrupoClassificador(regraId, pastaSugerida, checked)` (L234), `alternarItemClassificador(estoqueItemId, checked)` (L245), `aplicarClassificadorPastas(btn)` (L251)
 ### `static/js/estoque_filtros.js` (413 linhas)
 - `criarFiltrosPadrao()` (L16), `clonarFiltros(origem = {})` (L34), `normTexto(s)` (L45), `carregarVisoesCustom()` (L49), `salvarVisoesCustom()` (L63), `filtrarItensEstoque(itens)` (L74), `coletarDistintos(itens, campo)` (L104), `renderizarGrupoCheckboxes(elId, facetKey, opcoes)` (L113), `atualizarOpcoesPainelFiltros()` (L128), `sincronizarInputsFiltros(skipFocusPreco = false)` (L144), `renderizarBarraVisoes()` (L170), `montarListaChips()` (L182), `renderizarChipsEBadge()` (L205), `sincronizarHashFiltros()` (L228), `restaurarFiltrosDoHash()` (L251), `aplicarAtualizacaoFiltros({ skipFocusPreco = false, renderizar = true } = {})` (L274), `alternarPainelFiltros()` (L285), `aoAlterarFiltroBusca(valor)` (L291), `aoAlterarFiltroPainel()` (L299), `aplicarVisaoEstoque(visaoId, opts = {})` (L322), `limparTodosFiltrosEstoque()` (L331), `salvarVisaoAtualComoPreset()` (L335), `excluirVisaoCustom(id, ev)` (L345), `abrirEstoqueComPreset(presetId, opts = {})` (L353), `inicializarFiltrosEstoque()` (L369)
 ### `static/js/estoque_grid.js` (343 linhas)
 - `infoCodigoLocal(codigo)` (L10), `atualizarIndiceBuscaItem(item)` (L16), `prepararIndicesBuscaEstoque(itens)` (L20), `filtrarEstoqueDebounced()` (L32), `mudarPaginaEstoque(delta)` (L41), `mudarPorPaginaEstoque(valor)` (L51), `renderSpanReadView(item, field, valor)` (L61), `montarHtmlSelectCampo(itemId, campo, chaveOpcoes, valorAtual, larguraPx)` (L68), `montarHtmlSelectRaridade(item)` (L76), `criarLinhaEstoque(i, isGlobal)` (L95), `criarLinhaVazia()` (L136), `renderizarPaginacao(totalFiltrados, inicio, fim)` (L156), `renderizarPaginaEstoque()` (L171), `renderizarTabelaEstoque(manterPagina = false)` (L190), `atualizarLinhaEstoque(id)` (L216), `abrirEdicaoCelula(spanEl)` (L228), `restaurarReadView(td, item, field)` (L241), `inicializarGridEstoque(callbacks)` (L247)
-### `static/js/estoque_lote.js` (347 linhas)
-- `obterFatiaPaginaAtual()` (L34), `sincronizarSelecaoLoteUI()` (L41), `aoClicarCheckboxItem(id, checked, shiftKey)` (L81), `alternarSelecaoPaginaLote(checked)` (L107), `selecionarTodosFiltradosLote()` (L115), `limparSelecaoLote()` (L120), `renderizarBotaoUltimoUndo()` (L126), `atualizarEstadoUltimoUndo()` (L138), `preencherSelectOpcional(elId, chave)` (L148), `limparPreviewLoteModal()` (L157), `atualizarCamposModalLote()` (L165), `abrirModalLoteAcao(tipo)` (L185), `fecharModalLoteAcao()` (L218), `montarPayloadLote()` (L222), `previsualizarLoteAcao(btn)` (L250), `confirmarAplicarLote(btn)` (L283), `desfazerUltimoLote(tokenOpt = null, ignorarConflitos = false)` (L315)
+### `static/js/estoque_lote.js` (357 linhas)
+- `obterFatiaPaginaAtual()` (L34), `sincronizarSelecaoLoteUI()` (L41), `aoClicarCheckboxItem(id, checked, shiftKey)` (L81), `alternarSelecaoPaginaLote(checked)` (L107), `selecionarTodosFiltradosLote()` (L115), `limparSelecaoLote()` (L120), `renderizarBotaoUltimoUndo()` (L126), `atualizarEstadoUltimoUndo()` (L138), `preencherSelectOpcional(elId, chave)` (L148), `limparPreviewLoteModal()` (L157), `atualizarCamposModalLote()` (L165), `abrirModalLoteAcao(tipo)` (L185), `fecharModalLoteAcao()` (L218), `montarPayloadLote()` (L222), `previsualizarLoteAcao(btn)` (L250), `confirmarAplicarLote(btn)` (L283), `exibirFeedbackUndoLote(res)` (L304), `desfazerUltimoLote(tokenOpt = null, ignorarConflitos = false)` (L325)
 ### `static/js/estoque_preset.js` (168 linhas)
 - `carregarPresetSessao()` (L19), `salvarPresetSessao(preset)` (L41), `preencherSelectPreset(elId, chaveOpcoes, valorAtual)` (L50), `popularOpcoesPreset()` (L60), `formatarResumoPilula(p)` (L67), `renderizarPresetSessao()` (L75), `alternarPresetSessao()` (L105), `alternarPainelPreset()` (L113), `atualizarCampoPreset()` (L118), `limparPresetSessao()` (L139), `montarPayloadEntradaComPreset(item, novaQtd, payloadBase = {})` (L145)
 ### `static/js/financeiro.js` (104 linhas)
 - `obterQueryMesFin()` (L3), `carregarFinanceiro()` (L8), `limparMesFinanceiro()` (L12), `carregarCompras()` (L18), `salvarCompra(btn)` (L33), `excluirCompra(id)` (L57), `carregarDespesas()` (L63), `salvarDespesa(btn)` (L78), `excluirDespesa(id)` (L100)
 ### `static/js/importar.js` (494 linhas)
 - `estimarTipoArquivo(nome)` (L5), `fmtTamanhoArquivo(bytes)` (L14), `renderizarFilaImportacao()` (L19), `adicionarArquivosFila(fileList)` (L49), `removerArquivoImportacao(idx)` (L61), `limparFilaImportacao()` (L66), `inicializarDropzoneImportacao()` (L73), `selecionarColecaoPosImportacao(colecaoId)` (L99), `renderizarDiffEstoque(res)` (L108), `enviarCSV(btn)` (L132), `abrirPreviewYugipedia(res, manterFeedback = false)` (L195), `renderizarMapaNaoMapeadas()` (L225), `recalcularRaridadesItemYugi(it)` (L259), `definirMapaRaridade(orig, destino)` (L284), `trocarMatchYugipedia(itemIdx, yugiIdxStr)` (L290), `trocarRaridadePadraoYugi(itemIdx, val)` (L321), `alternarAplicarYugi(itemIdx, checked)` (L329), `marcarTodosYugi(marcar)` (L333), `renderizarPreviewYugipedia()` (L342), `aplicarYugipediaConfirmado(btn)` (L406), `marcarDiffs(soDivergentes)` (L434), `aplicarConciliacao(btn)` (L441), `carregarSyncLogs()` (L476)
-### `static/js/main.js` (368 linhas)
-- `abrirTab(nome, btn)` (L162)
+### `static/js/main.js` (386 linhas)
+- `abrirTab(nome, btn)` (L172)
 ### `static/js/picking.js` (178 linhas)
 - `abrirModalPicking(origem, id)` (L6), `fecharModalPicking()` (L21), `aoMudarFormatoPicking()` (L25), `renderizarSeparacao(doc, is80)` (L31), `renderizarComprovante(doc, is80)` (L94), `renderizarPicking()` (L153), `imprimirPicking()` (L167)
 ### `static/js/radar_precos.js` (143 linhas)

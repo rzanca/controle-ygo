@@ -152,6 +152,12 @@ def init_db() -> None:
                 payload_json TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS app_config (
+                chave TEXT PRIMARY KEY,
+                valor_json TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_catalogo_colecao ON catalogo_cartas(colecao_id);
             CREATE INDEX IF NOT EXISTS idx_estoque_catalogo ON estoque_itens(catalogo_id);
             CREATE INDEX IF NOT EXISTS idx_vendas_data ON vendas(data);

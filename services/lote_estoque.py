@@ -223,6 +223,34 @@ def _descrever_lote(body, total_afetados: int) -> str:
     return f"Lote ({rotulo}) em {total_afetados} item(ns)"
 
 
+def montar_snapshot_item(a: dict, agora: str) -> dict:
+    """Serializa um registro de estoque_itens no formato esperado por desfazer_ultimo_lote."""
+    return {
+        "id": a["id"],
+        "idioma": a["idioma"] or "",
+        "qualidade": a["qualidade"] or "",
+        "raridade": a["raridade"] or "",
+        "status": a["status"] or "",
+        "quantidade": int(a["quantidade"] or 0),
+        "preco_venda_centavos": a["preco_venda_centavos"],
+        "observacao": a["observacao"] or "",
+        "sincronizado_myp": int(a["sincronizado_myp"]),
+        "precificado_auto": int(a["precificado_auto"] or 0),
+        "atualizado_em_pos_lote": agora,
+    }
+
+
+def gravar_undo_snapshot(conn, token: str, agora: str, descricao: str, snapshot_itens: list[dict]) -> None:
+    """Grava o snapshot singleton na tabela lote_undo_snapshot dentro da transação ativa."""
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO lote_undo_snapshot (id, token, criado_em, descricao, payload_json)
+        VALUES (1, ?, ?, ?, ?)
+        """,
+        (token, agora, descricao, json.dumps(snapshot_itens, ensure_ascii=False)),
+    )
+
+
 def aplicar_lote_estoque(conn, body) -> dict:
     resumo, afetados = _planejar_lote(conn, body)
     if not afetados:
@@ -237,34 +265,13 @@ def aplicar_lote_estoque(conn, body) -> dict:
     token = uuid4().hex
     agora = _agora_preciso_iso()
     descricao = _descrever_lote(body, len(afetados))
-    snapshot_itens = []
-    for entry in afetados:
-        a = entry["antes"]
-        snapshot_itens.append({
-            "id": a["id"],
-            "idioma": a["idioma"] or "",
-            "qualidade": a["qualidade"] or "",
-            "raridade": a["raridade"] or "",
-            "status": a["status"] or "",
-            "quantidade": int(a["quantidade"] or 0),
-            "preco_venda_centavos": a["preco_venda_centavos"],
-            "observacao": a["observacao"] or "",
-            "sincronizado_myp": int(a["sincronizado_myp"]),
-            "precificado_auto": int(a["precificado_auto"] or 0),
-            "atualizado_em_pos_lote": agora,
-        })
+    snapshot_itens = [montar_snapshot_item(entry["antes"], agora) for entry in afetados]
 
     if conn.in_transaction:
         conn.commit()
     conn.execute("BEGIN IMMEDIATE")
     try:
-        conn.execute(
-            """
-            INSERT OR REPLACE INTO lote_undo_snapshot (id, token, criado_em, descricao, payload_json)
-            VALUES (1, ?, ?, ?, ?)
-            """,
-            (token, agora, descricao, json.dumps(snapshot_itens, ensure_ascii=False)),
-        )
+        gravar_undo_snapshot(conn, token, agora, descricao, snapshot_itens)
         for entry in afetados:
             item_id = entry["antes"]["id"]
             d = entry["depois"]

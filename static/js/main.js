@@ -70,6 +70,16 @@ import {
   sincronizarSelecaoLoteUI,
 } from './estoque_lote.js';
 import {
+  abrirModalClassificador,
+  alternarGrupoClassificador,
+  alternarItemClassificador,
+  aplicarClassificadorPastas,
+  fecharModalClassificador,
+  restaurarRegrasClassificador,
+  salvarRegrasClassificador,
+  simularClassificadorPastas,
+} from './estoque_classificador.js';
+import {
   alternarSelecaoRadar,
   analisarRadarPrecos,
   aplicarReprecificacaoRadar,
@@ -223,6 +233,14 @@ Object.assign(window, {
   previsualizarLoteAcao,
   confirmarAplicarLote,
   desfazerUltimoLote,
+  abrirModalClassificador,
+  fecharModalClassificador,
+  salvarRegrasClassificador,
+  restaurarRegrasClassificador,
+  simularClassificadorPastas,
+  alternarGrupoClassificador,
+  alternarItemClassificador,
+  aplicarClassificadorPastas,
   aplicarPrecificacaoLote,
   exportarMYP,
   marcarSincronizado,
@@ -336,7 +354,7 @@ document.querySelectorAll('.modal-bg').forEach(bg => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    ['modal-var', 'modal-lote-acao', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'dash-relatorio-mei'].forEach(id => {
+    ['modal-var', 'modal-lote-acao', 'modal-classificador', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'dash-relatorio-mei'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.style.display && el.style.display !== 'none') el.style.display = 'none';
     });

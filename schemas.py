@@ -228,3 +228,43 @@ class LoteEstoqueIn(BaseModel):
 class LoteUndoIn(BaseModel):
     token: str
     ignorar_conflitos: bool = False
+
+
+def _validar_int_centavos(v):
+    if isinstance(v, float):
+        raise ValueError("Valores em centavos devem ser inteiros, nunca float.")
+    return v
+
+
+class RegraPastaIn(BaseModel):
+    id: str
+    nome: str
+    ativa: bool = True
+    destino: str
+    raridades_termos: Optional[list[str]] = None
+    preco_min_centavos: Optional[int] = None
+    preco_max_centavos: Optional[int] = None
+
+    @field_validator("preco_min_centavos", "preco_max_centavos", mode="before")
+    @classmethod
+    def rejeitar_float_centavos(cls, v):
+        return _validar_int_centavos(v)
+
+
+class RegrasPastasPayload(BaseModel):
+    regras: list[RegraPastaIn] = Field(min_length=1)
+
+
+class ClassificadorSimularIn(BaseModel):
+    colecao_id: Optional[int] = None
+    apenas_sem_pasta: bool = True
+    apenas_em_estoque: bool = True
+
+
+class ClassificadorAplicarItemIn(BaseModel):
+    estoque_item_id: int
+    pasta: str
+
+
+class ClassificadorAplicarIn(BaseModel):
+    itens: list[ClassificadorAplicarItemIn] = Field(min_length=1)

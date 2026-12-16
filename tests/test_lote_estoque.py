@@ -305,3 +305,125 @@ def test_ativos_lote_offline(client):
     assert resp.status_code == 200
     assert "http://" not in resp.text
     assert "https://" not in resp.text
+
+
+def _criar_cartas_classificador(client):
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "6001;yugioh_wisu-en001;Carta Collector;5;40,00;50,00;PT;NM - Quase nova;Collector's Rare;Vender;;",
+        "6002;yugioh_wisu-en002;Carta Quarter;3;25,00;30,00;PT;NM - Quase nova;Quarter Century Secret Rare;Vender;;",
+        "6003;yugioh_wisu-en003;Carta Super Cara;8;30,00;35,00;PT;NM - Quase nova;Super Rara;Vender;;",
+        "6004;yugioh_wisu-en004;Carta Rara Media;10;6,00;8,00;PT;NM - Quase nova;Rara;Vender;;",
+        "6005;yugioh_wisu-en005;Carta Comum Bulk;20;1,00;1,50;PT;NM - Quase nova;Comum;Vender;;",
+    ])
+    res = _upload_csv(client, "mypcards_WISU_2026-12-16.csv", cat_csv)
+    assert res.status_code == 200
+    col_id = res.json()["colecao_id"]
+    itens = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]
+    por_cod = {it["codigo"]: it for it in itens}
+
+    client.patch(f"/api/estoque/{por_cod['yugioh_wisu-en001']['id']}", json={"quantidade": 1, "preco_venda_centavos": 5000})
+    client.patch(f"/api/estoque/{por_cod['yugioh_wisu-en002']['id']}", json={"quantidade": 1, "preco_venda_centavos": 3000})
+    client.patch(f"/api/estoque/{por_cod['yugioh_wisu-en003']['id']}", json={"quantidade": 1, "preco_venda_centavos": 3500})
+    client.patch(f"/api/estoque/{por_cod['yugioh_wisu-en004']['id']}", json={"quantidade": 2, "preco_venda_centavos": 800})
+    client.patch(f"/api/estoque/{por_cod['yugioh_wisu-en005']['id']}", json={"quantidade": 4, "preco_venda_centavos": 150})
+    client.post(f"/api/colecoes/{col_id}/marcar-sincronizado")
+
+    itens = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]
+    return col_id, {it["codigo"]: it for it in itens}
+
+
+def test_classificador_regras_default_e_persistencia(client):
+    resp_get = client.get("/api/estoque/classificador/regras")
+    assert resp_get.status_code == 200
+    dados = resp_get.json()
+    assert len(dados["regras"]) == 4
+    assert [r["id"] for r in dados["regras"]] == ["foil", "alto_valor", "bulk", "colecao"]
+
+    regras_editadas = dados["regras"]
+    for r in regras_editadas:
+        if r["id"] == "alto_valor":
+            r["preco_min_centavos"] = 3500
+            r["destino"] = "P1-TOP"
+
+    resp_put = client.put("/api/estoque/classificador/regras", json={"regras": regras_editadas})
+    assert resp_put.status_code == 200
+
+    resp_get2 = client.get("/api/estoque/classificador/regras")
+    assert resp_get2.status_code == 200
+    alto = next(r for r in resp_get2.json()["regras"] if r["id"] == "alto_valor")
+    assert alto["preco_min_centavos"] == 3500
+    assert alto["destino"] == "P1-TOP"
+
+
+def test_classificador_prioridade_first_match_e_set(client):
+    col_id, _ = _criar_cartas_classificador(client)
+    resp = client.post(
+        "/api/estoque/classificador/simular",
+        json={"colecao_id": col_id, "apenas_sem_pasta": True, "apenas_em_estoque": True},
+    )
+    assert resp.status_code == 200
+    sim = resp.json()
+    assert sim["total_analisados"] == 5
+    assert sim["total_sugestoes"] == 5
+    assert sim["ficarao_pendentes_myp"] == 0
+
+    por_cod = {s["codigo"]: s["pasta_sugerida"] for s in sim["sugestoes"]}
+    assert por_cod["yugioh_wisu-en001"] == "FOIL"
+    assert por_cod["yugioh_wisu-en002"] == "FOIL"
+    assert por_cod["yugioh_wisu-en003"] == "P1"
+    assert por_cod["yugioh_wisu-en004"] == "CX-WISU"
+    assert por_cod["yugioh_wisu-en005"] == "BLK"
+
+
+def test_classificador_apenas_sem_pasta_protege_organizadas(client):
+    col_id, por_cod = _criar_cartas_classificador(client)
+    id_super = por_cod["yugioh_wisu-en003"]["id"]
+    client.patch(f"/api/estoque/{id_super}", json={"observacao": "P2"})
+
+    sim_sem = client.post(
+        "/api/estoque/classificador/simular",
+        json={"colecao_id": col_id, "apenas_sem_pasta": True, "apenas_em_estoque": True},
+    ).json()
+    assert all(s["estoque_item_id"] != id_super for s in sim_sem["sugestoes"])
+
+    sim_todas = client.post(
+        "/api/estoque/classificador/simular",
+        json={"colecao_id": col_id, "apenas_sem_pasta": False, "apenas_em_estoque": True},
+    ).json()
+    match_super = [s for s in sim_todas["sugestoes"] if s["estoque_item_id"] == id_super]
+    assert len(match_super) == 1
+    assert match_super[0]["pasta_sugerida"] == "P1"
+
+
+def test_classificador_aplicar_preserva_sync_myp_e_suporta_undo(client):
+    col_id, por_cod = _criar_cartas_classificador(client)
+    itens_aplicar = [
+        {"estoque_item_id": por_cod["yugioh_wisu-en001"]["id"], "pasta": "FOIL"},
+        {"estoque_item_id": por_cod["yugioh_wisu-en003"]["id"], "pasta": "P1"},
+        {"estoque_item_id": por_cod["yugioh_wisu-en004"]["id"], "pasta": "CX-WISU"},
+    ]
+    resp = client.post("/api/estoque/classificador/aplicar", json={"itens": itens_aplicar})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total_afetados"] == 3
+    assert data["ficarao_pendentes_myp"] == 0
+    assert data["mantem_sync_myp"] == 3
+    token = data["undo_token"]
+    assert token
+
+    apos = {it["codigo"]: it for it in client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]}
+    assert apos["yugioh_wisu-en001"]["observacao"] == "FOIL"
+    assert apos["yugioh_wisu-en003"]["observacao"] == "P1"
+    assert apos["yugioh_wisu-en004"]["observacao"] == "CX-WISU"
+    assert all(it["sincronizado_myp"] == 1 for it in apos.values())
+
+    undo = client.post("/api/estoque/lote/desfazer", json={"token": token})
+    assert undo.status_code == 200
+    assert undo.json()["restaurados"] == 3
+
+    restaurado = {it["codigo"]: it for it in client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]}
+    assert restaurado["yugioh_wisu-en001"]["observacao"] == ""
+    assert restaurado["yugioh_wisu-en003"]["observacao"] == ""
+    assert restaurado["yugioh_wisu-en004"]["observacao"] == ""
+    assert all(it["sincronizado_myp"] == 1 for it in restaurado.values())
