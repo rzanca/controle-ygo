@@ -1,6 +1,6 @@
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class EstoqueUpdate(BaseModel):
@@ -195,3 +195,36 @@ class ReservaUpdate(BaseModel):
     status: Optional[str] = None
     valido_ate: Optional[str] = None
     observacao: Optional[str] = None
+
+
+class ReprecificacaoLoteAcaoIn(BaseModel):
+    modo: Literal["base_min", "base_med", "percentual_atual", "delta_centavos", "fixo_centavos"]
+    percentual: float = 0.0
+    valor_centavos: int = 0
+    piso_centavos: int = 50
+    arredondamento_centavos: int = 10
+
+    @field_validator("valor_centavos", "piso_centavos", "arredondamento_centavos", mode="before")
+    @classmethod
+    def rejeitar_float_centavos(cls, v):
+        if isinstance(v, float):
+            raise ValueError("Valores em centavos devem ser inteiros, nunca float.")
+        return v
+
+
+class LoteEstoqueIn(BaseModel):
+    itens_ids: list[int] = Field(min_length=1)
+    observacao: Optional[str] = None
+    modo_observacao: Optional[Literal["substituir", "anexar", "limpar"]] = None
+    idioma: Optional[str] = None
+    qualidade: Optional[str] = None
+    raridade: Optional[str] = None
+    status: Optional[str] = None
+    quantidade_modo: Optional[Literal["definir", "somar", "zerar"]] = None
+    quantidade_valor: Optional[int] = None
+    reprecificar: Optional[ReprecificacaoLoteAcaoIn] = None
+
+
+class LoteUndoIn(BaseModel):
+    token: str
+    ignorar_conflitos: bool = False

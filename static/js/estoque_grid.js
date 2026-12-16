@@ -96,8 +96,9 @@ function criarLinhaEstoque(i, isGlobal) {
   const temEst = i.quantidade > 0;
   const semPreco = temEst && (!i.preco_venda_centavos || i.preco_venda_centavos <= 0);
   const pend = i.sincronizado_myp === 0 && (temEst || i.ja_no_myp === 1);
+  const sel = state.estoqueSelecionados.has(i.id);
   const tr = document.createElement('tr');
-  tr.className = [temEst ? 'com-estoque' : '', semPreco ? 'sem-preco' : '', pend ? 'pendente' : ''].filter(Boolean).join(' ');
+  tr.className = [temEst ? 'com-estoque' : '', semPreco ? 'sem-preco' : '', pend ? 'pendente' : '', sel ? 'tr-selected' : ''].filter(Boolean).join(' ');
   tr.dataset.id = String(i.id);
 
   const syncBadge = pend ? (i.quantidade === 0 ? '<span class="badge b-red">Zerar</span>' : '<span class="badge b-amber">Pend.</span>') : (i.ja_no_myp ? '<span class="badge b-green">OK</span>' : '<span class="muted">—</span>');
@@ -109,6 +110,7 @@ function criarLinhaEstoque(i, isGlobal) {
   const obsVal = i.observacao || '';
 
   tr.innerHTML = `
+    <td class="sel-col"><input type="checkbox" data-action="sel-item" data-id="${i.id}" ${sel ? 'checked' : ''} /></td>
     <td class="nowrap"><code title="${esc(i.codigo)}">${esc(codigoCurto(i.codigo))}</code></td>
     <td class="carta-col">${esc(i.nome)}${colTag}${multiTag}${zeroOfertasTag}</td>
     <td>${renderSpanReadView(i, 'idioma', i.idioma || 'PT')}</td>
@@ -147,7 +149,7 @@ function criarLinhaVazia() {
     msg = soPend && !soSemP ? 'Tudo sincronizado com o MYP ✓' : 'Tudo precificado ✓';
     btnHtml = '<button type="button" class="btn btn-ghost btn-sm" data-action="ver-completo">Ver estoque completo</button>';
   }
-  tr.innerHTML = `<td colspan="13" class="est-empty-cell"><span>${msg}</span> ${btnHtml}</td>`;
+  tr.innerHTML = `<td colspan="14" class="est-empty-cell"><span>${msg}</span> ${btnHtml}</td>`;
   return tr;
 }
 
@@ -182,6 +184,7 @@ export function renderizarPaginaEstoque() {
   else for (const item of fatia) frag.appendChild(criarLinhaEstoque(item, isGlobal));
   tbody.replaceChildren(frag);
   renderizarPaginacao(total, inicio, fim);
+  _callbacks.aoRenderizarPagina?.();
 }
 
 export function renderizarTabelaEstoque(manterPagina = false) {
@@ -253,7 +256,8 @@ export function inicializarGridEstoque(callbacks) {
     const action = btn.dataset.action;
     const id = Number(btn.dataset.id);
     const td = btn.closest('td');
-    if (action === 'qtd-menos') _callbacks.alterarQtd?.(id, -1, td);
+    if (action === 'sel-item') _callbacks.aoClicarCheckboxItem?.(id, btn.checked, e.shiftKey);
+    else if (action === 'qtd-menos') _callbacks.alterarQtd?.(id, -1, td);
     else if (action === 'qtd-mais') _callbacks.alterarQtd?.(id, 1, td);
     else if (action === 'abrir-var') _callbacks.abrirModalVar?.(id);
     else if (action === 'edit-cell') abrirEdicaoCelula(btn);

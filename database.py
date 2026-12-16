@@ -10,6 +10,7 @@ DB_PATH = Path(__file__).parent / "estoque_ygo.db"
 def get_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 5000;")
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
 
@@ -141,6 +142,14 @@ def init_db() -> None:
                 variante_snapshot TEXT DEFAULT '',
                 quantidade INTEGER NOT NULL,
                 preco_unitario_centavos INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS lote_undo_snapshot (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                token TEXT NOT NULL,
+                criado_em TEXT NOT NULL,
+                descricao TEXT NOT NULL,
+                payload_json TEXT NOT NULL
             );
 
             CREATE INDEX IF NOT EXISTS idx_catalogo_colecao ON catalogo_cartas(colecao_id);

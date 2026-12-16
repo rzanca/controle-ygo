@@ -8,6 +8,7 @@ import {
   renderizarTabelaEstoque,
 } from './estoque_grid.js';
 import { analisarRadarPrecos } from './radar_precos.js';
+import { atualizarEstadoUltimoUndo, sincronizarSelecaoLoteUI } from './estoque_lote.js';
 import { aplicarPresetEmTransicao, popularOpcoesPreset } from './estoque_preset.js';
 import { obterListaOpcoes, state } from './state.js';
 
@@ -70,9 +71,17 @@ export async function carregarItensColecao() {
 
   if (!colId) {
     state.itensColecaoAtual = [];
+    state.estoqueSelecionados.clear();
+    state.estoqueUltimoCheckId = null;
+    state.lotePreviewAtual = null;
     renderizarTabelaEstoque();
+    sincronizarSelecaoLoteUI();
     return;
   }
+
+  state.estoqueSelecionados.clear();
+  state.estoqueUltimoCheckId = null;
+  state.lotePreviewAtual = null;
 
   if (isGlobal) {
     const data = await api('/api/estoque/global');
@@ -93,6 +102,7 @@ export async function carregarItensColecao() {
   atualizarBadgesColecao();
   atualizarOpcoesPainelFiltros();
   renderizarTabelaEstoque();
+  atualizarEstadoUltimoUndo();
 }
 
 export function atualizarBadgesColecao() {

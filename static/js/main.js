@@ -56,6 +56,20 @@ import {
   renderizarPresetSessao,
 } from './estoque_preset.js';
 import {
+  abrirModalLoteAcao,
+  alternarSelecaoPaginaLote,
+  aoClicarCheckboxItem,
+  atualizarCamposModalLote,
+  confirmarAplicarLote,
+  desfazerUltimoLote,
+  fecharModalLoteAcao,
+  limparPreviewLoteModal,
+  limparSelecaoLote,
+  previsualizarLoteAcao,
+  selecionarTodosFiltradosLote,
+  sincronizarSelecaoLoteUI,
+} from './estoque_lote.js';
+import {
   alternarSelecaoRadar,
   analisarRadarPrecos,
   aplicarReprecificacaoRadar,
@@ -199,6 +213,16 @@ Object.assign(window, {
   alternarPresetSessao,
   atualizarCampoPreset,
   limparPresetSessao,
+  alternarSelecaoPaginaLote,
+  selecionarTodosFiltradosLote,
+  limparSelecaoLote,
+  abrirModalLoteAcao,
+  fecharModalLoteAcao,
+  atualizarCamposModalLote,
+  limparPreviewLoteModal,
+  previsualizarLoteAcao,
+  confirmarAplicarLote,
+  desfazerUltimoLote,
   aplicarPrecificacaoLote,
   exportarMYP,
   marcarSincronizado,
@@ -288,7 +312,16 @@ const hoje = new Date().toISOString().slice(0, 10);
 
 alternarCanalVenda();
 inicializarDropzoneImportacao();
-inicializarGridEstoque({ alterarQtd, alterarQuantidadeItem, salvarCampo, salvarPreco, abrirModalVar, abrirTab });
+inicializarGridEstoque({
+  alterarQtd,
+  alterarQuantidadeItem,
+  salvarCampo,
+  salvarPreco,
+  abrirModalVar,
+  abrirTab,
+  aoClicarCheckboxItem,
+  aoRenderizarPagina: sincronizarSelecaoLoteUI,
+});
 inicializarFiltrosEstoque();
 renderizarPresetSessao();
 carregarDashboard();
@@ -303,7 +336,7 @@ document.querySelectorAll('.modal-bg').forEach(bg => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    ['modal-var', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'dash-relatorio-mei'].forEach(id => {
+    ['modal-var', 'modal-lote-acao', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'dash-relatorio-mei'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.style.display && el.style.display !== 'none') el.style.display = 'none';
     });
