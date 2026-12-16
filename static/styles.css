@@ -67,6 +67,25 @@ tr.pendente td:first-child { border-left: 3px solid var(--amber); }
 .est-empty-cell { text-align: center; padding: 22px 12px; color: var(--muted); }
 .preset-bar { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
 .preset-bar-on { border-color: var(--amber); background: rgba(217, 119, 6, 0.12); }
+.preset-pilula { background: rgba(217, 119, 6, 0.2); border: 1px solid var(--amber); border-radius: 99px; padding: 2px 8px; font-size: 11px; color: #fcd34d; }
+.visoes-bar { margin-bottom: 8px; gap: 6px; }
+.visao-pill-wrap { display: inline-flex; align-items: center; }
+.visao-pill { background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.visao-pill:hover { color: var(--text); border-color: var(--blue); }
+.visao-pill.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+.visao-pill-wrap .visao-pill { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.visao-del { background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); border-left: none; border-radius: 0 99px 99px 0; padding: 3px 7px; font-size: 11px; cursor: pointer; }
+.visao-del:hover { color: #fca5a5; background: rgba(220,38,38,.2); }
+.visao-add { border-style: dashed; }
+#btn-filtros-toggle.has-active { border-color: var(--blue); color: #93c5fd; background: rgba(37, 99, 235, 0.14); }
+.chips-bar { margin-bottom: 8px; gap: 6px; }
+.flt-chip { background: rgba(37, 99, 235, 0.16); color: #bfdbfe; border: 1px solid rgba(59, 130, 246, 0.45); border-radius: 99px; padding: 2px 9px; font-size: 11px; cursor: pointer; }
+.flt-chip:hover { background: rgba(220, 38, 38, 0.2); border-color: var(--red); color: #fecaca; }
+.filtros-panel { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+.flt-facetas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.flt-faceta-box { display: flex; flex-direction: column; gap: 4px; }
+.flt-faceta-lbl { font-size: 11px; font-weight: 600; }
+.flt-pill-chk { display: inline-flex; align-items: center; gap: 4px; background: #0f172a; border: 1px solid var(--border); border-radius: 5px; padding: 2px 7px; font-size: 11px; cursor: pointer; }
 .cell-read { display: inline-block; padding: 3px 6px; border-radius: 4px; border: 1px solid transparent; cursor: pointer; min-width: 28px; transition: background .12s, border-color .12s; }
 .cell-read:hover, .cell-read:focus { background: #0f172a; border-color: var(--border); outline: none; }
 .cell-read-multi { border-color: rgba(59, 130, 246, 0.55); background: rgba(37, 99, 235, 0.08); }

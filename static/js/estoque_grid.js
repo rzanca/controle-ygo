@@ -1,12 +1,11 @@
 import { codigoCurto, esc, fmtBRL, fmtNumInput } from './api.js';
+import { aoAlterarFiltroBusca, filtrarItensEstoque, limparTodosFiltrosEstoque } from './estoque_filtros.js';
 import { obterListaOpcoes, state } from './state.js';
 
 let _callbacks = {};
 let _debounceTimer = null;
 
-function normBusca(s) {
-  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-}
+const normBusca = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function infoCodigoLocal(codigo) {
   const limpo = String(codigo || '').trim().replace(/^yugioh[_\-\s]*/i, '').toUpperCase();
@@ -15,9 +14,7 @@ export function infoCodigoLocal(codigo) {
 }
 
 export function atualizarIndiceBuscaItem(item) {
-  item._buscaNorm = normBusca(
-    `${item.codigo} ${codigoCurto(item.codigo)} ${item.nome} ${item.raridade} ${item.observacao} ${item.idioma} ${item.colecao_nome || ''}`
-  );
+  item._buscaNorm = normBusca(`${item.codigo} ${codigoCurto(item.codigo)} ${item.nome} ${item.raridade} ${item.observacao} ${item.idioma} ${item.colecao_nome || ''}`);
 }
 
 export function prepararIndicesBuscaEstoque(itens) {
@@ -34,7 +31,11 @@ export function prepararIndicesBuscaEstoque(itens) {
 
 export function filtrarEstoqueDebounced() {
   clearTimeout(_debounceTimer);
-  _debounceTimer = setTimeout(() => { state.estoquePagina = 1; renderizarTabelaEstoque(); }, 120);
+  _debounceTimer = setTimeout(() => {
+    aoAlterarFiltroBusca(document.getElementById('est-busca')?.value || '');
+    state.estoquePagina = 1;
+    renderizarTabelaEstoque();
+  }, 120);
 }
 
 export function mudarPaginaEstoque(delta) {
@@ -55,16 +56,7 @@ export function mudarPorPaginaEstoque(valor) {
   renderizarPaginaEstoque();
 }
 
-export function limparFiltrosEstoque() {
-  const busca = document.getElementById('est-busca');
-  if (busca) busca.value = '';
-  ['flt-com-estoque', 'flt-sem-preco', 'flt-pendentes', 'flt-ocultar-zero-myp'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.checked = false;
-  });
-  state.estoquePagina = 1;
-  renderizarTabelaEstoque();
-}
+export const limparFiltrosEstoque = () => limparTodosFiltrosEstoque();
 
 function renderSpanReadView(item, field, valor) {
   const multi = field === 'raridade' && item.raridades_possiveis && item.raridades_possiveis.length > 1;
@@ -94,13 +86,9 @@ function montarHtmlSelectRaridade(item) {
     html += `<option value="${esc(atual)}" selected>${esc(atual)}</option>`;
     ja.add(atual);
   }
-  if (daCarta.length) {
-    html += `<optgroup label="Da carta (Yugipedia)">` + daCarta.map(r => { ja.add(r); return `<option value="${esc(r)}" ${r === atual ? 'selected' : ''}>${esc(r)}</option>`; }).join('') + `</optgroup>`;
-  }
+  if (daCarta.length) html += `<optgroup label="Da carta (Yugipedia)">` + daCarta.map(r => { ja.add(r); return `<option value="${esc(r)}" ${r === atual ? 'selected' : ''}>${esc(r)}</option>`; }).join('') + `</optgroup>`;
   const outras = daColecao.filter(r => !ja.has(r));
-  if (outras.length) {
-    html += `<optgroup label="Outras da coleção">` + outras.map(r => `<option value="${esc(r)}" ${r === atual ? 'selected' : ''}>${esc(r)}</option>`).join('') + `</optgroup>`;
-  }
+  if (outras.length) html += `<optgroup label="Outras da coleção">` + outras.map(r => `<option value="${esc(r)}" ${r === atual ? 'selected' : ''}>${esc(r)}</option>`).join('') + `</optgroup>`;
   return html + `</select>`;
 }
 
@@ -112,17 +100,11 @@ function criarLinhaEstoque(i, isGlobal) {
   tr.className = [temEst ? 'com-estoque' : '', semPreco ? 'sem-preco' : '', pend ? 'pendente' : ''].filter(Boolean).join(' ');
   tr.dataset.id = String(i.id);
 
-  const syncBadge = pend
-    ? (i.quantidade === 0 ? '<span class="badge b-red">Zerar</span>' : '<span class="badge b-amber">Pend.</span>')
-    : (i.ja_no_myp ? '<span class="badge b-green">OK</span>' : '<span class="muted">—</span>');
-  const multiTag = (i.raridades_possiveis && i.raridades_possiveis.length > 1)
-    ? ` <span class="badge b-blue" title="Raridades possíveis: ${esc(i.raridades_possiveis.join(', '))}">${i.raridades_possiveis.length} rars</span>` : '';
-  const colTag = (isGlobal && i.colecao_nome)
-    ? ` <span class="badge" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;">${esc(i.colecao_nome)}</span>` : '';
-  const zeroOfertasTag = i._fantasmaMyp
-    ? ` <span class="badge" style="background:#334155;color:#cbd5e1;font-size:10px;" title="0 ofertas no MYP; carta base possui ofertas">0 ofertas</span>` : '';
-  const resTag = (i.qtd_reservada || 0) > 0
-    ? `<div style="margin-top:2px;"><span class="badge ${(i.qtd_disponivel_visual ?? 0) === 0 ? 'b-red' : 'b-amber'}" title="${i.qtd_reservada} un. em reserva(s) ativa(s)">Res: ${i.qtd_reservada}</span></div>` : '';
+  const syncBadge = pend ? (i.quantidade === 0 ? '<span class="badge b-red">Zerar</span>' : '<span class="badge b-amber">Pend.</span>') : (i.ja_no_myp ? '<span class="badge b-green">OK</span>' : '<span class="muted">—</span>');
+  const multiTag = (i.raridades_possiveis?.length > 1) ? ` <span class="badge b-blue" title="Raridades possíveis: ${esc(i.raridades_possiveis.join(', '))}">${i.raridades_possiveis.length} rars</span>` : '';
+  const colTag = (isGlobal && i.colecao_nome) ? ` <span class="badge" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;">${esc(i.colecao_nome)}</span>` : '';
+  const zeroOfertasTag = i._fantasmaMyp ? ` <span class="badge" style="background:#334155;color:#cbd5e1;font-size:10px;" title="0 ofertas no MYP; carta base possui ofertas">0 ofertas</span>` : '';
+  const resTag = (i.qtd_reservada || 0) > 0 ? `<div style="margin-top:2px;"><span class="badge ${(i.qtd_disponivel_visual ?? 0) === 0 ? 'b-red' : 'b-amber'}" title="${i.qtd_reservada} un. em reserva(s) ativa(s)">Res: ${i.qtd_reservada}</span></div>` : '';
   const precoVal = fmtNumInput(i.preco_venda_centavos);
   const obsVal = i.observacao || '';
 
@@ -152,9 +134,10 @@ function criarLinhaEstoque(i, isGlobal) {
 function criarLinhaVazia() {
   const tr = document.createElement('tr');
   const total = state.itensColecaoAtual.length;
-  const soSemP = document.getElementById('flt-sem-preco')?.checked;
-  const soPend = document.getElementById('flt-pendentes')?.checked;
-  const outros = (document.getElementById('est-busca')?.value || '').trim() || document.getElementById('flt-com-estoque')?.checked || document.getElementById('flt-ocultar-zero-myp')?.checked;
+  const f = state.estoqueFiltros || {};
+  const soSemP = Boolean(f.somenteSemPreco);
+  const soPend = f.sync === 'pendentes';
+  const outros = Boolean((f.q || '').trim() || f.somenteComEstoque || f.ocultarZeroMyp || f.pasta || f.status || f.raridades?.length || f.idiomas?.length || f.qualidades?.length || f.precoMinCentavos != null || f.precoMaxCentavos != null || f.somenteReservadas);
   let msg = 'Nenhuma carta corresponde aos filtros atuais.';
   let btnHtml = '<button type="button" class="btn btn-ghost btn-sm" data-action="limpar-filtros">Limpar filtros</button>';
   if (total === 0) {
@@ -202,20 +185,7 @@ export function renderizarPaginaEstoque() {
 }
 
 export function renderizarTabelaEstoque(manterPagina = false) {
-  const q = normBusca(document.getElementById('est-busca')?.value.trim() || '');
-  const soEst = document.getElementById('flt-com-estoque')?.checked;
-  const soSemP = document.getElementById('flt-sem-preco')?.checked;
-  const soPend = document.getElementById('flt-pendentes')?.checked;
-  const ocultarZeroMyp = document.getElementById('flt-ocultar-zero-myp')?.checked;
-
-  const filtrados = state.itensColecaoAtual.filter(i => {
-    if (soEst && i.quantidade <= 0) return false;
-    if (soSemP && !(i.quantidade > 0 && (!i.preco_venda_centavos || i.preco_venda_centavos <= 0))) return false;
-    if (soPend && !(i.sincronizado_myp === 0 && (i.quantidade > 0 || i.ja_no_myp === 1))) return false;
-    if (ocultarZeroMyp && (i.qtd_mercado || 0) === 0 && (i.quantidade || 0) === 0 && !i.ja_no_myp) return false;
-    if (q && !(i._buscaNorm || '').includes(q)) return false;
-    return true;
-  });
+  const filtrados = filtrarItensEstoque(state.itensColecaoAtual);
 
   const { col, dir } = state.estoqueSort;
   if (col) {
@@ -308,15 +278,16 @@ export function inicializarGridEstoque(callbacks) {
     if (!field || el.value === el.dataset.orig) return;
     if (field === 'quantidade') {
       const val = Math.max(0, parseInt(el.value || '0', 10) || 0);
+      const ok = await (_callbacks.alterarQuantidadeItem
+        ? _callbacks.alterarQuantidadeItem(id, val, td)
+        : _callbacks.salvarCampo?.(id, { quantidade: val }, { cellEl: td }));
+      if (ok === false) { el.value = el.dataset.orig ?? '0'; return; }
       el.value = String(val);
       el.dataset.orig = String(val);
-      await _callbacks.salvarCampo?.(id, { quantidade: val }, { cellEl: td });
-    } else if (field === 'preco') {
+    } else if (field === 'preco' || field === 'observacao') {
       el.dataset.orig = el.value;
-      await _callbacks.salvarPreco?.(id, el.value, { cellEl: td });
-    } else if (field === 'observacao') {
-      el.dataset.orig = el.value;
-      await _callbacks.salvarCampo?.(id, { observacao: el.value }, { cellEl: td });
+      if (field === 'preco') await _callbacks.salvarPreco?.(id, el.value, { cellEl: td });
+      else await _callbacks.salvarCampo?.(id, { observacao: el.value }, { cellEl: td });
     }
   });
 
@@ -360,8 +331,9 @@ export function inicializarGridEstoque(callbacks) {
     const id = Number(el.dataset.id);
     const field = el.dataset.editField;
     requestAnimationFrame(() => {
-      if (!td || !td.isConnected || td.dataset.saving || td.contains(document.activeElement)) return;
-      restaurarReadView(td, state.itensColecaoAtual.find(x => x.id === id), field);
+      if (td && td.isConnected && !td.dataset.saving && !td.contains(document.activeElement)) {
+        restaurarReadView(td, state.itensColecaoAtual.find(x => x.id === id), field);
+      }
     });
   });
 }

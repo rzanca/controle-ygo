@@ -1,4 +1,5 @@
 import { api, atualizarBadgesGlobais, carregarPastas, codigoCurto, comBotaoCarregando, esc, parseBRL, preencherDatalist, toast } from './api.js';
+import { abrirEstoqueComPreset, atualizarOpcoesPainelFiltros } from './estoque_filtros.js';
 import {
   atualizarIndiceBuscaItem,
   atualizarLinhaEstoque,
@@ -90,6 +91,7 @@ export async function carregarItensColecao() {
   preencherDatalist('dl-raridades', state.opcoesColecaoAtual.raridades || []);
   carregarPastas();
   atualizarBadgesColecao();
+  atualizarOpcoesPainelFiltros();
   renderizarTabelaEstoque();
 }
 
@@ -115,9 +117,7 @@ export function atualizarBadgesColecao() {
 }
 
 export function filtrarSemPrecoColecao() {
-  document.getElementById('flt-sem-preco').checked = true;
-  document.getElementById('flt-com-estoque').checked = true;
-  renderizarTabelaEstoque();
+  abrirEstoqueComPreset('sem_preco');
 }
 
 export function ordenarEstoque(col) {
@@ -130,13 +130,13 @@ export function ordenarEstoque(col) {
   renderizarTabelaEstoque();
 }
 
-export async function alterarQtd(id, delta, cellEl = null) {
+export async function alterarQuantidadeItem(id, novaQtd, cellEl = null) {
   const item = state.itensColecaoAtual.find(x => x.id === id);
-  if (!item) return;
+  if (!item) return false;
   const qtdAtual = item.quantidade || 0;
-  const novaQtd = Math.max(0, qtdAtual + delta);
-  if (novaQtd === qtdAtual) return;
-  if (delta > 0 && qtdAtual === 0 && (item.qtd_mercado || 0) === 0) {
+  const qtdFinal = Math.max(0, parseInt(novaQtd, 10) || 0);
+  if (qtdFinal === qtdAtual) return true;
+  if (qtdFinal > 0 && qtdAtual === 0 && (item.qtd_mercado || 0) === 0) {
     const info = item._infoCod || infoCodigoLocal(item.codigo);
     if (info.sufixo) {
       const temBaseComMercado = state.itensColecaoAtual.some(x => {
@@ -145,11 +145,19 @@ export async function alterarQtd(id, delta, cellEl = null) {
         return !infX.sufixo && infX.baseSemRegiao === info.baseSemRegiao && (!x.colecao_id || !item.colecao_id || x.colecao_id === item.colecao_id);
       });
       if (temBaseComMercado && !confirm(`Atenção: '${codigoCurto(item.codigo)}' tem 0 ofertas no MYP; o mercado está concentrado na carta normal. Deseja adicionar estoque mesmo assim?`)) {
-        return;
+        return false;
       }
     }
   }
-  await salvarCampo(id, { quantidade: novaQtd }, { cellEl });
+  await salvarCampo(id, { quantidade: qtdFinal }, { cellEl });
+  return true;
+}
+
+export async function alterarQtd(id, delta, cellEl = null) {
+  const item = state.itensColecaoAtual.find(x => x.id === id);
+  if (!item) return;
+  const novaQtd = Math.max(0, (item.quantidade || 0) + delta);
+  await alterarQuantidadeItem(id, novaQtd, cellEl);
 }
 
 export async function salvarCampo(id, payload, opts = {}) {

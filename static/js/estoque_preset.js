@@ -1,4 +1,4 @@
-import { esc, fmtNumInput, parseBRL } from './api.js';
+import { esc, fmtBRL, fmtNumInput, parseBRL } from './api.js';
 import { obterListaOpcoes } from './state.js';
 
 const STORAGE_KEY = 'ygo_preset_sessao_v1';
@@ -14,6 +14,7 @@ const PRESET_PADRAO = {
 };
 
 let _presetCache = null;
+let _painelAberto = false;
 
 export function carregarPresetSessao() {
   if (_presetCache) return _presetCache;
@@ -63,6 +64,14 @@ export function popularOpcoesPreset() {
   preencherSelectPreset('preset-status', 'status', p.status);
 }
 
+function formatarResumoPilula(p) {
+  const qualCurta = String(p.qualidade || '').split(' - ')[0] || p.qualidade;
+  const partes = [p.idioma, qualCurta, p.status];
+  if (p.observacao && p.observacao.trim()) partes.push(`Pasta: ${p.observacao.trim()}`);
+  if (p.sugerirMinMyp) partes.push(`Mín MYP (≥ ${fmtBRL(p.pisoCentavos || 50)})`);
+  return partes.filter(Boolean).join(' · ');
+}
+
 export function renderizarPresetSessao() {
   const p = carregarPresetSessao();
   popularOpcoesPreset();
@@ -70,32 +79,39 @@ export function renderizarPresetSessao() {
   const bar = document.getElementById('est-preset-bar');
   const btn = document.getElementById('preset-toggle-btn');
   const hint = document.getElementById('preset-hint');
-  const campos = document.getElementById('est-preset-campos');
-  if (!bar || !btn || !campos) return;
+  const pilula = document.getElementById('est-preset-pilula');
+  const resumo = document.getElementById('est-preset-pilula-resumo');
+  const editarBtn = document.getElementById('preset-editar-btn');
+  const panel = document.getElementById('est-preset-panel');
+  if (!bar || !btn || !panel) return;
 
   bar.classList.toggle('preset-bar-on', p.ativo);
   btn.className = p.ativo ? 'btn btn-amber btn-sm' : 'btn btn-ghost btn-sm';
   btn.textContent = p.ativo ? '⚡ Entrada Rápida (0 → N): ON' : '⚡ Entrada Rápida (0 → N): OFF';
   if (hint) hint.style.display = p.ativo ? 'none' : 'inline';
-  campos.style.display = p.ativo ? 'flex' : 'none';
+  if (pilula) pilula.style.display = p.ativo ? 'flex' : 'none';
+  if (resumo) resumo.textContent = formatarResumoPilula(p);
+  if (editarBtn) editarBtn.textContent = _painelAberto ? 'Recolher' : 'Editar';
+  panel.style.display = p.ativo && _painelAberto ? 'block' : 'none';
 
   const obsEl = document.getElementById('preset-obs');
   if (obsEl && obsEl.value !== p.observacao) obsEl.value = p.observacao;
-
   const minEl = document.getElementById('preset-sugerir-min');
   if (minEl) minEl.checked = p.sugerirMinMyp;
-
   const pisoEl = document.getElementById('preset-piso');
-  if (pisoEl) {
-    const pisoFmt = fmtNumInput(p.pisoCentavos);
-    if (document.activeElement !== pisoEl) pisoEl.value = pisoFmt;
-  }
+  if (pisoEl && document.activeElement !== pisoEl) pisoEl.value = fmtNumInput(p.pisoCentavos);
 }
 
 export function alternarPresetSessao() {
   const p = { ...carregarPresetSessao() };
   p.ativo = !p.ativo;
+  _painelAberto = p.ativo;
   salvarPresetSessao(p);
+  renderizarPresetSessao();
+}
+
+export function alternarPainelPreset() {
+  _painelAberto = !_painelAberto;
   renderizarPresetSessao();
 }
 
@@ -116,6 +132,8 @@ export function atualizarCampoPreset() {
   if (pisoEl) p.pisoCentavos = Math.max(0, parseBRL(pisoEl.value));
 
   salvarPresetSessao(p);
+  const resumo = document.getElementById('est-preset-pilula-resumo');
+  if (resumo) resumo.textContent = formatarResumoPilula(p);
 }
 
 export function limparPresetSessao() {
@@ -124,7 +142,7 @@ export function limparPresetSessao() {
   renderizarPresetSessao();
 }
 
-export function aplicarPresetEmTransicao(item, novaQtd, payloadBase = {}) {
+export function montarPayloadEntradaComPreset(item, novaQtd, payloadBase = {}) {
   const p = carregarPresetSessao();
   if (!p.ativo || !item) return payloadBase;
   if ((item.quantidade || 0) !== 0 || !(novaQtd > 0)) return payloadBase;
@@ -142,8 +160,9 @@ export function aplicarPresetEmTransicao(item, novaQtd, payloadBase = {}) {
     (!item.preco_venda_centavos || item.preco_venda_centavos <= 0) &&
     (item.min_preco_centavos || 0) > 0
   ) {
-    const piso = Math.max(0, Number(p.pisoCentavos) || 0);
-    out.preco_venda_centavos = Math.max(piso, item.min_preco_centavos);
+    out.preco_venda_centavos = Math.max(p.pisoCentavos || 50, item.min_preco_centavos);
   }
   return out;
 }
+
+export const aplicarPresetEmTransicao = montarPayloadEntradaComPreset;

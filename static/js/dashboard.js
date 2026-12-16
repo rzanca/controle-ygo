@@ -1,4 +1,5 @@
 import { api, esc, fmtBRL } from './api.js';
+import { abrirEstoqueComPreset } from './estoque_filtros.js';
 
 export async function carregarDashboard(abrirTabFn) {
   const mes = document.getElementById('dash-mes').value;
@@ -42,9 +43,7 @@ export async function carregarDashboard(abrirTabFn) {
 }
 
 export function irParaSemPreco() {
-  document.getElementById('flt-sem-preco').checked = true;
-  document.getElementById('flt-com-estoque').checked = true;
-  window.abrirTab('estoque', document.querySelectorAll('.nav button')[1]);
+  abrirEstoqueComPreset('sem_preco', { forcarGlobal: true });
 }
 
 function obterMesSelecionado() {

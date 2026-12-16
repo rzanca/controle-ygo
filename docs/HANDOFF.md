@@ -24,10 +24,11 @@
 - **YGO-09 concluída:** Picking List ordenada (`Pasta → Coleção → Código`) e Comprovante p/ Cliente para Vendas e Reservas (`services/picking.py`, `GET /api/vendas|reservas/{id}/picking`, modal `#modal-picking` em `static/js/picking.js` com seletor `A4` vs `80mm` e `@media print` isolado; 26 testes passando).
 - **YGO-11 concluída:** Match `P1` sem linha separada + flag `fantasma_myp` em `services/yugipedia_match.py`, importação em lote `POST /api/importar/lote` em `routers/importacao.py`, dropzone multi-arquivo + filtro/alerta `0 ofertas MYP` no frontend (`static/js/importar.js`, `static/js/estoque.js`).
 - **YGO-12 concluída:** Motor da Grade de Estoque extraído para `static/js/estoque_grid.js` com paginação local (50/100/200), delegação no `#est-tbody`, Read-View click-to-edit (`Idioma`/`Qualidade`/`Raridade`/`Status`), `inputmode`, navegação `Enter`/`Shift+Enter`/`Esc`, pulso verde inline (`.cell-saved-ok`) e empty states (29 testes passando).
-- **YGO-13 concluída:** Preset de Sessão (`0 → N`) em `static/js/estoque_preset.js` com estado em `sessionStorage` (`ygo_preset_sessao_v1`), faixa retrátil `#est-preset-bar` e consolidação em 1 único `PATCH /api/estoque/{id}` via `salvarCampo` sem sobrescrever itens com `quantidade >= 1` (30 testes passando).
+- **YGO-13 concluída:** Preset de Sessão (`0 → N`) em `static/js/estoque_preset.js` com `sessionStorage` (`ygo_preset_sessao_v1`), pílula ativa `#est-preset-pilula` visível mesmo com painel `#est-preset-panel` recolhido, fluxo unificado `alterarQuantidadeItem` (`+` e digitação direta) com trava `P1`/`0 ofertas MYP`, e cobertura em `tests/test_lote_estoque.py` (34 testes passando).
+- **YGO-14 concluída:** Filtros facetados retráteis, chips removíveis, 6 Visões Salvas nativas + presets customizados em `localStorage` (`ygo_filtros_presets_v1`), persistência em hash `#estoque?...`, atalho `f` e `abrirEstoqueComPreset` em `static/js/estoque_filtros.js` (35 testes passando).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
 
 ## Próxima tarefa imediata
-- **YGO-14** em `docs/BACKLOG.md` (Filtros Facetados Retráteis, Chips e Visões Salvas).
+- **YGO-15** em `docs/BACKLOG.md` (Edição em Lote contextual com barra flutuante, `Shift+Clique`, Dry-Run e Undo 1 passo).

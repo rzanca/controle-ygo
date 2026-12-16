@@ -18,6 +18,7 @@ import {
   abrirModalVar,
   abrirSubTabEstoque,
   alterarQtd,
+  alterarQuantidadeItem,
   aplicarPrecificacaoLote,
   carregarColecoes,
   carregarItensColecao,
@@ -40,6 +41,15 @@ import {
   renderizarTabelaEstoque,
 } from './estoque_grid.js';
 import {
+  abrirEstoqueComPreset,
+  alternarPainelFiltros,
+  aplicarVisaoEstoque,
+  excluirVisaoCustom,
+  inicializarFiltrosEstoque,
+  salvarVisaoAtualComoPreset,
+} from './estoque_filtros.js';
+import {
+  alternarPainelPreset,
   alternarPresetSessao,
   atualizarCampoPreset,
   limparPresetSessao,
@@ -173,6 +183,11 @@ Object.assign(window, {
   filtrarSemPrecoColecao,
   filtrarEstoqueDebounced,
   limparFiltrosEstoque,
+  alternarPainelFiltros,
+  aplicarVisaoEstoque,
+  salvarVisaoAtualComoPreset,
+  excluirVisaoCustom,
+  abrirEstoqueComPreset,
   mudarPaginaEstoque,
   mudarPorPaginaEstoque,
   renderizarTabelaEstoque,
@@ -180,6 +195,7 @@ Object.assign(window, {
   alterarQtd,
   salvarCampo,
   salvarPreco,
+  alternarPainelPreset,
   alternarPresetSessao,
   atualizarCampoPreset,
   limparPresetSessao,
@@ -272,7 +288,8 @@ const hoje = new Date().toISOString().slice(0, 10);
 
 alternarCanalVenda();
 inicializarDropzoneImportacao();
-inicializarGridEstoque({ alterarQtd, salvarCampo, salvarPreco, abrirModalVar, abrirTab });
+inicializarGridEstoque({ alterarQtd, alterarQuantidadeItem, salvarCampo, salvarPreco, abrirModalVar, abrirTab });
+inicializarFiltrosEstoque();
 renderizarPresetSessao();
 carregarDashboard();
 carregarColecoes();
@@ -290,6 +307,14 @@ document.addEventListener('keydown', (e) => {
       const el = document.getElementById(id);
       if (el && el.style.display && el.style.display !== 'none') el.style.display = 'none';
     });
+    return;
+  }
+  if (e.key === 'f' || e.key === 'F') {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+    if (!document.getElementById('tab-estoque')?.classList.contains('active')) return;
+    e.preventDefault();
+    alternarPainelFiltros();
     return;
   }
   if (e.key === '/') {
