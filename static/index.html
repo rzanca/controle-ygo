@@ -30,6 +30,12 @@
     <div class="row-between no-print" style="margin-bottom:10px;">
       <h2 style="margin:0;font-size:16px;">Visão Financeira (Preparada para CNPJ)</h2>
       <div class="row">
+        <label class="muted">Jogo:</label>
+        <select id="dash-jogo" onchange="carregarDashboard()">
+          <option value="">Todos</option>
+          <option value="YGO">Yu-Gi-Oh!</option>
+          <option value="PKM">Pokémon</option>
+        </select>
         <label class="muted">Mês:</label>
         <input type="month" id="dash-mes" onchange="carregarDashboard()" />
         <button class="btn btn-ghost btn-sm" onclick="document.getElementById('dash-mes').value='';carregarDashboard();">Todo o período</button>
@@ -182,8 +188,14 @@
     <div class="card">
       <div class="row-between" style="margin-bottom:10px;">
         <div class="row">
+          <label class="muted">Jogo:</label>
+          <select id="est-jogo" onchange="aoMudarJogoEstoque()">
+            <option value="">Todos</option>
+            <option value="YGO">Yu-Gi-Oh!</option>
+            <option value="PKM">Pokémon</option>
+          </select>
           <label class="muted">Coleção:</label>
-          <select id="est-colecao" style="min-width:280px;" onchange="carregarItensColecao()"></select>
+          <select id="est-colecao" style="min-width:260px;" onchange="carregarItensColecao()"></select>
           <span id="est-badge-sem-preco" class="badge b-red" style="display:none;cursor:pointer;" onclick="filtrarSemPrecoColecao()"></span>
           <span id="est-badge-pendentes" class="badge b-amber" style="display:none;"></span>
         </div>
@@ -304,7 +316,7 @@
               <th class="sortable" data-sort="nome" onclick="ordenarEstoque('nome')">Carta <span class="sort-ind"></span></th>
               <th>Idioma</th>
               <th>Qualid.</th>
-              <th>Raridade</th>
+              <th>Raridade / Versão</th>
               <th>Status</th>
               <th class="sortable" data-sort="quantidade" style="text-align:center;" onclick="ordenarEstoque('quantidade')">Qtd <span class="sort-ind"></span></th>
               <th class="num sortable" data-sort="min_preco_centavos" onclick="ordenarEstoque('min_preco_centavos')">Mín MYP <span class="sort-ind"></span></th>
@@ -495,8 +507,14 @@
         Ordem recomendada: <strong>1) Catálogo MYP</strong> &rarr; <strong>2) Opções MYP</strong> &rarr; <strong>3) Yugipedia Raridades</strong> (abre reconciliação antes de gravar) &rarr; <strong>4) Estoque MYP</strong>.
       </p>
       <div class="row" style="margin-bottom:8px;">
+        <label class="muted">Jogo:</label>
+        <select id="imp-jogo">
+          <option value="">Detectar automático</option>
+          <option value="YGO">Yu-Gi-Oh! (YGO)</option>
+          <option value="PKM">Pokémon (PKM)</option>
+        </select>
         <label class="muted">Coleção destino:</label>
-        <select id="imp-colecao-id" style="min-width:300px;"></select>
+        <select id="imp-colecao-id" style="min-width:280px;"></select>
         <input type="text" id="imp-slug" placeholder="Ou nome manual (nova coleção)" style="width:220px;" />
       </div>
       <div class="row">
@@ -958,6 +976,12 @@
     <div class="row-between" style="margin-bottom:10px;">
       <h2 style="margin:0;font-size:16px;">Compras &amp; Despesas</h2>
       <div class="row">
+        <label class="muted">Jogo:</label>
+        <select id="dash-jogo" onchange="carregarDashboard()">
+          <option value="">Todos</option>
+          <option value="YGO">Yu-Gi-Oh!</option>
+          <option value="PKM">Pokémon</option>
+        </select>
         <label class="muted">Mês:</label>
         <input type="month" id="fin-mes" onchange="carregarFinanceiro()" />
         <button class="btn btn-ghost btn-sm" onclick="limparMesFinanceiro()">Todo o período</button>
@@ -1331,6 +1355,12 @@
 
     <div class="row-between" style="background:var(--panel-2);padding:8px 10px;border-radius:6px;border:1px solid var(--border);margin-bottom:10px;">
       <div class="row">
+        <label class="row" style="gap:4px;">Jogo regras:
+          <select id="clf-jogo" onchange="aoMudarJogoClassificador(this.value)">
+            <option value="YGO">Yu-Gi-Oh!</option>
+            <option value="PKM">Pokémon</option>
+          </select>
+        </label>
         <label class="row" style="gap:4px;cursor:pointer;"><input type="checkbox" id="clf-sem-pasta" checked /> Apenas sem pasta</label>
         <label class="row" style="gap:4px;cursor:pointer;"><input type="checkbox" id="clf-em-estoque" checked /> Apenas em estoque</label>
       </div>
@@ -1368,7 +1398,7 @@
               <th style="width:32px;text-align:center;">✓</th>
               <th>Código</th>
               <th>Carta</th>
-              <th>Raridade</th>
+              <th>Raridade / Versão</th>
               <th class="num">Preço</th>
               <th>Pasta Sugerida</th>
             </tr>

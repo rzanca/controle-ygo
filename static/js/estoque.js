@@ -25,16 +25,20 @@ export function abrirSubTabEstoque(nome, btn) {
 export async function carregarColecoes() {
   state.colecoesCache = await api('/api/colecoes');
   const sel = document.getElementById('est-colecao');
+  const jogoFiltro = document.getElementById('est-jogo')?.value || '';
+  const colecoesFiltradas = jogoFiltro
+    ? state.colecoesCache.filter(c => (c.jogo || 'YGO') === jogoFiltro)
+    : state.colecoesCache;
   const atual = sel.value;
   const optGlobal = '<option value="__ALL__">Todas as coleções (em estoque / pendentes)</option>';
-  const optsEst = state.colecoesCache.map(c =>
-    `<option value="${c.id}">${esc(c.nome_exibicao)} (${c.total_unidades} un.${c.sem_preco ? ` | ${c.sem_preco} s/ preço` : ''})</option>`
+  const optsEst = colecoesFiltradas.map(c =>
+    `<option value="${c.id}">[${esc(c.jogo || 'YGO')}] ${esc(c.nome_exibicao)} (${c.total_unidades} un.${c.sem_preco ? ` | ${c.sem_preco} s/ preço` : ''})</option>`
   ).join('');
-  sel.innerHTML = state.colecoesCache.length ? (optGlobal + optsEst) : (optGlobal + '<option value="" disabled>Nenhuma coleção importada</option>');
-  if (atual === '__ALL__' || (atual && state.colecoesCache.some(c => String(c.id) === atual))) {
+  sel.innerHTML = colecoesFiltradas.length ? (optGlobal + optsEst) : (optGlobal + '<option value="" disabled>Nenhuma coleção neste filtro</option>');
+  if (atual === '__ALL__' || (atual && colecoesFiltradas.some(c => String(c.id) === atual))) {
     sel.value = atual;
-  } else if (state.colecoesCache.length) {
-    sel.value = String(state.colecoesCache[0].id);
+  } else if (colecoesFiltradas.length) {
+    sel.value = String(colecoesFiltradas[0].id);
   } else {
     sel.value = '__ALL__';
   }
@@ -56,6 +60,11 @@ export async function carregarColecoes() {
     impCol.innerHTML = '<option value="">Detectar pelo nome do arquivo (MYP)</option>' + optsColecoes;
     if (impAtual && state.colecoesCache.some(c => String(c.id) === impAtual)) impCol.value = impAtual;
   }
+}
+
+export async function aoMudarJogoEstoque() {
+  await carregarColecoes();
+  await carregarItensColecao();
 }
 
 export async function carregarItensColecao(opts = {}) {
@@ -88,7 +97,9 @@ export async function carregarItensColecao(opts = {}) {
   state.lotePreviewAtual = null;
 
   if (isGlobal) {
-    const data = await api('/api/estoque/global');
+    const jogoFiltro = document.getElementById('est-jogo')?.value || '';
+    const qs = jogoFiltro ? `?jogo=${encodeURIComponent(jogoFiltro)}` : '';
+    const data = await api('/api/estoque/global' + qs);
     state.itensColecaoAtual = data.itens || [];
     state.opcoesColecaoAtual = data.opcoes_globais || {};
   } else {

@@ -8,7 +8,11 @@ let _debounceTimer = null;
 const normBusca = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function infoCodigoLocal(codigo) {
-  const limpo = String(codigo || '').trim().replace(/^yugioh[_\-\s]*/i, '').toUpperCase();
+  const bruto = String(codigo || '').trim();
+  if (/^pokemon[_\-\s]+/i.test(bruto)) {
+    return { baseSemRegiao: bruto.replace(/^pokemon[_\-\s]+/i, '').toUpperCase(), sufixo: '' };
+  }
+  const limpo = bruto.replace(/^yugioh[_\-\s]*/i, '').toUpperCase();
   const m = limpo.match(/^([A-Z0-9]+)-(?:(EN|PT|DE|FR|IT|ES|JP|KR|AE|SP))?([A-Z]*\d+)(?:-?([A-Z]\d*|[A-Z]+))?$/);
   return m ? { baseSemRegiao: `${m[1]}-${m[3]}`, sufixo: m[4] || '' } : { baseSemRegiao: limpo, sufixo: '' };
 }
@@ -103,6 +107,7 @@ function criarLinhaEstoque(i, isGlobal) {
 
   const syncBadge = pend ? (i.quantidade === 0 ? '<span class="badge b-red">Zerar</span>' : '<span class="badge b-amber">Pend.</span>') : (i.ja_no_myp ? '<span class="badge b-green">OK</span>' : '<span class="muted">—</span>');
   const multiTag = (i.raridades_possiveis?.length > 1) ? ` <span class="badge b-blue" title="Raridades possíveis: ${esc(i.raridades_possiveis.join(', '))}">${i.raridades_possiveis.length} rars</span>` : '';
+  const jogoTag = (isGlobal && i.colecao_jogo) ? ` <span class="badge ${i.colecao_jogo === 'PKM' ? 'b-amber' : 'b-blue'}" style="font-size:10px;">${esc(i.colecao_jogo)}</span>` : '';
   const colTag = (isGlobal && i.colecao_nome) ? ` <span class="badge" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;">${esc(i.colecao_nome)}</span>` : '';
   const zeroOfertasTag = i._fantasmaMyp ? ` <span class="badge" style="background:#334155;color:#cbd5e1;font-size:10px;" title="0 ofertas no MYP; carta base possui ofertas">0 ofertas</span>` : '';
   const resTag = (i.qtd_reservada || 0) > 0 ? `<div style="margin-top:2px;"><span class="badge ${(i.qtd_disponivel_visual ?? 0) === 0 ? 'b-red' : 'b-amber'}" title="${i.qtd_reservada} un. em reserva(s) ativa(s)">Res: ${i.qtd_reservada}</span></div>` : '';
@@ -112,7 +117,7 @@ function criarLinhaEstoque(i, isGlobal) {
   tr.innerHTML = `
     <td class="sel-col"><input type="checkbox" data-action="sel-item" data-id="${i.id}" ${sel ? 'checked' : ''} /></td>
     <td class="nowrap"><code title="${esc(i.codigo)}">${esc(codigoCurto(i.codigo))}</code></td>
-    <td class="carta-col">${esc(i.nome)}${colTag}${multiTag}${zeroOfertasTag}</td>
+    <td class="carta-col">${esc(i.nome)}${jogoTag}${colTag}${multiTag}${zeroOfertasTag}</td>
     <td>${renderSpanReadView(i, 'idioma', i.idioma || 'PT')}</td>
     <td>${renderSpanReadView(i, 'qualidade', i.qualidade || 'NM - Quase nova')}</td>
     <td>${renderSpanReadView(i, 'raridade', i.raridade || '')}</td>

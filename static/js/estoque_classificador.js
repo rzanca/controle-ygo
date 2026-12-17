@@ -162,19 +162,36 @@ function renderizarRevisaoClassificador() {
   atualizarBotaoAplicar();
 }
 
+function obterJogoClassificadorAtual() {
+  return document.getElementById('clf-jogo')?.value || 'YGO';
+}
+
+export async function aoMudarJogoClassificador(jogo) {
+  const j = jogo === 'PKM' ? 'PKM' : 'YGO';
+  const data = await api(`/api/estoque/classificador/regras?jogo=${encodeURIComponent(j)}`);
+  _regrasAtuais = data.regras || [];
+  _regrasPadrao = data.padrao || [];
+  renderizarRegrasClassificador();
+}
+
 export async function abrirModalClassificador() {
-  const { rotulo } = obterColecaoSelecionadaInfo();
+  const { colecaoId, rotulo } = obterColecaoSelecionadaInfo();
   const escopoEl = document.getElementById('clf-escopo-texto');
   if (escopoEl) escopoEl.textContent = rotulo;
+
+  let jogoInicial = document.getElementById('est-jogo')?.value || 'YGO';
+  if (colecaoId) {
+    const col = state.colecoesCache.find(c => c.id === colecaoId);
+    if (col?.jogo) jogoInicial = col.jogo;
+  }
+  const selJogo = document.getElementById('clf-jogo');
+  if (selJogo) selJogo.value = jogoInicial === 'PKM' ? 'PKM' : 'YGO';
 
   _simulacaoAtual = null;
   _itensMarcados.clear();
   renderizarRevisaoClassificador();
 
-  const data = await api('/api/estoque/classificador/regras');
-  _regrasAtuais = data.regras || [];
-  _regrasPadrao = data.padrao || [];
-  renderizarRegrasClassificador();
+  await aoMudarJogoClassificador(jogoInicial);
 
   document.getElementById('modal-classificador').style.display = 'flex';
 }
@@ -185,29 +202,31 @@ export function fecharModalClassificador() {
 
 export async function salvarRegrasClassificador(btn) {
   await comBotaoCarregando(btn, async () => {
+    const jogo = obterJogoClassificadorAtual();
     const regras = coletarRegrasDoModal();
     const res = await api('/api/estoque/classificador/regras', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ regras }),
+      body: JSON.stringify({ regras, jogo }),
     });
     _regrasAtuais = res.regras || regras;
     renderizarRegrasClassificador();
-    toast('Regras de pastas salvas.');
+    toast(`Regras de pastas (${jogo}) salvas.`);
   });
 }
 
 export async function restaurarRegrasClassificador(btn) {
   if (!_regrasPadrao.length) return;
   await comBotaoCarregando(btn, async () => {
+    const jogo = obterJogoClassificadorAtual();
     const res = await api('/api/estoque/classificador/regras', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ regras: _regrasPadrao }),
+      body: JSON.stringify({ regras: _regrasPadrao, jogo }),
     });
     _regrasAtuais = res.regras || _regrasPadrao;
     renderizarRegrasClassificador();
-    toast('Regras padrão restauradas.');
+    toast(`Regras padrão (${jogo}) restauradas.`);
   });
 }
 
@@ -216,14 +235,17 @@ export async function simularClassificadorPastas(btn) {
     const { colecaoId } = obterColecaoSelecionadaInfo();
     const apenasSemPasta = document.getElementById('clf-sem-pasta')?.checked ?? true;
     const apenasEmEstoque = document.getElementById('clf-em-estoque')?.checked ?? true;
+    const jogoFiltroEst = document.getElementById('est-jogo')?.value || '';
+    const payload = {
+      colecao_id: colecaoId,
+      apenas_sem_pasta: apenasSemPasta,
+      apenas_em_estoque: apenasEmEstoque,
+    };
+    if (!colecaoId && jogoFiltroEst) payload.jogo = jogoFiltroEst;
     const res = await api('/api/estoque/classificador/simular', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        colecao_id: colecaoId,
-        apenas_sem_pasta: apenasSemPasta,
-        apenas_em_estoque: apenasEmEstoque,
-      }),
+      body: JSON.stringify(payload),
     });
     _simulacaoAtual = res;
     _itensMarcados = new Set((res.sugestoes || []).map(s => s.estoque_item_id));

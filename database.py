@@ -23,6 +23,7 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nome_slug TEXT UNIQUE NOT NULL,
                 nome_exibicao TEXT NOT NULL,
+                jogo TEXT NOT NULL DEFAULT 'YGO',
                 opcoes_json TEXT DEFAULT '{}',
                 ultima_cotacao_em TEXT
             );
@@ -170,6 +171,11 @@ def init_db() -> None:
             """
         )
 
+        cols_col = {r["name"] for r in conn.execute("PRAGMA table_info(colecoes)").fetchall()}
+        if "jogo" not in cols_col:
+            conn.execute("ALTER TABLE colecoes ADD COLUMN jogo TEXT NOT NULL DEFAULT 'YGO'")
+        conn.execute("UPDATE colecoes SET jogo = 'YGO' WHERE jogo IS NULL OR TRIM(jogo) = ''")
+
         cols_cat = {r["name"] for r in conn.execute("PRAGMA table_info(catalogo_cartas)").fetchall()}
         if "raridades_possiveis_json" not in cols_cat:
             conn.execute("ALTER TABLE catalogo_cartas ADD COLUMN raridades_possiveis_json TEXT DEFAULT '[]'")
@@ -271,17 +277,52 @@ def normalizar_texto(texto: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", sem_acento.lower()).strip()
 
 
+def normalizar_jogo(jogo: str | None) -> str:
+    j = str(jogo or "").strip().upper()
+    return j if j in ("YGO", "PKM") else ""
+
+
+def detectar_jogo_por_registros(registros: list[dict], filename: str = "", jogo_manual: str = "") -> str:
+    manual = normalizar_jogo(jogo_manual)
+    if manual:
+        return manual
+    for reg in registros or []:
+        cod = str(reg.get("codigo") or reg.get("yugipedia_card_number") or "").strip().lower()
+        if cod.startswith("pokemon_"):
+            return "PKM"
+        if cod.startswith("yugioh_"):
+            return "YGO"
+    fname = str(filename or "").lower()
+    if "pokemon" in fname or "pkm" in fname:
+        return "PKM"
+    return "YGO"
+
+
 def normalizar_codigo_carta(codigo: str) -> dict:
     """
-    Decompõe 'yugioh_mams-en001p1' ou 'MAMS-EN001' em:
-    - exato: 'MAMS-EN001P1'
+    Decompõe 'yugioh_mams-en001p1', 'MAMS-EN001' ou 'pokemon_pbl_001/084' em:
+    - exato: 'MAMS-EN001P1' ou 'PBL-001/084'
     - base: 'MAMS-EN001' (sem sufixo de variante P1, P2, A, B...)
     - base_sem_regiao: 'MAMS-001' (casa EN com PT)
     - sufixo: 'P1' (ou '' se versão principal)
     """
     c = str(codigo or "").strip()
+    eh_pokemon = bool(re.match(r"^pokemon[_\-\s]+", c, flags=re.IGNORECASE))
+    if eh_pokemon:
+        c = re.sub(r"^pokemon[_\-\s]+", "", c, flags=re.IGNORECASE)
+        exato = c.upper()
+        m_pkm = re.match(r"^([A-Z0-9]+)[_\-\s]+(\d+(?:/\d+)?[A-Z]*)$", exato)
+        if m_pkm:
+            cod_pkm = f"{m_pkm.group(1)}-{m_pkm.group(2)}"
+            return {"exato": cod_pkm, "base": cod_pkm, "base_sem_regiao": cod_pkm, "sufixo": ""}
+        return {"exato": exato, "base": exato, "base_sem_regiao": exato, "sufixo": ""}
+
     c = re.sub(r"^yugioh[_\-\s]*", "", c, flags=re.IGNORECASE)
     exato = c.upper()
+
+    m_pkm_sem_pref = re.match(r"^([A-Z0-9]{2,6})-(\d+/\d+[A-Z]*)$", exato)
+    if m_pkm_sem_pref:
+        return {"exato": exato, "base": exato, "base_sem_regiao": exato, "sufixo": ""}
 
     m = re.match(r"^([A-Z0-9]+)-(?:(EN|PT|DE|FR|IT|ES|JP|KR|AE|SP))?([A-Z]*\d+)(?:-?([A-Z]\d*|[A-Z]+))?$", exato)
     if m:

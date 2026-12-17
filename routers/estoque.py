@@ -131,7 +131,7 @@ def buscar_estoque_disponivel(q: str = ""):
             """
             SELECT
                 e.id, e.quantidade, e.preco_venda_centavos, e.idioma, e.qualidade, e.raridade, e.observacao,
-                cat.codigo, cat.nome, c.nome_exibicao AS colecao,
+                cat.codigo, cat.nome, c.nome_exibicao AS colecao, COALESCE(NULLIF(c.jogo, ''), 'YGO') AS colecao_jogo,
                 COALESCE((
                     SELECT SUM(ri.quantidade)
                     FROM reserva_itens ri
@@ -157,10 +157,13 @@ def buscar_estoque_disponivel(q: str = ""):
 
 
 @router.get("/api/estoque/global")
-def listar_estoque_global():
+def listar_estoque_global(jogo: str = ""):
+    jogo_norm = database.normalizar_jogo(jogo)
+    where_extra = " AND c.jogo = ?" if jogo_norm else ""
+    params = (jogo_norm,) if jogo_norm else ()
     with database.get_conn() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT
                 e.id,
                 e.catalogo_id,
@@ -184,6 +187,7 @@ def listar_estoque_global():
                 cat.raridades_possiveis_json,
                 c.id AS colecao_id,
                 c.nome_exibicao AS colecao_nome,
+                COALESCE(NULLIF(c.jogo, ''), 'YGO') AS colecao_jogo,
                 COALESCE((
                     SELECT SUM(ri.quantidade)
                     FROM reserva_itens ri
@@ -193,9 +197,10 @@ def listar_estoque_global():
             FROM estoque_itens e
             JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
             JOIN colecoes c ON c.id = cat.colecao_id
-            WHERE e.quantidade > 0 OR (e.sincronizado_myp = 0 AND e.ja_no_myp = 1)
+            WHERE (e.quantidade > 0 OR (e.sincronizado_myp = 0 AND e.ja_no_myp = 1)) {where_extra}
             ORDER BY c.nome_exibicao ASC, cat.codigo ASC, e.id ASC
-            """
+            """,
+            params,
         ).fetchall()
 
         itens_out = []
@@ -210,7 +215,10 @@ def listar_estoque_global():
 
         opcoes_globais: dict[str, list[str]] = {"idiomas": [], "qualidades": [], "status": [], "raridades": []}
         vistos: dict[str, set[str]] = {k: set() for k in opcoes_globais}
-        cols = conn.execute("SELECT opcoes_json FROM colecoes").fetchall()
+        cols = conn.execute(
+            f"SELECT opcoes_json FROM colecoes c WHERE 1=1 {where_extra}",
+            params,
+        ).fetchall()
         for c_row in cols:
             op_dict = json.loads(c_row["opcoes_json"] or "{}")
             for chave in opcoes_globais:
@@ -233,9 +241,10 @@ def obter_radar_precos(
     abaixo_pct: float = 10.0,
     acima_pct: float = 30.0,
     colecao_id: Optional[int] = None,
+    jogo: str = "",
 ):
     with database.get_conn() as conn:
-        return analisar_defasagem_precos(conn, abaixo_pct, acima_pct, colecao_id)
+        return analisar_defasagem_precos(conn, abaixo_pct, acima_pct, colecao_id, jogo=jogo)
 
 
 @router.post("/api/estoque/reprecificar-selecionados")

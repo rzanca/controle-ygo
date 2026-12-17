@@ -50,3 +50,7 @@ Também é suportada a importação em lote via `POST /api/importar/lote` (`file
   - `valores`: `{ subtotal_centavos, frete_recebido_centavos, frete_modalidade, taxa_myp_centavos, taxa_pct, liquido_myp_centavos }` (todos os valores monetários em centavos inteiros)
   - `itens`: lista de `{ idestoque_myp, idproduto, codigo, nome, idioma, raridade, qualidade, quantidade, preco_unitario_centavos, total_centavos }`
 - **Resolução no backend:** proteção contra duplicidade (`observacao LIKE '%Pedido MYP #<id>%'`), match de cliente por `apelido_myp`/`nome` e cruzamento de estoque em 3 níveis (`idestoque_myp` -> `idproduto` + variante -> `codigo` + variante, com fallback `PARCIAL`).
+
+## 8. Suporte Multi-Jogo (`YGO` + `PKM`) (MYP v1.8 <-> App)
+- **Detecção automática de jogo:** `POST /api/importar/csv` e `POST /api/importar/lote` aceitam `jogo_manual` (`""` auto, `"YGO"` ou `"PKM"`). Sem seleção manual, códigos `pokemon_*` (ex.: `pokemon_pbl_001/084`) ou nome de arquivo com `pokemon`/`pkm` classificam a coleção como `PKM`; demais casos usam `YGO`.
+- **Campos MYP Pokémon:** o userscript `v1.8` detecta `idmarca=2` / `/pokemon/produto/` / `pokemon_` e lê `select[name="Estoque[idraridade]"], select[name="Estoque[idfoil]"]` mantendo o mesmo formato de CSV (`raridade` no CSV corresponde à **Versão** no Pokémon).

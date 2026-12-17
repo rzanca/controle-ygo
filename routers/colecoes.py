@@ -7,20 +7,25 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 import database
+from schemas import ColecaoUpdate
 from services import agora_iso
 
 router = APIRouter()
 
 
 @router.get("/api/colecoes")
-def listar_colecoes():
+def listar_colecoes(jogo: str = Query("")):
+    jogo_norm = database.normalizar_jogo(jogo)
+    where_sql = "WHERE c.jogo = ?" if jogo_norm else ""
+    params = (jogo_norm,) if jogo_norm else ()
     with database.get_conn() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT
                 c.id,
                 c.nome_slug,
                 c.nome_exibicao,
+                COALESCE(NULLIF(c.jogo, ''), 'YGO') AS jogo,
                 c.ultima_cotacao_em,
                 COUNT(DISTINCT cat.id) AS total_catalogo,
                 COALESCE(SUM(CASE WHEN e.quantidade > 0 THEN e.quantidade ELSE 0 END), 0) AS total_unidades,
@@ -30,11 +35,34 @@ def listar_colecoes():
             FROM colecoes c
             LEFT JOIN catalogo_cartas cat ON cat.colecao_id = c.id
             LEFT JOIN estoque_itens e ON e.catalogo_id = cat.id
+            {where_sql}
             GROUP BY c.id
             ORDER BY c.nome_exibicao ASC
-            """
+            """,
+            params,
         ).fetchall()
         return [dict(r) for r in rows]
+
+
+@router.patch("/api/colecoes/{colecao_id}")
+def atualizar_colecao(colecao_id: int, body: ColecaoUpdate):
+    with database.get_conn() as conn:
+        atual = conn.execute("SELECT * FROM colecoes WHERE id = ?", (colecao_id,)).fetchone()
+        if not atual:
+            raise HTTPException(404, "Coleção não encontrada.")
+        campos = []
+        params = []
+        if body.jogo is not None:
+            campos.append("jogo = ?")
+            params.append(body.jogo)
+        if body.nome_exibicao is not None and body.nome_exibicao.strip():
+            campos.append("nome_exibicao = ?")
+            params.append(body.nome_exibicao.strip())
+        if campos:
+            params.append(colecao_id)
+            conn.execute(f"UPDATE colecoes SET {', '.join(campos)} WHERE id = ?", params)
+        nova = conn.execute("SELECT * FROM colecoes WHERE id = ?", (colecao_id,)).fetchone()
+        return dict(nova)
 
 
 @router.get("/api/colecoes/{colecao_id}/itens")

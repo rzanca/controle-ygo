@@ -3,6 +3,7 @@ import json
 import re
 from uuid import uuid4
 
+import database
 from services.lote_estoque import (
     _agora_preciso_iso,
     _carregar_itens_lote,
@@ -11,6 +12,7 @@ from services.lote_estoque import (
 )
 
 CHAVE_REGRAS_PASTAS = "regras_pastas_v1"
+CHAVE_REGRAS_PASTAS_PKM = "regras_pastas_pkm_v1"
 
 REGRAS_PASTAS_PADRAO: list[dict] = [
     {
@@ -51,17 +53,75 @@ REGRAS_PASTAS_PADRAO: list[dict] = [
     },
 ]
 
+REGRAS_PASTAS_PADRAO_PKM: list[dict] = [
+    {
+        "id": "foil",
+        "nome": "Versão Foil / Especial PKM",
+        "ativa": True,
+        "raridades_termos": [
+            "Foil",
+            "Reverse Foil",
+            "Full-Art",
+            "Altered Art",
+            "Pokeball Foil",
+            "Masterball Foil",
+            "Promo",
+            "Staff",
+            "Unlimited Foil",
+            "Dusk Ball",
+            "Friend Ball",
+            "Love Ball",
+            "Poke Ball",
+            "Quick Ball",
+            "Team Rocket",
+            "Energy Symbol",
+            "Oversize",
+        ],
+        "destino": "PKM-FOIL",
+    },
+    {
+        "id": "alto_valor",
+        "nome": "Alto Valor PKM",
+        "ativa": True,
+        "preco_min_centavos": 2000,
+        "destino": "PKM-P1",
+    },
+    {
+        "id": "bulk",
+        "nome": "Bulk PKM",
+        "ativa": True,
+        "preco_min_centavos": 1,
+        "preco_max_centavos": 200,
+        "destino": "PKM-BLK",
+    },
+    {
+        "id": "colecao",
+        "nome": "Caixa por Coleção PKM",
+        "ativa": True,
+        "destino": "PKM-CX-{SET}",
+    },
+]
 
-def obter_regras_padrao() -> list[dict]:
-    """Retorna cópia isolada das 4 regras padrão do classificador de pastas."""
-    return deepcopy(REGRAS_PASTAS_PADRAO)
+
+def _chave_regras_jogo(jogo: str | None) -> str:
+    return CHAVE_REGRAS_PASTAS_PKM if database.normalizar_jogo(jogo) == "PKM" else CHAVE_REGRAS_PASTAS
+
+
+def obter_regras_padrao(jogo: str = "YGO") -> list[dict]:
+    """Retorna cópia isolada das 4 regras padrão do classificador de pastas por jogo."""
+    base = REGRAS_PASTAS_PADRAO_PKM if database.normalizar_jogo(jogo) == "PKM" else REGRAS_PASTAS_PADRAO
+    return deepcopy(base)
 
 
 def extrair_sigla_set(codigo: str) -> str:
-    """Extrai a sigla do set em maiúsculas antes do primeiro hífen (ex.: yugioh_wisu-en001 -> WISU)."""
+    """Extrai a sigla do set em maiúsculas (ex.: yugioh_wisu-en001 -> WISU, pokemon_pbl_001/084 -> PBL)."""
     texto = (codigo or "").strip()
     if not texto:
         return "GERAL"
+    if re.match(r"^pokemon_", texto, flags=re.IGNORECASE):
+        sem_prefixo = re.sub(r"^pokemon_", "", texto, flags=re.IGNORECASE)
+        sigla = re.split(r"[_-]", sem_prefixo, maxsplit=1)[0].strip().upper()
+        return sigla or "GERAL"
     sem_prefixo = re.sub(r"^yugioh_", "", texto, flags=re.IGNORECASE)
     if "-" not in sem_prefixo:
         return "GERAL"
@@ -93,35 +153,37 @@ def _normalizar_regra(regra) -> dict:
     return normalizada
 
 
-def carregar_regras_pastas(conn) -> list[dict]:
-    """Carrega regras de app_config['regras_pastas_v1'] ou retorna o padrão."""
+def carregar_regras_pastas(conn, jogo: str = "YGO") -> list[dict]:
+    """Carrega regras de app_config para o jogo informado ou retorna o padrão."""
+    chave = _chave_regras_jogo(jogo)
     row = conn.execute(
         "SELECT valor_json FROM app_config WHERE chave = ?",
-        (CHAVE_REGRAS_PASTAS,),
+        (chave,),
     ).fetchone()
     if not row:
-        return obter_regras_padrao()
+        return obter_regras_padrao(jogo)
     try:
         dados = json.loads(row["valor_json"] or "[]")
         if isinstance(dados, list) and dados:
             return [_normalizar_regra(r) for r in dados]
     except (ValueError, TypeError):
         pass
-    return obter_regras_padrao()
+    return obter_regras_padrao(jogo)
 
 
-def salvar_regras_pastas(conn, regras: list) -> list[dict]:
-    """Valida e persiste as regras customizadas em app_config."""
+def salvar_regras_pastas(conn, regras: list, jogo: str = "YGO") -> list[dict]:
+    """Valida e persiste as regras customizadas em app_config para o jogo informado."""
     if not regras:
         raise ValueError("Informe ao menos uma regra.")
     normalizadas = [_normalizar_regra(r) for r in regras]
     agora = _agora_preciso_iso()
+    chave = _chave_regras_jogo(jogo)
     conn.execute(
         """
         INSERT OR REPLACE INTO app_config (chave, valor_json, atualizado_em)
         VALUES (?, ?, ?)
         """,
-        (CHAVE_REGRAS_PASTAS, json.dumps(normalizadas, ensure_ascii=False), agora),
+        (chave, json.dumps(normalizadas, ensure_ascii=False), agora),
     )
     conn.commit()
     return normalizadas
@@ -168,14 +230,20 @@ def simular_classificacao_pastas(
     colecao_id: int | None = None,
     apenas_sem_pasta: bool = True,
     apenas_em_estoque: bool = True,
+    jogo: str | None = None,
 ) -> dict:
     """Simula a classificação de pastas em modo First-Match-Wins sem alterar o banco."""
-    regras = carregar_regras_pastas(conn)
+    regras_ygo = carregar_regras_pastas(conn, "YGO")
+    regras_pkm = carregar_regras_pastas(conn, "PKM")
     condicoes = ["1=1"]
     params: list = []
     if colecao_id is not None:
         condicoes.append("cat.colecao_id = ?")
         params.append(int(colecao_id))
+    jogo_norm = database.normalizar_jogo(jogo)
+    if jogo_norm:
+        condicoes.append("c.jogo = ?")
+        params.append(jogo_norm)
     if apenas_em_estoque:
         condicoes.append("e.quantidade > 0")
     if apenas_sem_pasta:
@@ -189,22 +257,26 @@ def simular_classificacao_pastas(
             cat.nome,
             e.raridade,
             e.preco_venda_centavos,
-            e.observacao
+            e.observacao,
+            COALESCE(NULLIF(c.jogo, ''), 'YGO') AS colecao_jogo
         FROM estoque_itens e
         JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+        JOIN colecoes c ON c.id = cat.colecao_id
         WHERE {' AND '.join(condicoes)}
         ORDER BY cat.codigo ASC, e.id ASC
         """,
         params,
     ).fetchall()
 
-    ordem_regras = {r["id"]: idx for idx, r in enumerate(regras)}
+    regras_ordem = regras_pkm if jogo_norm == "PKM" else (regras_ygo if jogo_norm == "YGO" else regras_ygo + regras_pkm)
+    ordem_regras = {r["id"]: idx for idx, r in enumerate(regras_ordem)}
     grupos_map: dict[tuple[str, str], dict] = {}
     sugestoes: list[dict] = []
 
     for row in rows:
         item = dict(row)
-        regra, destino = _avaliar_item_regras(regras, item)
+        regras_item = regras_pkm if item.get("colecao_jogo") == "PKM" else regras_ygo
+        regra, destino = _avaliar_item_regras(regras_item, item)
         if not regra or not destino:
             continue
         obs_atual = (item["observacao"] or "").strip()

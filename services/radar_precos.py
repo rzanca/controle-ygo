@@ -1,5 +1,6 @@
 from decimal import Decimal, ROUND_HALF_UP
 
+import database
 from services import agora_iso
 from services.precificacao import calcular_preco_centavos
 
@@ -9,6 +10,7 @@ def analisar_defasagem_precos(
     limite_abaixo_pct: float = 10.0,
     limite_acima_pct: float = 30.0,
     colecao_id: int | None = None,
+    jogo: str = "",
 ) -> dict:
     """Cruza preço de venda vs. Mín MYP no estoque ativo e aponta defasagens."""
     sql = """
@@ -16,6 +18,7 @@ def analisar_defasagem_precos(
             e.id,
             cat.colecao_id,
             c.nome_exibicao AS colecao_nome,
+            COALESCE(NULLIF(c.jogo, ''), 'YGO') AS colecao_jogo,
             cat.codigo,
             cat.nome,
             e.idioma,
@@ -39,6 +42,10 @@ def analisar_defasagem_precos(
     if colecao_id is not None:
         sql += " AND cat.colecao_id = ?"
         params.append(colecao_id)
+    jogo_norm = database.normalizar_jogo(jogo)
+    if jogo_norm:
+        sql += " AND c.jogo = ?"
+        params.append(jogo_norm)
 
     rows = conn.execute(sql, params).fetchall()
 
@@ -72,6 +79,7 @@ def analisar_defasagem_precos(
             "id": r["id"],
             "colecao_id": r["colecao_id"],
             "colecao_nome": r["colecao_nome"],
+            "colecao_jogo": r["colecao_jogo"],
             "codigo": r["codigo"],
             "nome": r["nome"],
             "variante": variante,

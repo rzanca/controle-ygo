@@ -4,6 +4,11 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class ColecaoUpdate(BaseModel):
+    jogo: Optional[Literal["YGO", "PKM"]] = None
+    nome_exibicao: Optional[str] = None
+
+
 class EstoqueUpdate(BaseModel):
     idioma: Optional[str] = None
     qualidade: Optional[str] = None
@@ -271,12 +276,14 @@ class RegraPastaIn(BaseModel):
 
 class RegrasPastasPayload(BaseModel):
     regras: list[RegraPastaIn] = Field(min_length=1)
+    jogo: Literal["YGO", "PKM"] = "YGO"
 
 
 class ClassificadorSimularIn(BaseModel):
     colecao_id: Optional[int] = None
     apenas_sem_pasta: bool = True
     apenas_em_estoque: bool = True
+    jogo: Optional[Literal["YGO", "PKM"]] = None
 
 
 class ClassificadorAplicarItemIn(BaseModel):

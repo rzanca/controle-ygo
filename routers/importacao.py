@@ -28,14 +28,17 @@ def _ler_csv_upload(raw_bytes: bytes) -> tuple[list[str], list[dict]]:
     return headers, registros
 
 
-def _garantir_colecao(conn, slug: str, nome_exibicao: str | None = None) -> int:
-    row = conn.execute("SELECT id FROM colecoes WHERE nome_slug = ?", (slug,)).fetchone()
+def _garantir_colecao(conn, slug: str, nome_exibicao: str | None = None, jogo: str = "YGO") -> int:
+    jogo_norm = database.normalizar_jogo(jogo) or "YGO"
+    row = conn.execute("SELECT id, jogo FROM colecoes WHERE nome_slug = ?", (slug,)).fetchone()
     if row:
+        if jogo_norm == "PKM" and (row["jogo"] or "YGO") != "PKM":
+            conn.execute("UPDATE colecoes SET jogo = 'PKM' WHERE id = ?", (row["id"],))
         return row["id"]
     exib = (nome_exibicao or slug.replace("_", " ")).strip()
     cur = conn.execute(
-        "INSERT INTO colecoes (nome_slug, nome_exibicao, ultima_cotacao_em) VALUES (?, ?, ?)",
-        (slug, exib, agora_iso()),
+        "INSERT INTO colecoes (nome_slug, nome_exibicao, jogo, ultima_cotacao_em) VALUES (?, ?, ?, ?)",
+        (slug, exib, jogo_norm, agora_iso()),
     )
     return cur.lastrowid
 
@@ -186,16 +189,20 @@ def _processar_csv_unico(
     filename: str,
     col_id_forcado: int | None,
     colecao_slug_manual: str = "",
+    jogo_manual: str = "",
 ) -> dict:
     slug = (colecao_slug_manual or "").strip() or database.extrair_slug_colecao(filename or "colecao")
+    jogo_detectado = database.detectar_jogo_por_registros(registros, filename, jogo_manual)
 
     def resolver_colecao(conn) -> tuple[int, str]:
         if col_id_forcado:
-            row = conn.execute("SELECT id, nome_slug FROM colecoes WHERE id = ?", (col_id_forcado,)).fetchone()
+            row = conn.execute("SELECT id, nome_slug, jogo FROM colecoes WHERE id = ?", (col_id_forcado,)).fetchone()
             if not row:
                 raise HTTPException(404, "Coleção destino selecionada não encontrada.")
+            if jogo_detectado == "PKM" and (row["jogo"] or "YGO") != "PKM":
+                conn.execute("UPDATE colecoes SET jogo = 'PKM' WHERE id = ?", (row["id"],))
             return row["id"], row["nome_slug"]
-        cid = _garantir_colecao(conn, slug)
+        cid = _garantir_colecao(conn, slug, jogo=jogo_detectado)
         return cid, slug
 
     if tipo == "SYNC_LOG":
@@ -320,6 +327,7 @@ async def importar_csv(
     file: UploadFile = File(...),
     colecao_slug_manual: str = Form(""),
     colecao_id_manual: str = Form(""),
+    jogo_manual: str = Form(""),
 ):
     raw = await file.read()
     headers, registros = _ler_csv_upload(raw)
@@ -331,7 +339,7 @@ async def importar_csv(
         raise HTTPException(400, "Cabeçalho CSV não reconhecido como Catálogo, Opções, Estoque MYP ou Yugipedia.")
 
     col_id_forcado = int(colecao_id_manual) if colecao_id_manual.strip().isdigit() else None
-    return _processar_csv_unico(tipo, registros, file.filename or "colecao", col_id_forcado, colecao_slug_manual)
+    return _processar_csv_unico(tipo, registros, file.filename or "colecao", col_id_forcado, colecao_slug_manual, jogo_manual)
 
 
 @router.post("/api/importar/lote")
@@ -339,6 +347,7 @@ async def importar_lote(
     files: list[UploadFile] = File(...),
     colecao_id_manual: str = Form(""),
     colecao_slug_manual: str = Form(""),
+    jogo_manual: str = Form(""),
 ):
     if not files:
         raise HTTPException(400, "Nenhum arquivo CSV enviado.")
@@ -372,6 +381,7 @@ async def importar_lote(
             item["filename"],
             col_id_atual,
             col_slug_atual,
+            jogo_manual,
         )
         if not col_id_atual and res.get("colecao_id"):
             col_id_atual = res["colecao_id"]

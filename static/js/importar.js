@@ -139,6 +139,7 @@ export async function enviarCSV(btn) {
   await comBotaoCarregando(btn, async () => {
     const colIdManual = document.getElementById('imp-colecao-id').value;
     const slugManual = document.getElementById('imp-slug').value.trim();
+    const jogoManual = document.getElementById('imp-jogo')?.value || '';
     const fd = new FormData();
     let endpoint = '/api/importar/csv';
     if (arquivos.length === 1) {
@@ -149,6 +150,7 @@ export async function enviarCSV(btn) {
     }
     fd.append('colecao_id_manual', colIdManual);
     fd.append('colecao_slug_manual', slugManual);
+    fd.append('jogo_manual', jogoManual);
 
     const res = await api(endpoint, { method: 'POST', body: fd });
     limparFilaImportacao();

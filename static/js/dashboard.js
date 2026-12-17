@@ -164,9 +164,15 @@ export function abrirDestinoAlertaDashboard(tipo) {
 
 export async function carregarDashboard(abrirTabFn) {
   const mes = document.getElementById('dash-mes').value;
+  const jogo = document.getElementById('dash-jogo')?.value || '';
+  const paramsDash = new URLSearchParams();
+  if (mes) paramsDash.set('mes', mes);
+  if (jogo) paramsDash.set('jogo', jogo);
+  const qsDash = paramsDash.toString() ? `?${paramsDash.toString()}` : '';
+  const qsInsights = jogo ? `?jogo=${encodeURIComponent(jogo)}` : '';
   const [d, insights] = await Promise.all([
-    api('/api/dashboard' + (mes ? `?mes=${encodeURIComponent(mes)}` : '')),
-    api('/api/dashboard/insights'),
+    api('/api/dashboard' + qsDash),
+    api('/api/dashboard/insights' + qsInsights),
   ]);
   ultimoInsights = insights;
   const badgeGlobal = document.getElementById('alerta-global-sem-preco');

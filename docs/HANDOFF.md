@@ -31,6 +31,7 @@
 - **YGO-17 concluída:** Dashboard Acionável + Aging real via `entrada_estoque_em` (`database.py`, `services/dashboard_insights.py`, `GET /api/dashboard/insights`, `static/js/svg_charts.js`, `static/js/dashboard.js`) com Fila de Ação clicável, Concentração de Capital por faixa, Aging (`0–30d`/`31–90d`/`90+`) e 2 gráficos SVG inline opcionais em `<details>` ocultos em `@media print` (49 testes passando).
 - **YGO-19 concluída:** Edição em Lote de `entrada_estoque_em` (`schemas.py`, `services/lote_estoque.py`, `GET /api/compras?colecao_id=`, `static/index.html`, `static/js/estoque_lote.js`, `static/js/main.js`) com atalho para compras lançadas, Dry-Run, Undo e preservação de `sincronizado_myp` (52 testes passando).
 - **Hotfix concluído:** Entrada Rápida integrada ao modal `+Var` (`#mv-preset-aviso`), preservação de página e scroll em `carregarItensColecao` (variante, precificação, lote e classificador), e `userscripts/myp_assistido.user.js` v1.7.1 com aliases PT↔EN (`ALIASES_RARIDADE_MYP`) e trava `ERRO_SELECT_NAO_ENCONTRADO` (53 testes passando).
+- **YGO-20 concluída:** Fundação Multi-Jogo (`YGO` + `PKM`) em `colecoes` (`jogo`), importação (`jogo_manual` + autodetecção `pokemon_`), filtros `?jogo=` em estoque/radar/dashboard, classificador com regras separadas YGO/PKM, Casador de Lista PTCGL/Limitless e `userscripts/myp_assistido.user.js` v1.8 (57 testes passando).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).

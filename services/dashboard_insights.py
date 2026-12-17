@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
+import database
 from services.radar_precos import analisar_defasagem_precos
 
 
@@ -25,9 +26,13 @@ def _gerar_meses(ref_date: date, total_meses: int) -> list[str]:
     return lista
 
 
-def _coletar_alertas(conn, ref_date: date, dias_defasagem: int) -> dict:
+def _coletar_alertas(conn, ref_date: date, dias_defasagem: int, jogo: str = "") -> dict:
     ref_str = ref_date.isoformat()
-    radar = analisar_defasagem_precos(conn, limite_abaixo_pct=10.0, limite_acima_pct=30.0)
+    jogo_norm = database.normalizar_jogo(jogo)
+    where_jogo = "WHERE c.jogo = ?" if jogo_norm else ""
+    params_jogo = (jogo_norm,) if jogo_norm else ()
+
+    radar = analisar_defasagem_precos(conn, limite_abaixo_pct=10.0, limite_acima_pct=30.0, jogo=jogo_norm)
     radar_abaixo = sum(1 for it in radar["itens"] if it.get("alerta") == "ABAIXO")
 
     reservas_vencidas = conn.execute(
@@ -36,25 +41,31 @@ def _coletar_alertas(conn, ref_date: date, dias_defasagem: int) -> dict:
     ).fetchone()[0]
 
     est = conn.execute(
-        """
+        f"""
         SELECT
-            COALESCE(SUM(CASE WHEN quantidade > 0 AND (preco_venda_centavos IS NULL OR preco_venda_centavos <= 0) THEN 1 ELSE 0 END), 0) AS sem_preco,
-            COALESCE(SUM(CASE WHEN quantidade > 0 AND TRIM(COALESCE(observacao, '')) = '' THEN 1 ELSE 0 END), 0) AS sem_pasta,
-            COALESCE(SUM(CASE WHEN sincronizado_myp = 0 AND (quantidade > 0 OR ja_no_myp = 1) THEN 1 ELSE 0 END), 0) AS pendentes_myp
-        FROM estoque_itens
-        """
+            COALESCE(SUM(CASE WHEN e.quantidade > 0 AND (e.preco_venda_centavos IS NULL OR e.preco_venda_centavos <= 0) THEN 1 ELSE 0 END), 0) AS sem_preco,
+            COALESCE(SUM(CASE WHEN e.quantidade > 0 AND TRIM(COALESCE(e.observacao, '')) = '' THEN 1 ELSE 0 END), 0) AS sem_pasta,
+            COALESCE(SUM(CASE WHEN e.sincronizado_myp = 0 AND (e.quantidade > 0 OR e.ja_no_myp = 1) THEN 1 ELSE 0 END), 0) AS pendentes_myp
+        FROM estoque_itens e
+        JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+        JOIN colecoes c ON c.id = cat.colecao_id
+        {where_jogo}
+        """,
+        params_jogo,
     ).fetchone()
 
     rows_col = conn.execute(
-        """
+        f"""
         SELECT c.id, c.nome_exibicao, c.ultima_cotacao_em
         FROM colecoes c
         JOIN catalogo_cartas cat ON cat.colecao_id = c.id
         JOIN estoque_itens e ON e.catalogo_id = cat.id
+        {where_jogo}
         GROUP BY c.id
         HAVING COALESCE(SUM(e.quantidade), 0) > 0
         ORDER BY c.nome_exibicao ASC
-        """
+        """,
+        params_jogo,
     ).fetchall()
 
     colecoes_antigas = []
@@ -84,7 +95,10 @@ def _coletar_alertas(conn, ref_date: date, dias_defasagem: int) -> dict:
     }
 
 
-def _coletar_faixas_preco(conn) -> list[dict]:
+def _coletar_faixas_preco(conn, jogo: str = "") -> list[dict]:
+    jogo_norm = database.normalizar_jogo(jogo)
+    where_extra = " AND c.jogo = ?" if jogo_norm else ""
+    params = (jogo_norm,) if jogo_norm else ()
     faixas = [
         {"chave": "alto", "label": "Acima de R$ 30", "skus": 0, "unidades": 0, "valor_centavos": 0, "pct_capital": 0.0},
         {"chave": "medio_alto", "label": "R$ 10,01 a R$ 30", "skus": 0, "unidades": 0, "valor_centavos": 0, "pct_capital": 0.0},
@@ -95,7 +109,16 @@ def _coletar_faixas_preco(conn) -> list[dict]:
     por_chave = {f["chave"]: f for f in faixas}
     total_precificado = 0
 
-    for r in conn.execute("SELECT quantidade, preco_venda_centavos FROM estoque_itens WHERE quantidade > 0"):
+    for r in conn.execute(
+        f"""
+        SELECT e.quantidade, e.preco_venda_centavos
+        FROM estoque_itens e
+        JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+        JOIN colecoes c ON c.id = cat.colecao_id
+        WHERE e.quantidade > 0 {where_extra}
+        """,
+        params,
+    ):
         qtd = int(r["quantidade"] or 0)
         preco = r["preco_venda_centavos"]
         if preco is None or preco <= 0:
@@ -123,7 +146,10 @@ def _coletar_faixas_preco(conn) -> list[dict]:
     return faixas
 
 
-def _coletar_aging(conn, ref_date: date) -> list[dict]:
+def _coletar_aging(conn, ref_date: date, jogo: str = "") -> list[dict]:
+    jogo_norm = database.normalizar_jogo(jogo)
+    where_extra = " AND c.jogo = ?" if jogo_norm else ""
+    params = (ref_date.isoformat(), jogo_norm) if jogo_norm else (ref_date.isoformat(),)
     buckets = [
         {"chave": "0_30", "label": "0–30 dias", "skus": 0, "unidades": 0, "valor_centavos": 0},
         {"chave": "31_90", "label": "31–90 dias", "skus": 0, "unidades": 0, "valor_centavos": 0},
@@ -131,7 +157,7 @@ def _coletar_aging(conn, ref_date: date) -> list[dict]:
     ]
     por_chave = {b["chave"]: b for b in buckets}
     rows = conn.execute(
-        """
+        f"""
         WITH ult_venda AS (
             SELECT vi.estoque_item_id, MAX(v.data) AS ultima_venda_em
             FROM venda_itens vi
@@ -143,10 +169,12 @@ def _coletar_aging(conn, ref_date: date) -> list[dict]:
             e.preco_venda_centavos,
             COALESCE(NULLIF(uv.ultima_venda_em, ''), NULLIF(e.entrada_estoque_em, ''), NULLIF(e.atualizado_em, ''), ?) AS ref_item
         FROM estoque_itens e
+        JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+        JOIN colecoes c ON c.id = cat.colecao_id
         LEFT JOIN ult_venda uv ON uv.estoque_item_id = e.id
-        WHERE e.quantidade > 0
+        WHERE e.quantidade > 0 {where_extra}
         """,
-        (ref_date.isoformat(),),
+        params,
     ).fetchall()
 
     for r in rows:
@@ -208,15 +236,16 @@ def _coletar_serie_mensal(conn, ref_date: date, total_meses: int) -> list[dict]:
     return serie
 
 
-def obter_dashboard_insights(conn, meses: int = 6, dias_defasagem: int = 30, data_ref: str | None = None) -> dict:
+def obter_dashboard_insights(conn, meses: int = 6, dias_defasagem: int = 30, data_ref: str | None = None, jogo: str = "") -> dict:
     """Agrega alertas acionáveis, concentração de capital, aging e série mensal."""
     ref_date = _parse_date(data_ref, date.today())
     total_meses = max(3, min(12, int(meses)))
     dias_def = max(1, int(dias_defasagem))
+    jogo_norm = database.normalizar_jogo(jogo)
     return {
         "data_ref": ref_date.isoformat(),
-        "alertas": _coletar_alertas(conn, ref_date, dias_def),
-        "faixas_preco": _coletar_faixas_preco(conn),
-        "aging": _coletar_aging(conn, ref_date),
+        "alertas": _coletar_alertas(conn, ref_date, dias_def, jogo=jogo_norm),
+        "faixas_preco": _coletar_faixas_preco(conn, jogo=jogo_norm),
+        "aging": _coletar_aging(conn, ref_date, jogo=jogo_norm),
         "serie_mensal": _coletar_serie_mensal(conn, ref_date, total_meses),
     }

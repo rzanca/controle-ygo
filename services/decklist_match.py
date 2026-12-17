@@ -9,8 +9,11 @@ _RE_CABECALHO_SECAO = re.compile(
 )
 _RE_PASSCODE_YDK = re.compile(r"^\d{5,9}$")
 _RE_CODIGO_CARTA = re.compile(
-    r"^(?:yugioh[_\-\s]*)?[A-Za-z0-9]{2,6}-[A-Za-z]{0,3}\d{1,4}[A-Za-z0-9]*$",
+    r"^(?:yugioh[_\-\s]*|pokemon[_\-\s]*)?[A-Za-z0-9]{2,6}[-_][A-Za-z]{0,3}\d{1,4}(?:/\d+)?[A-Za-z0-9]*$",
     re.IGNORECASE,
+)
+_RE_PTCGL_LINHA = re.compile(
+    r"^(.+?)\s+([A-Za-z0-9]{2,6})\s+(\d+(?:/\d+)?[A-Za-z]*)$"
 )
 _RE_QTD_INICIO_X = re.compile(r"^(\d+)\s*[xX]\s+(.+)$")
 _RE_QTD_INICIO = re.compile(r"^(\d+)\s+(.+)$")
@@ -71,12 +74,22 @@ def parsear_linhas_lista(texto: str) -> list[dict]:
             continue
 
         tipo = "CODIGO" if _RE_CODIGO_CARTA.match(termo) else "NOME"
+        codigo_pkm = ""
+        nome_pkm = ""
+        if tipo == "NOME":
+            m_ptcgl = _RE_PTCGL_LINHA.match(termo)
+            if m_ptcgl:
+                nome_pkm = m_ptcgl.group(1).strip()
+                codigo_pkm = f"{m_ptcgl.group(2).upper()}-{m_ptcgl.group(3).upper()}"
+                tipo = "PKM_PTCGL"
         itens.append(
             {
                 "linha_original": raw.strip(),
                 "termo": termo,
                 "qtd_pedida": qtd,
                 "tipo": tipo,
+                "codigo_pkm": codigo_pkm,
+                "nome_pkm": nome_pkm,
             }
         )
 
@@ -111,7 +124,13 @@ def _carregar_estoque_ativo(conn: sqlite3.Connection, apenas_com_preco: bool) ->
             continue
         item = dict(r)
         item["_cod_info"] = database.normalizar_codigo_carta(item["codigo"])
+        item["_cod_sem_total"] = re.sub(r"/\d+$", "", item["_cod_info"]["exato"])
         item["_nome_norm"] = database.normalizar_texto(item["nome"])
+        item["_nomes_bilingues"] = [
+            database.normalizar_texto(parte)
+            for parte in str(item["nome"] or "").split(" / ")
+            if database.normalizar_texto(parte)
+        ]
         estoque.append(item)
     return estoque
 
@@ -176,28 +195,34 @@ def casar_lista_estoque(
             )
             continue
 
-        termo_cod = database.normalizar_codigo_carta(termo)
-        termo_norm = database.normalizar_texto(termo)
+        termo_cod = database.normalizar_codigo_carta(linha["codigo_pkm"] or termo)
+        termo_cod_sem_total = re.sub(r"/\d+$", "", termo_cod["exato"])
+        termo_norm = database.normalizar_texto(linha["nome_pkm"] or termo)
 
-        # 1. Match exato de código normalizado
+        # 1. Match exato de código normalizado (YGO ou PKM SET-num com/sem /total)
         candidatos = [
             it
             for it in estoque
             if (
                 termo_cod["exato"] == it["_cod_info"]["exato"]
                 or (
-                    linha["tipo"] == "CODIGO"
+                    linha["tipo"] in ("CODIGO", "PKM_PTCGL")
                     and (
                         termo_cod["base"] == it["_cod_info"]["base"]
                         or termo_cod["base_sem_regiao"] == it["_cod_info"]["base_sem_regiao"]
+                        or termo_cod_sem_total == it["_cod_sem_total"]
                     )
                 )
             )
         ]
 
-        # 2. Match exato de nome normalizado
+        # 2. Match exato de nome normalizado (suportando nomes bilingues "EN / PT")
         if not candidatos and termo_norm:
-            candidatos = [it for it in estoque if it["_nome_norm"] == termo_norm]
+            candidatos = [
+                it
+                for it in estoque
+                if it["_nome_norm"] == termo_norm or termo_norm in it["_nomes_bilingues"]
+            ]
 
         # 3. Match parcial de nome
         if not candidatos and termo_norm and len(termo_norm) >= 2:

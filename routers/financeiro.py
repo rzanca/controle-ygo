@@ -88,8 +88,11 @@ def excluir_despesa(despesa_id: int):
 
 
 @router.get("/api/dashboard")
-def dashboard(mes: str = Query("")):
+def dashboard(mes: str = Query(""), jogo: str = Query("")):
     filtro_data = f"{mes}%" if mes else "%"
+    jogo_norm = database.normalizar_jogo(jogo)
+    where_jogo = "WHERE c.jogo = ?" if jogo_norm else ""
+    params_jogo = (jogo_norm,) if jogo_norm else ()
     with database.get_conn() as conn:
         v = conn.execute(
             """
@@ -120,7 +123,7 @@ def dashboard(mes: str = Query("")):
         ).fetchone()[0]
 
         est = conn.execute(
-            """
+            f"""
             SELECT
                 COALESCE(SUM(CASE WHEN e.quantidade > 0 THEN e.quantidade ELSE 0 END), 0) AS unidades,
                 COALESCE(SUM(CASE WHEN e.quantidade > 0 AND (e.preco_venda_centavos IS NULL OR e.preco_venda_centavos <= 0) THEN 1 ELSE 0 END), 0) AS sem_preco,
@@ -128,14 +131,18 @@ def dashboard(mes: str = Query("")):
                 COALESCE(SUM(CASE WHEN e.quantidade > 0 AND cat.min_preco_centavos > 0 THEN e.quantidade * cat.min_preco_centavos ELSE 0 END), 0) AS valor_min_myp
             FROM estoque_itens e
             JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
-            """
+            JOIN colecoes c ON c.id = cat.colecao_id
+            {where_jogo}
+            """,
+            params_jogo,
         ).fetchone()
 
         roi_colecoes = conn.execute(
-            """
+            f"""
             SELECT
                 c.id,
                 c.nome_exibicao,
+                COALESCE(NULLIF(c.jogo, ''), 'YGO') AS jogo,
                 COALESCE((SELECT SUM(cp.valor_total_centavos) FROM compras_lotes cp WHERE cp.colecao_id = c.id), 0) AS investido,
                 COALESCE((
                     SELECT SUM(vi.quantidade * vi.preco_unitario_centavos)
@@ -157,8 +164,10 @@ def dashboard(mes: str = Query("")):
                     WHERE cat4.colecao_id = c.id
                 ), 0) AS valor_restante
             FROM colecoes c
+            {where_jogo}
             ORDER BY investido DESC, c.nome_exibicao ASC
-            """
+            """,
+            params_jogo,
         ).fetchall()
 
         fluxo_caixa = v["liquido_vendas"] - total_compras - total_despesas
@@ -176,9 +185,10 @@ def dashboard(mes: str = Query("")):
 def dashboard_insights(
     meses: int = Query(6, ge=3, le=12),
     dias_defasagem: int = Query(30, ge=1, le=365),
+    jogo: str = Query(""),
 ):
     with database.get_conn() as conn:
-        return obter_dashboard_insights(conn, meses=meses, dias_defasagem=dias_defasagem)
+        return obter_dashboard_insights(conn, meses=meses, dias_defasagem=dias_defasagem, jogo=jogo)
 
 
 @router.get("/api/financeiro/relatorio-mensal")

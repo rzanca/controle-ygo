@@ -7,7 +7,11 @@ export function esc(s) {
 }
 
 export function codigoCurto(cod) {
-  return String(cod || '').replace(/^yugioh[_\-\s]*/i, '').toUpperCase();
+  const s = String(cod || '').trim();
+  if (/^pokemon[_\-\s]+/i.test(s)) {
+    return s.replace(/^pokemon[_\-\s]+/i, '').replace(/_/g, ' ').toUpperCase();
+  }
+  return s.replace(/^yugioh[_\-\s]*/i, '').toUpperCase();
 }
 
 export function fmtBRL(c) {

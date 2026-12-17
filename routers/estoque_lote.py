@@ -62,11 +62,13 @@ def desfazer_lote(body: LoteUndoIn):
 
 
 @router.get("/api/estoque/classificador/regras")
-def obter_regras_classificador():
+def obter_regras_classificador(jogo: str = "YGO"):
+    jogo_norm = database.normalizar_jogo(jogo) or "YGO"
     with database.get_conn() as conn:
         return {
-            "regras": carregar_regras_pastas(conn),
-            "padrao": obter_regras_padrao(),
+            "jogo": jogo_norm,
+            "regras": carregar_regras_pastas(conn, jogo_norm),
+            "padrao": obter_regras_padrao(jogo_norm),
         }
 
 
@@ -74,10 +76,10 @@ def obter_regras_classificador():
 def atualizar_regras_classificador(body: RegrasPastasPayload):
     with database.get_conn() as conn:
         try:
-            regras = salvar_regras_pastas(conn, body.regras)
+            regras = salvar_regras_pastas(conn, body.regras, body.jogo)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
-        return {"regras": regras}
+        return {"jogo": body.jogo, "regras": regras}
 
 
 @router.post("/api/estoque/classificador/simular")
@@ -88,6 +90,7 @@ def simular_classificador(body: ClassificadorSimularIn):
             colecao_id=body.colecao_id,
             apenas_sem_pasta=body.apenas_sem_pasta,
             apenas_em_estoque=body.apenas_em_estoque,
+            jogo=body.jogo,
         )
 
 

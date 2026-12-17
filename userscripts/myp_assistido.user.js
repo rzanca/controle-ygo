@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MYP Cards - Cadastro Múltiplo Assistido
 // @namespace    https://mypcards.com/
-// @version      1.7.1
+// @version      1.8
 // @description  Exporta catálogo, opções e estoque; importa CSV com trava anti-sobrescrita, suporte a zerar estoque, Log de Confirmação CSV e exportação de Pedido de Venda (JSON) para o Controle YGO.
 // @match        *://*.mypcards.com/*
 // @grant        none
@@ -86,6 +86,14 @@
             .map((o) => ({ value: o.value.trim(), texto: limparTexto(o) }));
     }
 
+    function detectarJogoTelaMyp() {
+        if (/[?&]idmarca=2(?:&|$)/i.test(window.location.search || '')) return 'PKM';
+        if (document.querySelector('a[href*="/pokemon/produto/"]')) return 'PKM';
+        const codEl = document.querySelector('.cadastro-multiplo-linha-info-codigo, .carrinho-item-codigo');
+        if (codEl && /^pokemon_/i.test(limparTexto(codEl))) return 'PKM';
+        return 'YGO';
+    }
+
     function obterLinhasCarta() {
         const linhas = [];
         document.querySelectorAll('.detail-grid .row').forEach((row) => {
@@ -109,7 +117,7 @@
 
             const selIdioma = row.querySelector('select[name="Estoque[ididioma]"]');
             const selQualidade = row.querySelector('select[name="Estoque[qualidadeestoque]"]');
-            const selRaridade = row.querySelector('select[name="Estoque[idfoil]"]');
+            const selRaridade = row.querySelector('select[name="Estoque[idraridade]"], select[name="Estoque[idfoil]"]');
             const selStatus = row.querySelector('select[name="Estoque[statusestoque]"]');
 
             linhas.push({
@@ -643,9 +651,11 @@
         const painel = document.createElement('div');
         painel.id = 'myp-assist-panel';
         painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:300px';
+        const jogo = detectarJogoTelaMyp();
+        const badgeCor = jogo === 'PKM' ? '#eab308;color:#0f172a' : '#2563eb;color:#fff';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Cadastro Assistido</span><span style="font-size:10px;color:#94a3b8;">v1.7.1</span>
+                <span>MYP Cadastro Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.8</span>
             </div>
             <div style="display:flex;gap:6px;margin-bottom:6px;">
                 <button id="btn-export-myp" type="button" style="flex:1;padding:6px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Exportar CSV</button>
@@ -912,9 +922,11 @@
         painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:300px';
 
         const isVenda = ehPedidoDeVenda(article);
+        const jogo = detectarJogoTelaMyp();
+        const badgeCor = jogo === 'PKM' ? '#eab308;color:#0f172a' : '#2563eb;color:#fff';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Pedido Assistido</span><span style="font-size:10px;color:#94a3b8;">v1.7</span>
+                <span>MYP Pedido Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.8</span>
             </div>
             ${isVenda
                 ? `<button id="btn-copiar-pedido-ygo" type="button" style="width:100%;padding:8px 10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:6px;">Copiar Pedido p/ Controle YGO</button>
