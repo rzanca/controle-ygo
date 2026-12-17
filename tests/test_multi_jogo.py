@@ -126,3 +126,19 @@ def test_casar_lista_formato_pokemon_ptcgl(client):
     assert body["resumo"]["nao_encontradas"] == 1
     assert body["itens"][0]["candidatos"][0]["codigo"] == "pokemon_pbl_001/084"
     assert body["itens"][1]["candidatos"][0]["codigo"] == "pokemon_obf_125/197"
+
+
+def test_atalho_liga_yugioh_e_invariante_offline(client):
+    liga_js = client.get("/static/js/liga_ygo.js")
+    assert liga_js.status_code == 200
+    assert "extrairNomeBuscaLiga" in liga_js.text
+    assert "abrirConsultaLigaYugioh" in liga_js.text
+
+    main_js = client.get("/static/js/main.js").text
+    assert "abrirConsultaLigaYugioh" in main_js
+
+    for rota in ("/", "/static/styles.css", "/static/js/estoque_grid.js"):
+        resp = client.get(rota)
+        assert resp.status_code == 200
+        assert "http://" not in resp.text
+        assert "https://" not in resp.text

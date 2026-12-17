@@ -1,5 +1,6 @@
 import { codigoCurto, esc, fmtBRL, fmtNumInput } from './api.js';
 import { aoAlterarFiltroBusca, filtrarItensEstoque, limparTodosFiltrosEstoque } from './estoque_filtros.js';
+import { abrirConsultaLigaYugioh } from './liga_ygo.js';
 import { obterListaOpcoes, state } from './state.js';
 
 let _callbacks = {};
@@ -134,7 +135,12 @@ function criarLinhaEstoque(i, isGlobal) {
     <td class="num"><input type="text" inputmode="decimal" class="est-preco-input" data-field="preco" data-id="${i.id}" data-orig="${esc(precoVal)}" value="${esc(precoVal)}" placeholder="${semPreco ? 'DEFINIR!' : '—'}" style="width:74px;text-align:right;${semPreco ? 'border-color:#dc2626;color:#fca5a5;' : (temEst ? 'font-weight:700;' : '')}" /></td>
     <td><input type="text" list="dl-pastas" data-field="observacao" data-id="${i.id}" data-orig="${esc(obsVal)}" value="${esc(obsVal)}" placeholder="Pasta / dano..." style="width:145px;" /></td>
     <td>${syncBadge}</td>
-    <td class="nowrap"><button type="button" class="btn btn-ghost btn-sm" title="Adicionar outra variante desta carta" data-action="abrir-var" data-id="${i.id}">+Var</button></td>`;
+    <td class="nowrap">
+      <button type="button" class="btn btn-ghost btn-sm" title="Adicionar outra variante desta carta" data-action="abrir-var" data-id="${i.id}">+Var</button>
+      ${((i.colecao_jogo || 'YGO') !== 'PKM' && !/^pokemon_/i.test(i.codigo || '') && (temEst || (i.preco_venda_centavos || 0) >= 2000 || (i.min_preco_centavos || 0) >= 2000))
+        ? `<button type="button" class="btn btn-ghost btn-sm" title="Consultar preço na LigaYugioh" data-action="consultar-liga" data-id="${i.id}">Liga</button>`
+        : ''}
+    </td>`;
   return tr;
 }
 
@@ -265,6 +271,10 @@ export function inicializarGridEstoque(callbacks) {
     else if (action === 'qtd-menos') _callbacks.alterarQtd?.(id, -1, td);
     else if (action === 'qtd-mais') _callbacks.alterarQtd?.(id, 1, td);
     else if (action === 'abrir-var') _callbacks.abrirModalVar?.(id);
+    else if (action === 'consultar-liga') {
+      const it = state.itensColecaoAtual.find(x => x.id === id);
+      if (it) abrirConsultaLigaYugioh(it.nome, it.codigo);
+    }
     else if (action === 'edit-cell') abrirEdicaoCelula(btn);
     else if (action === 'ir-importar') _callbacks.abrirTab?.('importar');
     else if (action === 'limpar-filtros' || action === 'ver-completo') limparFiltrosEstoque();

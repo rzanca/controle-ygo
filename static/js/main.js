@@ -141,12 +141,14 @@ import {
   trocarCandidatoDecklist,
   atualizarQtdDecklist,
 } from './decklist.js';
+import { abrirConsultaLigaYugioh } from './liga_ygo.js';
 import {
   abrirModalMelhorEnvioConfig,
   atualizarRastreioMelhorEnvio,
   cotarMelhorEnvioVenda,
   enviarCarrinhoMelhorEnvio,
   fecharModalMelhorEnvioConfig,
+  abrirConsultaLigaYugioh,
   renderizarBoxEnvioVenda,
   salvarConfigMelhorEnvio,
   salvarRastreioManualVenda,
@@ -325,6 +327,7 @@ Object.assign(window, {
   salvarEdicaoReserva,
   abrirModalMelhorEnvioConfig,
   fecharModalMelhorEnvioConfig,
+  abrirConsultaLigaYugioh,
   salvarConfigMelhorEnvio,
   renderizarBoxEnvioVenda,
   salvarRastreioManualVenda,

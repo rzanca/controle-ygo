@@ -67,6 +67,10 @@ export function renderizarTabelaRadar() {
       ? '<span class="badge b-amber">Pend.</span>'
       : (i.ja_no_myp ? '<span class="badge b-green">OK</span>' : '<span class="muted">—</span>');
 
+    const ligaBtn = (i.colecao_jogo || 'YGO') !== 'PKM'
+      ? ` <button type="button" class="btn btn-ghost btn-sm" title="Consultar preço na LigaYugioh" data-nome="${esc(i.nome)}" data-cod="${esc(i.codigo)}" onclick="abrirConsultaLigaYugioh(this.dataset.nome, this.dataset.cod)">Liga</button>`
+      : '';
+
     return `<tr data-id="${i.id}">
       <td style="text-align:center;"><input type="checkbox" ${checked} onchange="alternarSelecaoRadar(${i.id}, this.checked)" /></td>
       <td class="nowrap"><code title="${esc(i.codigo)}">${esc(codigoCurto(i.codigo))}</code></td>
@@ -81,7 +85,7 @@ export function renderizarTabelaRadar() {
       <td class="num"><input type="text" value="${fmtNumInput(i.preco_venda_centavos)}" style="width:74px;text-align:right;font-weight:700;" onchange="salvarPrecoRadar(${i.id}, this.value)" /></td>
       <td class="num" style="font-weight:700;color:${isAbaixo ? '#f87171' : '#fbbf24'};">${diffStr}</td>
       <td>${alertaBadge}</td>
-      <td>${syncBadge}</td>
+      <td class="nowrap">${syncBadge}${ligaBtn}</td>
     </tr>`;
   }).join('');
 

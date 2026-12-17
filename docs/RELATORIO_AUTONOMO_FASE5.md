@@ -35,3 +35,19 @@
   - Campos de endereço/CPF adicionados em `clientes` e de rastreio/ME em `vendas` via `ALTER TABLE` condicional, sem expor dados sensíveis em `/api/vendas/exportar-csv`.
   - Cliente HTTP 100% stdlib (`urllib.request`) em `services/melhor_envio.py` com mascaramento de token e Declaração de Conteúdo automática (`non_commercial: True`).
 - **Testes:** 63 passando (2 novos em `tests/test_melhor_envio.py`).
+
+## Etapa 5 — `YGO-24`: Apoio Rápido de Preço na LigaYugioh
+- **Arquivos alterados:** `static/js/liga_ygo.js`, `static/js/estoque_grid.js`, `static/js/radar_precos.js`, `static/js/main.js`, `tests/test_multi_jogo.py`.
+- **Decisões técnicas:**
+  - URL externa isolada exclusivamente em `static/js/liga_ygo.js` para manter `/`, `styles.css` e `estoque_grid.js` 100% livres de `http://`/`https://`.
+  - Botão `Liga` exibido apenas para cartas YGO no Estoque (delegação `data-action="consultar-liga"`) e no Radar de Preços.
+- **Testes:** 64 passando (1 novo em `tests/test_multi_jogo.py`).
+
+## Resumo da Sessão Autônoma
+- **Branch:** `feat/fase5-autonomo`
+- **Etapas concluídas:** Etapa 0 (`060d0a6`), Etapa 1 (`2443a6a`), Etapa 2 (`d82fb6c`), Etapa 3 (`d58496c`), Etapa 4 (`60e1a81`) e Etapa 5 (commit final).
+- **Checklist de validação manual pós-retorno:**
+  1. Testar no navegador o fluxo Pokémon (`idmarca=2`) com `userscripts/myp_assistido.user.js` v1.8.
+  2. Configurar token Sandbox/Produção e CEP do remetente em *Config. Melhor Envio* (Histórico de Vendas) e simular uma cotação.
+  3. Validar atalho `Liga` em uma carta YGO no Estoque e no Radar de Preços.
+  4. Quando tiver o HTML real de `#comprador-box` em `/pedido/<id>`, seguir com `YGO-23B`.
