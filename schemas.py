@@ -261,7 +261,11 @@ class ReservaCreate(BaseModel):
 class ReservaUpdate(BaseModel):
     status: Optional[str] = None
     valido_ate: Optional[str] = None
+    estender_dias: Optional[int] = None
     observacao: Optional[str] = None
+    cliente_id: Optional[int] = None
+    comprador: Optional[str] = None
+    itens: Optional[list[ReservaItemIn]] = None
 
 
 class ReprecificacaoLoteAcaoIn(BaseModel):

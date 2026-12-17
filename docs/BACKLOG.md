@@ -41,6 +41,6 @@
 - [x] **YGO-19:** Edição em lote de `entrada_estoque_em` (Aging retroativo a partir de compras antigas, com Dry-Run e Undo).
 - [x] **YGO-20:** Fundação Multi-Jogo (`YGO` + `PKM`) em `colecoes`, filtros globais/Dashboard, auto-classificador por jogo e `myp_assistido.user.js` compatível com Pokémon.
 - [x] **YGO-21:** Compras & Despesas v2 (edição `PATCH`, Compra Pai/Filho com rateio de frete no ROI por coleção, duplicação rápida, filtros e gráficos SVG em `<details>`).
-- [ ] **YGO-22:** Redesenho UX de Vendas (layout PDV 2 colunas + fatiamento de `vendas.js`), revisão de Casar Lista (`Disponíveis` vs. `Faltantes` + copiar faltantes) e Reservas (edição de itens + prorrogação `+3 dias`).
+- [x] **YGO-22:** Redesenho UX de Vendas (layout PDV 2 colunas + fatiamento de `vendas.js`), revisão de Casar Lista (`Disponíveis` vs. `Faltantes` + copiar faltantes) e Reservas (edição de itens + prorrogação `+3 dias`).
 - [ ] **YGO-23:** Cadastro completo de cliente (`myp_assistido.user.js` v1.8 a partir do HTML real do MYP) + integração API Melhor Envio (cotação + envio ao carrinho com Declaração de Conteúdo + rastreio).
 - [ ] **YGO-24:** Apoio rápido de preço na LigaYugioh para Hits (atalho assistido sem scraping backend, preparando terreno para futuro canal com CNPJ).

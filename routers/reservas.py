@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -154,6 +154,12 @@ def atualizar_reserva(reserva_id: int, body: ReservaUpdate):
         if not atual:
             raise HTTPException(404, "Reserva não encontrada.")
 
+        if body.itens is not None:
+            if (atual["status"] or "") != "ATIVA":
+                raise HTTPException(400, "Somente reservas ativas podem ter seus itens editados.")
+            if not body.itens:
+                raise HTTPException(400, "A reserva precisa ter ao menos 1 item.")
+
         campos = []
         valores = []
         if body.status is not None:
@@ -162,16 +168,80 @@ def atualizar_reserva(reserva_id: int, body: ReservaUpdate):
                 raise HTTPException(400, f"Status inválido: {body.status}")
             campos.append("status = ?")
             valores.append(st)
-        if body.valido_ate is not None:
+
+        if body.estender_dias is not None and body.estender_dias > 0:
+            hoje = date.today()
+            try:
+                base_dt = date.fromisoformat((atual["valido_ate"] or "")[:10])
+            except ValueError:
+                base_dt = hoje
+            nova_dt = max(base_dt, hoje) + timedelta(days=int(body.estender_dias))
+            campos.append("valido_ate = ?")
+            valores.append(nova_dt.isoformat())
+        elif body.valido_ate is not None:
             campos.append("valido_ate = ?")
             valores.append(body.valido_ate.strip())
+
         if body.observacao is not None:
             campos.append("observacao = ?")
             valores.append(body.observacao.strip())
+        if "cliente_id" in body.model_fields_set:
+            campos.append("cliente_id = ?")
+            valores.append(body.cliente_id)
+        if body.comprador is not None:
+            campos.append("comprador = ?")
+            valores.append(body.comprador.strip())
 
-        if campos:
-            valores.append(reserva_id)
-            conn.execute(f"UPDATE reservas SET {', '.join(campos)} WHERE id = ?", valores)
+        itens_preparados = []
+        if body.itens is not None:
+            for it in body.itens:
+                if it.quantidade <= 0:
+                    raise HTTPException(400, "Quantidade do item deve ser maior que zero.")
+                est = conn.execute(
+                    """
+                    SELECT e.id, e.idioma, e.qualidade, e.raridade, cat.codigo, cat.nome
+                    FROM estoque_itens e
+                    JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+                    WHERE e.id = ?
+                    """,
+                    (it.estoque_item_id,),
+                ).fetchone()
+                if not est:
+                    raise HTTPException(404, f"Item de estoque #{it.estoque_item_id} não encontrado.")
+                variante = " / ".join(p for p in (est["idioma"], est["qualidade"], est["raridade"]) if p)
+                itens_preparados.append((
+                    reserva_id,
+                    est["id"],
+                    est["codigo"],
+                    est["nome"],
+                    variante,
+                    it.quantidade,
+                    it.preco_unitario_centavos,
+                ))
+
+        if conn.in_transaction:
+            conn.commit()
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            if campos:
+                valores.append(reserva_id)
+                conn.execute(f"UPDATE reservas SET {', '.join(campos)} WHERE id = ?", valores)
+            if body.itens is not None:
+                conn.execute("DELETE FROM reserva_itens WHERE reserva_id = ?", (reserva_id,))
+                for tup in itens_preparados:
+                    conn.execute(
+                        """
+                        INSERT INTO reserva_itens (
+                            reserva_id, estoque_item_id, codigo_snapshot, nome_snapshot,
+                            variante_snapshot, quantidade, preco_unitario_centavos
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        tup,
+                    )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
 
         novo = conn.execute("SELECT * FROM reservas WHERE id = ?", (reserva_id,)).fetchone()
         return dict(novo)

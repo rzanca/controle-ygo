@@ -20,3 +20,11 @@
   - Rateio proporcional com `Decimal` + `ROUND_HALF_UP` ajustando o último item para fechar exatamente `valor_total_centavos`, integrado em `roi_colecoes` de `GET /api/dashboard`.
   - Removido `#dash-jogo` duplicado que existia na aba Financeiro, substituído por `#fin-jogo`.
 - **Testes:** 60 passando (3 novos em `tests/test_compras_despesas.py`).
+
+## Etapa 3 — `YGO-22`: Redesenho UX de Vendas, Casar Lista e Reservas
+- **Arquivos alterados:** `schemas.py`, `routers/reservas.py`, `static/styles.css`, `static/index.html`, `static/js/vendas.js`, `static/js/vendas_pdv.js`, `static/js/vendas_historico.js`, `static/js/vendas_myp.js`, `static/js/decklist.js`, `static/js/reservas.js`, `static/js/main.js`, `tests/test_vendas_caixa.py`.
+- **Decisões técnicas:**
+  - `vendas.js` (651 linhas) fatiado em módulos especializados (`vendas_pdv.js`, `vendas_historico.js`, `vendas_myp.js`) mantendo re-exports em `vendas.js`.
+  - PDV em 2 colunas com sidebar sticky, navegação por teclado (`↑`/`↓`/`Enter`/`Esc`) na busca de cartas e resumo financeiro destacado.
+  - `PATCH /api/reservas/{id}` suporta `estender_dias` (`+3d`) e edição atômica de `itens` somente para reservas `ATIVA`.
+- **Testes:** 61 passando (1 novo em `tests/test_vendas_caixa.py`).

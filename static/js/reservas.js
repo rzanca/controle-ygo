@@ -2,6 +2,7 @@ import { api, atualizarBadgesGlobais, codigoCurto, esc, fmtBRL, toast } from './
 import { state } from './state.js';
 
 let reservasCache = [];
+let reservaEditando = null;
 
 const STATUS_BADGE = {
   ATIVA: { cls: 'b-amber', label: 'Ativa' },
@@ -71,19 +72,21 @@ export async function carregarReservas() {
 
     const acoes = r.status === 'ATIVA'
       ? `
-        <button type="button" class="btn btn-green btn-sm" onclick="converterReservaEmVenda(${r.id})">Converter em Venda</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="abrirModalPicking('reserva', ${r.id})">Imprimir</button>
+        <button type="button" class="btn btn-amber btn-sm" onclick="prorrogarReserva(${r.id}, 3)" title="Prorrogar validade em +3 dias">+3d</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="abrirModalEditarReserva(${r.id})">Editar</button>
+        <button type="button" class="btn btn-green btn-sm" onclick="converterReservaEmVenda(${r.id})">Virar Venda</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="abrirModalPicking('reserva', ${r.id})">Picking</button>
         <button type="button" class="btn btn-blue btn-sm" onclick="copiarWhatsAppReserva(${r.id})">WhatsApp</button>
         <button type="button" class="btn btn-red btn-sm" onclick="cancelarReserva(${r.id})">Cancelar</button>
       `
       : `
-        <button type="button" class="btn btn-ghost btn-sm" onclick="abrirModalPicking('reserva', ${r.id})">Imprimir</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="abrirModalPicking('reserva', ${r.id})">Picking</button>
         <button type="button" class="btn btn-blue btn-sm" onclick="copiarWhatsAppReserva(${r.id})">WhatsApp</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="excluirReserva(${r.id})">Excluir</button>
       `;
 
     return `
-      <tr>
+      <tr class="${r.vencida && r.status === 'ATIVA' ? 'res-vencida-row' : ''}">
         <td class="nowrap"><strong>#${r.id}</strong></td>
         <td class="nowrap">${esc(r.valido_ate)}${vencBadge}</td>
         <td><strong>${esc(r.cliente_nome)}</strong></td>
@@ -206,4 +209,88 @@ export async function excluirReserva(id) {
   await carregarReservas();
   await atualizarBadgesGlobais();
   toast(`Reserva #${id} excluída.`);
+}
+
+export async function prorrogarReserva(id, dias = 3) {
+  const res = await api(`/api/reservas/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ estender_dias: dias }),
+  });
+  await carregarReservas();
+  await atualizarBadgesGlobais();
+  toast(`Reserva #${id} prorrogada até ${res.valido_ate}.`);
+}
+
+function renderizarItensModalEditarReserva() {
+  const tbody = document.getElementById('res-edit-itens');
+  if (!tbody || !reservaEditando) return;
+  tbody.innerHTML = reservaEditando.itens.map((it, idx) => `
+    <tr>
+      <td><code>${esc(codigoCurto(it.codigo_snapshot))}</code> ${esc(it.nome_snapshot)} <span class="muted">${esc(it.variante_snapshot || '')}</span></td>
+      <td style="text-align:center;">
+        <input type="number" min="1" value="${it.quantidade}" style="width:62px;text-align:center;"
+          onchange="ajustarItemReservaModal(${idx}, this.value)" />
+      </td>
+      <td class="num">${fmtBRL(it.preco_unitario_centavos)}</td>
+      <td><button type="button" class="btn btn-red btn-sm" onclick="removerItemReservaModal(${idx})">X</button></td>
+    </tr>
+  `).join('') || '<tr><td colspan="4" class="muted">Nenhum item na reserva.</td></tr>';
+}
+
+export function abrirModalEditarReserva(id) {
+  const r = reservasCache.find(x => x.id === id);
+  if (!r) return;
+  reservaEditando = {
+    id: r.id,
+    valido_ate: r.valido_ate || '',
+    observacao: r.observacao || '',
+    itens: (r.itens || []).map(it => ({ ...it })),
+  };
+  document.getElementById('res-edit-titulo').textContent = `Editar Reserva #${r.id} — ${r.cliente_nome}`;
+  document.getElementById('res-edit-validade').value = reservaEditando.valido_ate;
+  document.getElementById('res-edit-obs').value = reservaEditando.observacao;
+  renderizarItensModalEditarReserva();
+  document.getElementById('modal-editar-reserva').style.display = 'flex';
+}
+
+export function fecharModalEditarReserva() {
+  document.getElementById('modal-editar-reserva').style.display = 'none';
+  reservaEditando = null;
+}
+
+export function ajustarItemReservaModal(idx, val) {
+  if (!reservaEditando || !reservaEditando.itens[idx]) return;
+  reservaEditando.itens[idx].quantidade = Math.max(1, parseInt(val || '1', 10));
+}
+
+export function removerItemReservaModal(idx) {
+  if (!reservaEditando) return;
+  if (reservaEditando.itens.length <= 1) return toast('A reserva precisa ter ao menos 1 item.', true);
+  reservaEditando.itens.splice(idx, 1);
+  renderizarItensModalEditarReserva();
+}
+
+export async function salvarEdicaoReserva() {
+  if (!reservaEditando) return;
+  const validoAte = document.getElementById('res-edit-validade').value.trim();
+  const obs = document.getElementById('res-edit-obs').value.trim();
+  await api(`/api/reservas/${reservaEditando.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      valido_ate: validoAte,
+      observacao: obs,
+      itens: reservaEditando.itens.map(it => ({
+        estoque_item_id: it.estoque_item_id,
+        quantidade: it.quantidade,
+        preco_unitario_centavos: it.preco_unitario_centavos,
+      })),
+    }),
+  });
+  const rid = reservaEditando.id;
+  fecharModalEditarReserva();
+  await carregarReservas();
+  await atualizarBadgesGlobais();
+  toast(`Reserva #${rid} atualizada.`);
 }

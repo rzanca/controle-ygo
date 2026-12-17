@@ -4,6 +4,7 @@ import { adicionarItensAoCarrinhoExterno } from './vendas.js';
 
 let resultadoAtual = null;
 let selecoes = []; // [{ candIdx: number, qtd: number }]
+let filtroResultadoAtual = 'todas'; // 'todas' | 'disponiveis' | 'faltantes'
 
 const STATUS_BADGE = {
   ENCONTRADA: { cls: 'b-green', label: 'Encontrada' },
@@ -36,9 +37,17 @@ export function limparDecklist() {
   if (txt) txt.value = '';
   document.getElementById('dl-ydk-aviso').style.display = 'none';
   document.getElementById('dl-resumo').style.display = 'none';
+  const abasEl = document.getElementById('dl-abas-filtro');
+  if (abasEl) abasEl.style.display = 'none';
   document.getElementById('dl-resultado-wrap').style.display = 'none';
   document.getElementById('dl-tbody').innerHTML = '';
   document.getElementById('dl-total-selecionado').innerHTML = '';
+  filtroResultadoAtual = 'todas';
+}
+
+export function filtrarResultadoDecklist(aba) {
+  filtroResultadoAtual = aba || 'todas';
+  renderizarResultadoDecklist();
 }
 
 export async function cruzarListaEstoque(btn = null) {
@@ -123,6 +132,18 @@ export function renderizarResultadoDecklist() {
   const wrap = document.getElementById('dl-resultado-wrap');
   const tbody = document.getElementById('dl-tbody');
   const itens = resultadoAtual.itens || [];
+  const totalDisp = itens.filter(it => it.status === 'ENCONTRADA' || it.status === 'PARCIAL').length;
+  const totalFalt = itens.filter(it => it.status === 'NAO_ENCONTRADA' || it.status === 'YDK_PASSCODE').length;
+
+  const abasEl = document.getElementById('dl-abas-filtro');
+  if (abasEl) {
+    abasEl.style.display = itens.length ? 'flex' : 'none';
+    abasEl.innerHTML = `
+      <button type="button" class="visao-pill ${filtroResultadoAtual === 'todas' ? 'active' : ''}" onclick="filtrarResultadoDecklist('todas')">Todas (${itens.length})</button>
+      <button type="button" class="visao-pill ${filtroResultadoAtual === 'disponiveis' ? 'active' : ''}" onclick="filtrarResultadoDecklist('disponiveis')">Disponíveis / Parciais (${totalDisp})</button>
+      <button type="button" class="visao-pill ${filtroResultadoAtual === 'faltantes' ? 'active' : ''}" onclick="filtrarResultadoDecklist('faltantes')">Faltantes (${totalFalt})</button>
+    `;
+  }
 
   if (!itens.length) {
     wrap.style.display = 'none';
@@ -130,8 +151,16 @@ export function renderizarResultadoDecklist() {
     return;
   }
 
+  const filtrados = itens
+    .map((it, idx) => ({ it, idx }))
+    .filter(({ it }) => {
+      if (filtroResultadoAtual === 'disponiveis') return it.status === 'ENCONTRADA' || it.status === 'PARCIAL';
+      if (filtroResultadoAtual === 'faltantes') return it.status === 'NAO_ENCONTRADA' || it.status === 'YDK_PASSCODE';
+      return true;
+    });
+
   wrap.style.display = 'block';
-  tbody.innerHTML = itens.map((it, idx) => {
+  tbody.innerHTML = filtrados.map(({ it, idx }) => {
     const st = STATUS_BADGE[it.status] || { cls: 'b-amber', label: it.status };
     const cands = it.candidatos || [];
     const sel = selecoes[idx] || { candIdx: -1, qtd: 0 };
@@ -168,7 +197,7 @@ export function renderizarResultadoDecklist() {
         <td class="num nowrap"><strong>${totLinha !== null ? fmtBRL(totLinha) : '—'}</strong></td>
       </tr>
     `;
-  }).join('');
+  }).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;">Nenhum item neste filtro.</td></tr>';
 
   atualizarTotaisDecklist();
 }
@@ -257,6 +286,24 @@ export function enviarDecklistParaVenda() {
   }
   const qtdAdicionada = adicionarItensAoCarrinhoExterno(itens);
   toast(`${qtdAdicionada} unidade(s) enviada(s) para o carrinho de Nova Venda.`);
+}
+
+export async function copiarFaltantesDecklist() {
+  const faltantes = (resultadoAtual?.itens || []).filter(i => i.status === 'NAO_ENCONTRADA' || i.status === 'YDK_PASSCODE');
+  if (!faltantes.length) {
+    toast('Nenhuma carta faltante na lista atual.');
+    return;
+  }
+  const linhas = [
+    '*Cartas Faltantes (Wantlist):*',
+    ...faltantes.map(f => `• ${f.qtd_pedida}x ${f.termo}`),
+  ];
+  try {
+    await navigator.clipboard.writeText(linhas.join('\n'));
+    toast(`${faltantes.length} item(ns) faltante(s) copiado(s) para WhatsApp!`);
+  } catch {
+    toast('Não foi possível copiar automaticamente.', true);
+  }
 }
 
 export async function criarReservaDecklist(btn) {

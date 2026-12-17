@@ -83,58 +83,64 @@
         </table>
       </div>
     </div>
-    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (LARGURA TOTAL) -->
+    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (2 COLUNAS) -->
     <div id="vsub-decklist" class="subtab">
-      <div class="card">
-        <div class="row-between" style="margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0;">Casar Lista / Wantlist</h3>
-            <span class="muted" style="font-size:12px;">Cole uma lista do WhatsApp, decklist em texto ou arquivo .txt/.ydk para cruzar com o estoque ativo.</span>
-          </div>
-          <div class="row">
-            <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">Carregar .txt / .ydk</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
-          </div>
-        </div>
-
-        <textarea id="dl-texto" rows="6" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
-          placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;Called by the Grave x1&#10;Infinite Impermanence (3)"></textarea>
-
-        <div class="row-between" style="margin-bottom:10px;">
-          <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço definido</label>
-          <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
-        </div>
-
-        <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
-          <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte ou copie a lista com nomes ou códigos de coleção (ex.: no YGO Omega ou Neuron) e cole acima.
-        </div>
-
-        <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:10px;"></div>
-
-        <div id="dl-resultado-wrap" style="display:none;">
-          <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pedido</th>
-                  <th>Status</th>
-                  <th>Carta / Variante no Estoque</th>
-                  <th style="text-align:center;">Qtd Cotada</th>
-                  <th class="num">Unitário</th>
-                  <th class="num">Total</th>
-                </tr>
-              </thead>
-              <tbody id="dl-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
-            <div id="dl-total-selecionado" style="font-size:14px;font-weight:600;"></div>
+      <div class="dl-grid">
+        <div class="card" style="margin-bottom:0;">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <h3 style="margin:0;">Casar Lista / Wantlist</h3>
+              <span class="muted" style="font-size:11px;">Cole lista YGO, Pokémon PTCGL/Limitless ou .txt/.ydk.</span>
+            </div>
             <div class="row">
-              <button type="button" class="btn btn-blue" onclick="copiarOrcamentoDecklist()">Copiar Orçamento WhatsApp</button>
-              <button type="button" class="btn btn-amber" onclick="criarReservaDecklist(this)">Criar Reserva</button>
-              <button type="button" class="btn btn-green" onclick="enviarDecklistParaVenda()">Enviar para Nova Venda</button>
+              <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">.txt / .ydk</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
+            </div>
+          </div>
+
+          <textarea id="dl-texto" rows="12" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
+            placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;2 Tropius PBL 001&#10;1 Charizard ex OBF 125"></textarea>
+
+          <div class="row-between">
+            <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço</label>
+            <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+          <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
+            <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte com nomes ou códigos.
+          </div>
+
+          <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:8px;"></div>
+          <div id="dl-abas-filtro" class="visoes-bar row" style="display:none;margin-bottom:8px;"></div>
+
+          <div id="dl-resultado-wrap" style="display:none;">
+            <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Status</th>
+                    <th>Carta / Variante no Estoque</th>
+                    <th style="text-align:center;">Qtd Cotada</th>
+                    <th class="num">Unitário</th>
+                    <th class="num">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="dl-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);gap:8px;">
+              <div id="dl-total-selecionado" style="font-size:13px;font-weight:600;"></div>
+              <div class="row">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="copiarFaltantesDecklist()">Copiar Faltantes p/ WhatsApp</button>
+                <button type="button" class="btn btn-blue btn-sm" onclick="copiarOrcamentoDecklist()">Copiar Orçamento</button>
+                <button type="button" class="btn btn-amber btn-sm" onclick="criarReservaDecklist(this)">Criar Reserva</button>
+                <button type="button" class="btn btn-green btn-sm" onclick="enviarDecklistParaVenda()">Enviar p/ Nova Venda</button>
+              </div>
             </div>
           </div>
         </div>
@@ -405,58 +411,64 @@
         </div>
       </div>
     </div>
-    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (LARGURA TOTAL) -->
+    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (2 COLUNAS) -->
     <div id="vsub-decklist" class="subtab">
-      <div class="card">
-        <div class="row-between" style="margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0;">Casar Lista / Wantlist</h3>
-            <span class="muted" style="font-size:12px;">Cole uma lista do WhatsApp, decklist em texto ou arquivo .txt/.ydk para cruzar com o estoque ativo.</span>
-          </div>
-          <div class="row">
-            <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">Carregar .txt / .ydk</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
-          </div>
-        </div>
-
-        <textarea id="dl-texto" rows="6" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
-          placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;Called by the Grave x1&#10;Infinite Impermanence (3)"></textarea>
-
-        <div class="row-between" style="margin-bottom:10px;">
-          <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço definido</label>
-          <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
-        </div>
-
-        <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
-          <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte ou copie a lista com nomes ou códigos de coleção (ex.: no YGO Omega ou Neuron) e cole acima.
-        </div>
-
-        <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:10px;"></div>
-
-        <div id="dl-resultado-wrap" style="display:none;">
-          <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pedido</th>
-                  <th>Status</th>
-                  <th>Carta / Variante no Estoque</th>
-                  <th style="text-align:center;">Qtd Cotada</th>
-                  <th class="num">Unitário</th>
-                  <th class="num">Total</th>
-                </tr>
-              </thead>
-              <tbody id="dl-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
-            <div id="dl-total-selecionado" style="font-size:14px;font-weight:600;"></div>
+      <div class="dl-grid">
+        <div class="card" style="margin-bottom:0;">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <h3 style="margin:0;">Casar Lista / Wantlist</h3>
+              <span class="muted" style="font-size:11px;">Cole lista YGO, Pokémon PTCGL/Limitless ou .txt/.ydk.</span>
+            </div>
             <div class="row">
-              <button type="button" class="btn btn-blue" onclick="copiarOrcamentoDecklist()">Copiar Orçamento WhatsApp</button>
-              <button type="button" class="btn btn-amber" onclick="criarReservaDecklist(this)">Criar Reserva</button>
-              <button type="button" class="btn btn-green" onclick="enviarDecklistParaVenda()">Enviar para Nova Venda</button>
+              <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">.txt / .ydk</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
+            </div>
+          </div>
+
+          <textarea id="dl-texto" rows="12" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
+            placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;2 Tropius PBL 001&#10;1 Charizard ex OBF 125"></textarea>
+
+          <div class="row-between">
+            <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço</label>
+            <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+          <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
+            <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte com nomes ou códigos.
+          </div>
+
+          <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:8px;"></div>
+          <div id="dl-abas-filtro" class="visoes-bar row" style="display:none;margin-bottom:8px;"></div>
+
+          <div id="dl-resultado-wrap" style="display:none;">
+            <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Status</th>
+                    <th>Carta / Variante no Estoque</th>
+                    <th style="text-align:center;">Qtd Cotada</th>
+                    <th class="num">Unitário</th>
+                    <th class="num">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="dl-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);gap:8px;">
+              <div id="dl-total-selecionado" style="font-size:13px;font-weight:600;"></div>
+              <div class="row">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="copiarFaltantesDecklist()">Copiar Faltantes p/ WhatsApp</button>
+                <button type="button" class="btn btn-blue btn-sm" onclick="copiarOrcamentoDecklist()">Copiar Orçamento</button>
+                <button type="button" class="btn btn-amber btn-sm" onclick="criarReservaDecklist(this)">Criar Reserva</button>
+                <button type="button" class="btn btn-green btn-sm" onclick="enviarDecklistParaVenda()">Enviar p/ Nova Venda</button>
+              </div>
             </div>
           </div>
         </div>
@@ -598,58 +610,64 @@
         </table>
       </div>
     </div>
-    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (LARGURA TOTAL) -->
+    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (2 COLUNAS) -->
     <div id="vsub-decklist" class="subtab">
-      <div class="card">
-        <div class="row-between" style="margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0;">Casar Lista / Wantlist</h3>
-            <span class="muted" style="font-size:12px;">Cole uma lista do WhatsApp, decklist em texto ou arquivo .txt/.ydk para cruzar com o estoque ativo.</span>
-          </div>
-          <div class="row">
-            <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">Carregar .txt / .ydk</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
-          </div>
-        </div>
-
-        <textarea id="dl-texto" rows="6" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
-          placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;Called by the Grave x1&#10;Infinite Impermanence (3)"></textarea>
-
-        <div class="row-between" style="margin-bottom:10px;">
-          <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço definido</label>
-          <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
-        </div>
-
-        <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
-          <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte ou copie a lista com nomes ou códigos de coleção (ex.: no YGO Omega ou Neuron) e cole acima.
-        </div>
-
-        <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:10px;"></div>
-
-        <div id="dl-resultado-wrap" style="display:none;">
-          <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pedido</th>
-                  <th>Status</th>
-                  <th>Carta / Variante no Estoque</th>
-                  <th style="text-align:center;">Qtd Cotada</th>
-                  <th class="num">Unitário</th>
-                  <th class="num">Total</th>
-                </tr>
-              </thead>
-              <tbody id="dl-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
-            <div id="dl-total-selecionado" style="font-size:14px;font-weight:600;"></div>
+      <div class="dl-grid">
+        <div class="card" style="margin-bottom:0;">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <h3 style="margin:0;">Casar Lista / Wantlist</h3>
+              <span class="muted" style="font-size:11px;">Cole lista YGO, Pokémon PTCGL/Limitless ou .txt/.ydk.</span>
+            </div>
             <div class="row">
-              <button type="button" class="btn btn-blue" onclick="copiarOrcamentoDecklist()">Copiar Orçamento WhatsApp</button>
-              <button type="button" class="btn btn-amber" onclick="criarReservaDecklist(this)">Criar Reserva</button>
-              <button type="button" class="btn btn-green" onclick="enviarDecklistParaVenda()">Enviar para Nova Venda</button>
+              <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">.txt / .ydk</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
+            </div>
+          </div>
+
+          <textarea id="dl-texto" rows="12" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
+            placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;2 Tropius PBL 001&#10;1 Charizard ex OBF 125"></textarea>
+
+          <div class="row-between">
+            <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço</label>
+            <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+          <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
+            <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte com nomes ou códigos.
+          </div>
+
+          <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:8px;"></div>
+          <div id="dl-abas-filtro" class="visoes-bar row" style="display:none;margin-bottom:8px;"></div>
+
+          <div id="dl-resultado-wrap" style="display:none;">
+            <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Status</th>
+                    <th>Carta / Variante no Estoque</th>
+                    <th style="text-align:center;">Qtd Cotada</th>
+                    <th class="num">Unitário</th>
+                    <th class="num">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="dl-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);gap:8px;">
+              <div id="dl-total-selecionado" style="font-size:13px;font-weight:600;"></div>
+              <div class="row">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="copiarFaltantesDecklist()">Copiar Faltantes p/ WhatsApp</button>
+                <button type="button" class="btn btn-blue btn-sm" onclick="copiarOrcamentoDecklist()">Copiar Orçamento</button>
+                <button type="button" class="btn btn-amber btn-sm" onclick="criarReservaDecklist(this)">Criar Reserva</button>
+                <button type="button" class="btn btn-green btn-sm" onclick="enviarDecklistParaVenda()">Enviar p/ Nova Venda</button>
+              </div>
             </div>
           </div>
         </div>
@@ -703,93 +721,101 @@
       <button id="subbtn-clientes" onclick="abrirSubTabVenda('clientes', this)">Clientes</button>
     </div>
 
-    <!-- SUB-ABA 1: NOVA VENDA (LARGURA TOTAL) -->
+    <!-- SUB-ABA 1: NOVA VENDA (PDV 2 COLUNAS) -->
     <div id="vsub-nova" class="subtab active">
-      <div class="card">
-        <div class="row-between" style="margin-bottom:10px;">
-          <h3 style="margin:0;">Dados da Venda e Cliente</h3>
-          <button type="button" class="btn btn-blue btn-sm" onclick="abrirModalImportarPedidoMyp()">Colar Pedido MYP</button>
-        </div>
-        <div id="v-myp-import-banner" class="warn-box" style="display:none;margin-bottom:10px;"></div>
-        <div id="v-reserva-banner" class="warn-box" style="display:none;margin-bottom:10px;"></div>
-        <div class="row" style="margin-bottom:10px;">
-          <label>Data: <input type="date" id="v-data" /></label>
-          <label>Canal:
-            <select id="v-canal" onchange="alternarCanalVenda()">
-              <option value="MYP">MYP Cards</option>
-              <option value="PRESENCIAL">Presencial / Grupo</option>
-            </select>
-          </label>
-          <label>Forma Pgto:
-            <select id="v-forma-pgto">
-              <option value="PIX">PIX</option>
-              <option value="DINHEIRO">Dinheiro</option>
-              <option value="CARTAO">Cartão</option>
-              <option value="SALDO_MYP">Saldo MYP</option>
-              <option value="CONTA_TROCA">Conta / Troca</option>
-            </select>
-          </label>
-          <label>Status:
-            <select id="v-status-pgto">
-              <option value="PAGO">Pago</option>
-              <option value="PENDENTE">Pendente (Em conta)</option>
-            </select>
-          </label>
-        </div>
+      <div id="v-myp-import-banner" class="warn-box" style="display:none;margin-bottom:10px;"></div>
+      <div id="v-reserva-banner" class="warn-box" style="display:none;margin-bottom:10px;"></div>
+      <div class="pdv-grid">
+        <div class="card" style="margin-bottom:0;">
+          <div class="row-between" style="margin-bottom:10px;">
+            <h3 style="margin:0;">PDV — Busca &amp; Carrinho</h3>
+            <button type="button" class="btn btn-blue" onclick="abrirModalImportarPedidoMyp()">Colar Pedido MYP</button>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <input type="text" id="v-busca" placeholder="Buscar carta em estoque (↑/↓ e Enter para adicionar)..." style="flex:1;padding:8px 10px;font-size:13px;" oninput="buscarCartasVenda()" onkeydown="aoTeclarBuscaVenda(event)" />
+          </div>
+          <div id="v-resultados" style="max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-bottom:12px;display:none;background:#0b1120;"></div>
 
-        <div class="row" style="background:var(--panel-2);padding:10px;border-radius:6px;border:1px solid var(--border);margin-bottom:12px;">
-          <label class="muted">Cliente:</label>
-          <select id="v-cliente-id" style="min-width:260px;" onchange="aoTrocarClienteVenda()"></select>
-          <button type="button" class="btn btn-purple btn-sm" onclick="abrirModalCliente(null, true)">+ Novo Cliente</button>
-          <input type="text" id="v-comprador" placeholder="Ou digite nome avulso..." style="width:220px;" />
-          <label id="v-salvar-cli-wrap" class="muted"><input type="checkbox" id="v-salvar-cli" checked /> Cadastrar cliente ao finalizar</label>
-          <span id="v-cliente-info" class="muted" style="font-size:11px;"></span>
-        </div>
-
-        <div class="row" style="margin-bottom:8px;">
-          <input type="text" id="v-busca" placeholder="Buscar carta em estoque por nome, código, coleção ou pasta..." style="flex:1;padding:8px 10px;font-size:13px;" oninput="buscarCartasVenda()" />
-        </div>
-        <div id="v-resultados" style="max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-bottom:12px;display:none;background:#0b1120;"></div>
-
-        <div class="table-wrap" style="max-height:36vh;margin-bottom:12px;">
-          <table>
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Carta / Variante / Pasta</th>
-                <th style="text-align:center;">Qtd</th>
-                <th class="num">Unitário (R$)</th>
-                <th class="num">Subtotal</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="v-carrinho"></tbody>
-          </table>
-        </div>
-
-        <div id="v-campos-myp" style="background:var(--panel-2);padding:10px;border-radius:6px;margin-bottom:10px;border:1px solid var(--border);">
-          <div class="row">
-            <label>Taxa MYP %: <input type="number" id="v-taxa-pct" value="8" step="0.5" style="width:60px;" oninput="recalcularTaxaPct()" /></label>
-            <label>Taxa R$: <input type="text" id="v-taxa-rs" value="0,00" style="width:80px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
-            <label>Frete recebido: <input type="text" id="v-frete-rec" value="0,00" style="width:80px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
-            <label>Frete pago: <input type="text" id="v-frete-pago" value="0,00" style="width:80px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
-            <label>Embalagem: <input type="text" id="v-emb" value="0,00" style="width:80px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+          <div class="table-wrap" style="max-height:54vh;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Carta / Variante / Pasta</th>
+                  <th style="text-align:center;">Qtd</th>
+                  <th class="num">Unitário (R$)</th>
+                  <th class="num">Subtotal</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="v-carrinho"></tbody>
+            </table>
           </div>
         </div>
 
-        <div class="row-between" style="margin-bottom:10px;">
-          <div class="row">
-            <label>Desconto (R$): <input type="text" id="v-desconto" value="0,00" style="width:80px;text-align:right;" oninput="recalcularTaxaPct()" /></label>
-            <label><input type="checkbox" id="v-pendente-myp" /> Marcar cartas como pendentes para atualizar no MYP</label>
+        <div class="card pdv-sidebar" style="margin-bottom:0;">
+          <h3 style="margin:0 0 10px 0;">Fechamento &amp; Cliente</h3>
+          <div style="background:var(--panel-2);padding:10px;border-radius:6px;border:1px solid var(--border);margin-bottom:10px;">
+            <div class="row" style="margin-bottom:6px;">
+              <label class="muted">Cliente:</label>
+              <select id="v-cliente-id" style="flex:1;min-width:150px;" onchange="aoTrocarClienteVenda()"></select>
+              <button type="button" class="btn btn-purple btn-sm" onclick="abrirModalCliente(null, true)">+ Novo</button>
+            </div>
+            <div class="row">
+              <input type="text" id="v-comprador" placeholder="Ou digite nome avulso..." style="flex:1;" />
+              <label id="v-salvar-cli-wrap" class="muted" style="font-size:11px;"><input type="checkbox" id="v-salvar-cli" checked /> Salvar novo</label>
+            </div>
+            <div id="v-cliente-info" class="muted" style="font-size:11px;margin-top:4px;"></div>
           </div>
-          <input type="text" id="v-obs" placeholder="Observação da venda (ex: Descontar conta, entrega no sábado...)" style="width:360px;max-width:100%;" />
-        </div>
 
-        <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
-          <div id="v-resumo-valores" style="font-size:14px;font-weight:600;"></div>
-          <div class="row">
-            <button type="button" class="btn btn-amber" onclick="salvarComoReserva(this)">Salvar como Reserva</button>
-            <button class="btn btn-green" style="padding:8px 18px;font-size:13px;" onclick="salvarVenda(this)">Finalizar Venda</button>
+          <div class="row" style="margin-bottom:8px;">
+            <label style="flex:1;">Data: <input type="date" id="v-data" style="width:100%;" /></label>
+            <label style="flex:1;">Canal:
+              <select id="v-canal" style="width:100%;" onchange="alternarCanalVenda()">
+                <option value="MYP">MYP Cards</option>
+                <option value="PRESENCIAL">Presencial / Grupo</option>
+              </select>
+            </label>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <label style="flex:1;">Forma Pgto:
+              <select id="v-forma-pgto" style="width:100%;">
+                <option value="PIX">PIX</option>
+                <option value="DINHEIRO">Dinheiro</option>
+                <option value="CARTAO">Cartão</option>
+                <option value="SALDO_MYP">Saldo MYP</option>
+                <option value="CONTA_TROCA">Conta / Troca</option>
+              </select>
+            </label>
+            <label style="flex:1;">Status:
+              <select id="v-status-pgto" style="width:100%;">
+                <option value="PAGO">Pago</option>
+                <option value="PENDENTE">Pendente (Em conta)</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="v-campos-myp" style="background:var(--panel-2);padding:8px 10px;border-radius:6px;margin-bottom:8px;border:1px solid var(--border);">
+            <div class="row" style="gap:6px;">
+              <label style="font-size:11px;">Taxa %: <input type="number" id="v-taxa-pct" value="8" step="0.5" style="width:52px;" oninput="recalcularTaxaPct()" /></label>
+              <label style="font-size:11px;">Taxa R$: <input type="text" id="v-taxa-rs" value="0,00" style="width:68px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+              <label style="font-size:11px;">Frete Rec.: <input type="text" id="v-frete-rec" value="0,00" style="width:68px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+              <label style="font-size:11px;">Frete Pago: <input type="text" id="v-frete-pago" value="0,00" style="width:68px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+              <label style="font-size:11px;">Emb.: <input type="text" id="v-emb" value="0,00" style="width:62px;text-align:right;" oninput="atualizarResumoVenda()" /></label>
+            </div>
+          </div>
+
+          <div class="row" style="margin-bottom:8px;">
+            <label style="font-size:12px;">Desconto (R$): <input type="text" id="v-desconto" value="0,00" style="width:76px;text-align:right;" oninput="recalcularTaxaPct()" /></label>
+            <label style="font-size:11px;"><input type="checkbox" id="v-pendente-myp" /> Marcar pend. MYP</label>
+          </div>
+          <input type="text" id="v-obs" placeholder="Observação da venda..." style="width:100%;margin-bottom:10px;" />
+
+          <div id="v-resumo-valores" class="pdv-resumo-box"></div>
+
+          <div class="row" style="justify-content:stretch;">
+            <button type="button" class="btn btn-amber" style="flex:1;" onclick="salvarComoReserva(this)">Salvar Reserva</button>
+            <button type="button" class="btn btn-green" style="flex:1.4;padding:8px 14px;font-size:13px;" onclick="salvarVenda(this)">Finalizar Venda</button>
           </div>
         </div>
       </div>
@@ -877,58 +903,64 @@
         </div>
       </div>
     </div>
-    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (LARGURA TOTAL) -->
+    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (2 COLUNAS) -->
     <div id="vsub-decklist" class="subtab">
-      <div class="card">
-        <div class="row-between" style="margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0;">Casar Lista / Wantlist</h3>
-            <span class="muted" style="font-size:12px;">Cole uma lista do WhatsApp, decklist em texto ou arquivo .txt/.ydk para cruzar com o estoque ativo.</span>
-          </div>
-          <div class="row">
-            <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">Carregar .txt / .ydk</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
-          </div>
-        </div>
-
-        <textarea id="dl-texto" rows="6" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
-          placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;Called by the Grave x1&#10;Infinite Impermanence (3)"></textarea>
-
-        <div class="row-between" style="margin-bottom:10px;">
-          <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço definido</label>
-          <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
-        </div>
-
-        <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
-          <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte ou copie a lista com nomes ou códigos de coleção (ex.: no YGO Omega ou Neuron) e cole acima.
-        </div>
-
-        <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:10px;"></div>
-
-        <div id="dl-resultado-wrap" style="display:none;">
-          <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pedido</th>
-                  <th>Status</th>
-                  <th>Carta / Variante no Estoque</th>
-                  <th style="text-align:center;">Qtd Cotada</th>
-                  <th class="num">Unitário</th>
-                  <th class="num">Total</th>
-                </tr>
-              </thead>
-              <tbody id="dl-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
-            <div id="dl-total-selecionado" style="font-size:14px;font-weight:600;"></div>
+      <div class="dl-grid">
+        <div class="card" style="margin-bottom:0;">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <h3 style="margin:0;">Casar Lista / Wantlist</h3>
+              <span class="muted" style="font-size:11px;">Cole lista YGO, Pokémon PTCGL/Limitless ou .txt/.ydk.</span>
+            </div>
             <div class="row">
-              <button type="button" class="btn btn-blue" onclick="copiarOrcamentoDecklist()">Copiar Orçamento WhatsApp</button>
-              <button type="button" class="btn btn-amber" onclick="criarReservaDecklist(this)">Criar Reserva</button>
-              <button type="button" class="btn btn-green" onclick="enviarDecklistParaVenda()">Enviar para Nova Venda</button>
+              <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">.txt / .ydk</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
+            </div>
+          </div>
+
+          <textarea id="dl-texto" rows="12" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
+            placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;2 Tropius PBL 001&#10;1 Charizard ex OBF 125"></textarea>
+
+          <div class="row-between">
+            <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço</label>
+            <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+          <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
+            <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte com nomes ou códigos.
+          </div>
+
+          <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:8px;"></div>
+          <div id="dl-abas-filtro" class="visoes-bar row" style="display:none;margin-bottom:8px;"></div>
+
+          <div id="dl-resultado-wrap" style="display:none;">
+            <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Status</th>
+                    <th>Carta / Variante no Estoque</th>
+                    <th style="text-align:center;">Qtd Cotada</th>
+                    <th class="num">Unitário</th>
+                    <th class="num">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="dl-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);gap:8px;">
+              <div id="dl-total-selecionado" style="font-size:13px;font-weight:600;"></div>
+              <div class="row">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="copiarFaltantesDecklist()">Copiar Faltantes p/ WhatsApp</button>
+                <button type="button" class="btn btn-blue btn-sm" onclick="copiarOrcamentoDecklist()">Copiar Orçamento</button>
+                <button type="button" class="btn btn-amber btn-sm" onclick="criarReservaDecklist(this)">Criar Reserva</button>
+                <button type="button" class="btn btn-green btn-sm" onclick="enviarDecklistParaVenda()">Enviar p/ Nova Venda</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1095,58 +1127,64 @@
         </div>
       </div>
     </details>
-    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (LARGURA TOTAL) -->
+    <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (2 COLUNAS) -->
     <div id="vsub-decklist" class="subtab">
-      <div class="card">
-        <div class="row-between" style="margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0;">Casar Lista / Wantlist</h3>
-            <span class="muted" style="font-size:12px;">Cole uma lista do WhatsApp, decklist em texto ou arquivo .txt/.ydk para cruzar com o estoque ativo.</span>
-          </div>
-          <div class="row">
-            <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">Carregar .txt / .ydk</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
-          </div>
-        </div>
-
-        <textarea id="dl-texto" rows="6" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
-          placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;Called by the Grave x1&#10;Infinite Impermanence (3)"></textarea>
-
-        <div class="row-between" style="margin-bottom:10px;">
-          <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço definido</label>
-          <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
-        </div>
-
-        <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
-          <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte ou copie a lista com nomes ou códigos de coleção (ex.: no YGO Omega ou Neuron) e cole acima.
-        </div>
-
-        <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:10px;"></div>
-
-        <div id="dl-resultado-wrap" style="display:none;">
-          <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pedido</th>
-                  <th>Status</th>
-                  <th>Carta / Variante no Estoque</th>
-                  <th style="text-align:center;">Qtd Cotada</th>
-                  <th class="num">Unitário</th>
-                  <th class="num">Total</th>
-                </tr>
-              </thead>
-              <tbody id="dl-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
-            <div id="dl-total-selecionado" style="font-size:14px;font-weight:600;"></div>
+      <div class="dl-grid">
+        <div class="card" style="margin-bottom:0;">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <h3 style="margin:0;">Casar Lista / Wantlist</h3>
+              <span class="muted" style="font-size:11px;">Cole lista YGO, Pokémon PTCGL/Limitless ou .txt/.ydk.</span>
+            </div>
             <div class="row">
-              <button type="button" class="btn btn-blue" onclick="copiarOrcamentoDecklist()">Copiar Orçamento WhatsApp</button>
-              <button type="button" class="btn btn-amber" onclick="criarReservaDecklist(this)">Criar Reserva</button>
-              <button type="button" class="btn btn-green" onclick="enviarDecklistParaVenda()">Enviar para Nova Venda</button>
+              <input type="file" id="dl-file" accept=".txt,.ydk" style="display:none;" onchange="carregarArquivoDecklist(this)" />
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('dl-file').click()">.txt / .ydk</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="limparDecklist()">Limpar</button>
+            </div>
+          </div>
+
+          <textarea id="dl-texto" rows="12" style="width:100%;box-sizing:border-box;margin-bottom:10px;font-family:monospace;font-size:12px;"
+            placeholder="Exemplos aceitos:&#10;3x Ash Blossom &amp; Joyous Spring&#10;2 MP24-EN017&#10;2 Tropius PBL 001&#10;1 Charizard ex OBF 125"></textarea>
+
+          <div class="row-between">
+            <label class="muted"><input type="checkbox" id="dl-apenas-preco" /> Só cartas com preço</label>
+            <button type="button" class="btn btn-green" onclick="cruzarListaEstoque(this)">Cruzar com Estoque</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+          <div id="dl-ydk-aviso" class="warn-box" style="display:none;margin-bottom:10px;">
+            <strong>Arquivo .ydk com passcodes numéricos detectado:</strong> como o sistema é 100% offline, passcodes numéricos não são convertidos automaticamente. Exporte com nomes ou códigos.
+          </div>
+
+          <div id="dl-resumo" class="summary-strip" style="display:none;margin-bottom:8px;"></div>
+          <div id="dl-abas-filtro" class="visoes-bar row" style="display:none;margin-bottom:8px;"></div>
+
+          <div id="dl-resultado-wrap" style="display:none;">
+            <div class="table-wrap" style="max-height:46vh;margin-bottom:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Status</th>
+                    <th>Carta / Variante no Estoque</th>
+                    <th style="text-align:center;">Qtd Cotada</th>
+                    <th class="num">Unitário</th>
+                    <th class="num">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="dl-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);gap:8px;">
+              <div id="dl-total-selecionado" style="font-size:13px;font-weight:600;"></div>
+              <div class="row">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="copiarFaltantesDecklist()">Copiar Faltantes p/ WhatsApp</button>
+                <button type="button" class="btn btn-blue btn-sm" onclick="copiarOrcamentoDecklist()">Copiar Orçamento</button>
+                <button type="button" class="btn btn-amber btn-sm" onclick="criarReservaDecklist(this)">Criar Reserva</button>
+                <button type="button" class="btn btn-green btn-sm" onclick="enviarDecklistParaVenda()">Enviar p/ Nova Venda</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1467,6 +1505,29 @@
     <div class="row-between" style="margin-top:10px;">
       <button type="button" class="btn btn-ghost" onclick="fecharModalClassificador()">Cancelar</button>
       <button type="button" id="btn-clf-aplicar" class="btn btn-green" disabled onclick="aplicarClassificadorPastas(this)">Aplicar Pastas (0)</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-editar-reserva">
+  <div class="modal modal-lg" style="width:620px;">
+    <div class="row-between" style="margin-bottom:10px;">
+      <h3 id="res-edit-titulo" style="margin:0;">Editar Reserva</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="fecharModalEditarReserva()">Fechar</button>
+    </div>
+    <div class="row" style="margin-bottom:10px;">
+      <label>Validade: <input type="date" id="res-edit-validade" /></label>
+      <label style="flex:1;">Observação: <input type="text" id="res-edit-obs" style="width:100%;" /></label>
+    </div>
+    <div class="table-wrap" style="max-height:40vh;margin-bottom:12px;">
+      <table>
+        <thead><tr><th>Carta</th><th style="text-align:center;">Qtd</th><th class="num">Unit.</th><th></th></tr></thead>
+        <tbody id="res-edit-itens"></tbody>
+      </table>
+    </div>
+    <div class="row-between">
+      <button type="button" class="btn btn-ghost" onclick="fecharModalEditarReserva()">Cancelar</button>
+      <button type="button" class="btn btn-green" onclick="salvarEdicaoReserva()">Salvar Alterações</button>
     </div>
   </div>
 </div>

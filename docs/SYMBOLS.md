@@ -1,5 +1,5 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-16 22:52 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-16 22:55 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`app_config`**: chave:TEXT, valor_json:TEXT, atualizado_em:TEXT
@@ -77,12 +77,12 @@ _Gerado automaticamente em 2026-12-16 22:52 por `scripts/build_context.py`._
 - `POST /api/importar/lote` -> `importar_lote()` (L346)
 - `POST /api/importar/yugipedia/aplicar` -> `aplicar_yugipedia()` (L418)
 - `POST /api/importar/estoque/aplicar` -> `aplicar_conciliacao()` (L451)
-### `routers/reservas.py` (196 linhas)
+### `routers/reservas.py` (266 linhas)
 - `GET /api/reservas` -> `listar_reservas()` (L17)
 - `POST /api/reservas` -> `criar_reserva()` (L77)
 - `PATCH /api/reservas/{reserva_id}` -> `atualizar_reserva()` (L151)
-- `DELETE /api/reservas/{reserva_id}` -> `excluir_reserva()` (L181)
-- `GET /api/reservas/{reserva_id}/picking` -> `obter_picking_reserva()` (L191)
+- `DELETE /api/reservas/{reserva_id}` -> `excluir_reserva()` (L251)
+- `GET /api/reservas/{reserva_id}/picking` -> `obter_picking_reserva()` (L261)
 ### `routers/vendas.py` (340 linhas)
 - `GET /api/vendas` -> `listar_vendas()` (L106)
 - `GET /api/vendas/exportar-csv` -> `exportar_vendas_csv()` (L120)
@@ -121,15 +121,15 @@ _Gerado automaticamente em 2026-12-16 22:52 por `scripts/build_context.py`._
 - `CasarListaIn` (BaseModel) L242: texto, apenas_com_preco
 - `ReservaItemIn` (BaseModel) L247: estoque_item_id, quantidade, preco_unitario_centavos
 - `ReservaCreate` (BaseModel) L253: valido_ate, cliente_id, comprador, observacao, itens
-- `ReservaUpdate` (BaseModel) L261: status, valido_ate, observacao
-- `ReprecificacaoLoteAcaoIn` (BaseModel) L267: modo, percentual, valor_centavos, piso_centavos, arredondamento_centavos
-- `LoteEstoqueIn` (BaseModel) L282: itens_ids, observacao, modo_observacao, idioma, qualidade, raridade, status, quantidade_modo, quantidade_valor, reprecificar, entrada_estoque_em
-- `LoteUndoIn` (BaseModel) L312: token, ignorar_conflitos
-- `RegraPastaIn` (BaseModel) L323: id, nome, ativa, destino, raridades_termos, preco_min_centavos, preco_max_centavos
-- `RegrasPastasPayload` (BaseModel) L338: regras, jogo
-- `ClassificadorSimularIn` (BaseModel) L343: colecao_id, apenas_sem_pasta, apenas_em_estoque, jogo
-- `ClassificadorAplicarItemIn` (BaseModel) L350: estoque_item_id, pasta
-- `ClassificadorAplicarIn` (BaseModel) L355: itens
+- `ReservaUpdate` (BaseModel) L261: status, valido_ate, estender_dias, observacao, cliente_id, comprador, itens
+- `ReprecificacaoLoteAcaoIn` (BaseModel) L271: modo, percentual, valor_centavos, piso_centavos, arredondamento_centavos
+- `LoteEstoqueIn` (BaseModel) L286: itens_ids, observacao, modo_observacao, idioma, qualidade, raridade, status, quantidade_modo, quantidade_valor, reprecificar, entrada_estoque_em
+- `LoteUndoIn` (BaseModel) L316: token, ignorar_conflitos
+- `RegraPastaIn` (BaseModel) L327: id, nome, ativa, destino, raridades_termos, preco_min_centavos, preco_max_centavos
+- `RegrasPastasPayload` (BaseModel) L342: regras, jogo
+- `ClassificadorSimularIn` (BaseModel) L347: colecao_id, apenas_sem_pasta, apenas_em_estoque, jogo
+- `ClassificadorAplicarItemIn` (BaseModel) L354: estoque_item_id, pasta
+- `ClassificadorAplicarIn` (BaseModel) L359: itens
 ### `services/lote_estoque.py`
 - `SnapshotNaoEncontradoError` (Exception) L21: 
 - `ConflitoUndoError` (Exception) L25: 
@@ -143,8 +143,8 @@ _Gerado automaticamente em 2026-12-16 22:52 por `scripts/build_context.py`._
 - `_ler_csv_upload(raw_bytes)` (L16), `_garantir_colecao(conn, slug, nome_exibicao, jogo)` (L31), `_processar_sync_log(registros, col_id_forcado, slug)` (L46), `_classificar_csv(headers)` (L171), `_processar_csv_unico(tipo, registros, filename, col_id_forcado, colecao_slug_manual, jogo_manual)` (L186)
 ### `routers/vendas.py` (340 linhas)
 - `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L17)
-### `schemas.py` (356 linhas)
-- `_validar_int_centavos(v)` (L317)
+### `schemas.py` (360 linhas)
+- `_validar_int_centavos(v)` (L321)
 ### `services/__init__.py` (6 linhas)
 - `agora_iso()` (L4)
 ### `services/backup.py` (119 linhas)
@@ -181,8 +181,8 @@ _Gerado automaticamente em 2026-12-16 22:52 por `scripts/build_context.py`._
 - `carregarClientes()` (L4), `atualizarSelectsClientes()` (L11), `renderizarTabelaClientes()` (L31), `verVendasDoCliente(clienteId)` (L54), `abrirModalCliente(clienteId, selecionarNaVenda = false)` (L59), `fecharModalCliente()` (L73), `salvarClienteModal()` (L77), `excluirCliente(id)` (L113)
 ### `static/js/dashboard.js` (318 linhas)
 - `renderizarFilaAcao(alertas)` (L8), `renderizarSaudeEstoque(faixas, aging)` (L86), `renderizarGraficosSeAberto()` (L130), `aoAlternarGraficosDashboard(open)` (L139), `abrirDestinoAlertaDashboard(tipo)` (L146), `carregarDashboard(abrirTabFn)` (L165), `irParaSemPreco()` (L229), `obterMesSelecionado()` (L233), `abrirRelatorioMensal()` (L237), `fecharRelatorioMensal()` (L311), `exportarRelatorioMensalCSV()` (L315)
-### `static/js/decklist.js` (271 linhas)
-- `carregarArquivoDecklist(inputEl)` (L15), `limparDecklist()` (L32), `cruzarListaEstoque(btn = null)` (L44), `formatarOpcaoCandidato(c)` (L72), `atualizarTotaisDecklist()` (L79), `renderizarResultadoDecklist()` (L104), `trocarCandidatoDecklist(idx, candIdxStr)` (L176), `atualizarQtdDecklist(idx, valStr)` (L188), `coletarItensSelecionados()` (L199), `copiarOrcamentoDecklist()` (L220), `enviarDecklistParaVenda()` (L252), `criarReservaDecklist(btn)` (L262)
+### `static/js/decklist.js` (318 linhas)
+- `carregarArquivoDecklist(inputEl)` (L16), `limparDecklist()` (L33), `filtrarResultadoDecklist(aba)` (L48), `cruzarListaEstoque(btn = null)` (L53), `formatarOpcaoCandidato(c)` (L81), `atualizarTotaisDecklist()` (L88), `renderizarResultadoDecklist()` (L113), `trocarCandidatoDecklist(idx, candIdxStr)` (L205), `atualizarQtdDecklist(idx, valStr)` (L217), `coletarItensSelecionados()` (L228), `copiarOrcamentoDecklist()` (L249), `enviarDecklistParaVenda()` (L281), `copiarFaltantesDecklist()` (L291), `criarReservaDecklist(btn)` (L309)
 ### `static/js/estoque.js` (373 linhas)
 - `abrirSubTabEstoque(nome, btn)` (L15), `carregarColecoes()` (L25), `aoMudarJogoEstoque()` (L65), `carregarItensColecao(opts = {})` (L70), `atualizarBadgesColecao()` (L124), `filtrarSemPrecoColecao()` (L145), `ordenarEstoque(col)` (L149), `alterarQuantidadeItem(id, novaQtd, cellEl = null)` (L159), `alterarQtd(id, delta, cellEl = null)` (L182), `salvarCampo(id, payload, opts = {})` (L189), `salvarPreco(id, valStr, opts = {})` (L229), `aplicarPrecificacaoLote(btn)` (L234), `exportarMYP(modo)` (L256), `marcarSincronizado()` (L264), `preencherSelectModal(elId, chaveOpcoes, valorSelecionado)` (L273), `abrirModalVar(itemId)` (L282), `confirmarNovaVariante()` (L331), `fecharModalVar()` (L353), `importarLogSyncRapido(inputEl)` (L357)
 ### `static/js/estoque_classificador.js` (293 linhas)
@@ -199,20 +199,26 @@ _Gerado automaticamente em 2026-12-16 22:52 por `scripts/build_context.py`._
 - `montarQueryCompras()` (L11), `montarQueryDespesas()` (L25), `carregarFinanceiro()` (L37), `limparMesFinanceiro()` (L48), `renderizarItensCompraForm()` (L62), `adicionarItemCompraUI()` (L100), `removerItemCompraUI(idx)` (L111), `atualizarItemCompraUI(idx, campo, valor)` (L116), `atualizarPreviewCompraUI()` (L124), `carregarCompras()` (L139), `editarCompra(id)` (L166), `cancelarEdicaoCompra()` (L193), `salvarCompra(btn)` (L207), `duplicarCompra(id)` (L255), `excluirCompra(id)` (L261), `carregarDespesas()` (L267), `editarDespesa(id)` (L288), `cancelarEdicaoDespesa()` (L300), `salvarDespesa(btn)` (L308), `duplicarDespesa(id)` (L332), `excluirDespesa(id)` (L338), `carregarGraficosFinanceiro()` (L344), `aoAlternarGraficosFinanceiro(open)` (L354)
 ### `static/js/importar.js` (496 linhas)
 - `estimarTipoArquivo(nome)` (L5), `fmtTamanhoArquivo(bytes)` (L14), `renderizarFilaImportacao()` (L19), `adicionarArquivosFila(fileList)` (L49), `removerArquivoImportacao(idx)` (L61), `limparFilaImportacao()` (L66), `inicializarDropzoneImportacao()` (L73), `selecionarColecaoPosImportacao(colecaoId)` (L99), `renderizarDiffEstoque(res)` (L108), `enviarCSV(btn)` (L132), `abrirPreviewYugipedia(res, manterFeedback = false)` (L197), `renderizarMapaNaoMapeadas()` (L227), `recalcularRaridadesItemYugi(it)` (L261), `definirMapaRaridade(orig, destino)` (L286), `trocarMatchYugipedia(itemIdx, yugiIdxStr)` (L292), `trocarRaridadePadraoYugi(itemIdx, val)` (L323), `alternarAplicarYugi(itemIdx, checked)` (L331), `marcarTodosYugi(marcar)` (L335), `renderizarPreviewYugipedia()` (L344), `aplicarYugipediaConfirmado(btn)` (L408), `marcarDiffs(soDivergentes)` (L436), `aplicarConciliacao(btn)` (L443), `carregarSyncLogs()` (L478)
-### `static/js/main.js` (420 linhas)
-- `abrirTab(nome, btn)` (L188)
+### `static/js/main.js` (438 linhas)
+- `abrirTab(nome, btn)` (L197)
 ### `static/js/picking.js` (178 linhas)
 - `abrirModalPicking(origem, id)` (L6), `fecharModalPicking()` (L21), `aoMudarFormatoPicking()` (L25), `renderizarSeparacao(doc, is80)` (L31), `renderizarComprovante(doc, is80)` (L94), `renderizarPicking()` (L153), `imprimirPicking()` (L167)
 ### `static/js/radar_precos.js` (143 linhas)
 - `obterItensVisiveisRadar()` (L4), `atualizarContadorSelecao()` (L9), `analisarRadarPrecos(btn = null)` (L18), `renderizarTabelaRadar()` (L38), `alternarSelecaoRadar(id, checked)` (L91), `marcarTodosRadar(marcar)` (L97), `salvarPrecoRadar(id, valStr)` (L106), `aplicarReprecificacaoRadar(btn)` (L119)
-### `static/js/reservas.js` (209 linhas)
-- `dataValidadePadrao(dias = 3)` (L12), `criarReservaRapida({ cliente_id = null, comprador = '', observacao = '', itens = [] })` (L18), `carregarReservas()` (L47), `converterReservaEmVenda(id)` (L100), `copiarWhatsAppReserva(id)` (L166), `cancelarReserva(id)` (L191), `excluirReserva(id)` (L203)
+### `static/js/reservas.js` (296 linhas)
+- `dataValidadePadrao(dias = 3)` (L13), `criarReservaRapida({ cliente_id = null, comprador = '', observacao = '', itens = [] })` (L19), `carregarReservas()` (L48), `converterReservaEmVenda(id)` (L103), `copiarWhatsAppReserva(id)` (L169), `cancelarReserva(id)` (L194), `excluirReserva(id)` (L206), `prorrogarReserva(id, dias = 3)` (L214), `renderizarItensModalEditarReserva()` (L225), `abrirModalEditarReserva(id)` (L241), `fecharModalEditarReserva()` (L257), `ajustarItemReservaModal(idx, val)` (L262), `removerItemReservaModal(idx)` (L267), `salvarEdicaoReserva()` (L274)
 ### `static/js/state.js` (85 linhas)
 - `obterListaOpcoes(chave, valorAtual = '')` (L67)
 ### `static/js/svg_charts.js` (206 linhas)
 - `fmtMesCurto(mesIso)` (L11), `renderizarGraficoMensalSVG(serie)` (L17), `renderizarGraficoCapitalSVG(faixas)` (L80), `renderizarGraficoComprasDespesasSVG(serie)` (L125), `renderizarGraficoCategoriasSVG(categorias)` (L179)
-### `static/js/vendas.js` (651 linhas)
-- `abrirSubTabVenda(nome, btn)` (L9), `aoTrocarClienteVenda()` (L19), `alternarCanalVenda()` (L36), `buscarCartasVenda()` (L54), `addCarrinhoIdx(idx)` (L79), `adicionarItensAoCarrinhoExterno(itens)` (L103), `renderCarrinho()` (L134), `atualizarQtdCarrinho(idx, valStr)` (L159), `atualizarPrecoCarrinho(idx, valStr)` (L167), `removerItemCarrinho(idx)` (L175), `ajustarQtdCarrinho(idx, delta)` (L181), `recalcularTaxaPct()` (L189), `atualizarResumoVenda()` (L200), `salvarVenda(btn)` (L217), `cancelarVinculoReserva()` (L275), `salvarComoReserva(btn)` (L281), `obterParamsFiltroVendas()` (L299), `carregarVendasDebounced()` (L316), `limparFiltrosVendas()` (L321), `exportarVendasCSV()` (L329), `carregarVendas()` (L334), `abrirDetalheVenda(vendaId)` (L384), `fecharModalVendaDetalhe()` (L448), `alternarStatusVenda(vendaId, novoStatus, reabrir = false)` (L452), `salvarObsVenda(vendaId)` (L465), `copiarResumoWhatsApp(vendaId)` (L477), `abrirModalImportarPedidoMyp()` (L496), `fecharModalImportarPedidoMyp()` (L517), `lerClipboardPedidoMyp()` (L521), `carregarPedidoMypNaVenda(btn, forcarDuplicado = false)` (L532), `excluirVenda(id, fecharModal = false)` (L643)
+### `static/js/vendas.js` (52 linhas)
+- `abrirSubTabVenda(nome, btn)` (L5)
+### `static/js/vendas_historico.js` (215 linhas)
+- `obterParamsFiltroVendas()` (L7), `carregarVendasDebounced()` (L24), `limparFiltrosVendas()` (L29), `exportarVendasCSV()` (L37), `carregarVendas()` (L42), `abrirDetalheVenda(vendaId)` (L92), `fecharModalVendaDetalhe()` (L159), `alternarStatusVenda(vendaId, novoStatus, reabrir = false)` (L163), `salvarObsVenda(vendaId)` (L176), `copiarResumoWhatsApp(vendaId)` (L188), `excluirVenda(id, fecharModal = false)` (L207)
+### `static/js/vendas_myp.js` (149 linhas)
+- `abrirModalImportarPedidoMyp()` (L5), `fecharModalImportarPedidoMyp()` (L26), `lerClipboardPedidoMyp()` (L30), `carregarPedidoMypNaVenda(btn, forcarDuplicado = false)` (L41)
+### `static/js/vendas_pdv.js` (326 linhas)
+- `aoTrocarClienteVenda()` (L9), `alternarCanalVenda()` (L26), `renderizarResultadosBuscaVenda()` (L44), `buscarCartasVenda()` (L60), `aoTeclarBuscaVenda(e)` (L76), `addCarrinhoIdx(idx)` (L100), `adicionarItensAoCarrinhoExterno(itens)` (L129), `renderCarrinho()` (L160), `atualizarQtdCarrinho(idx, valStr)` (L185), `atualizarPrecoCarrinho(idx, valStr)` (L193), `removerItemCarrinho(idx)` (L201), `ajustarQtdCarrinho(idx, delta)` (L207), `recalcularTaxaPct()` (L215), `atualizarResumoVenda()` (L226), `salvarVenda(btn)` (L246), `cancelarVinculoReserva()` (L304), `salvarComoReserva(btn)` (L310)
 ### `userscripts/myp_assistido.user.js` v1.8 (974 linhas)
 - `sleep(ms)` (L17), `limparTexto(el)` (L18), `obterDataLocal()` (L20), `obterHoraLocal()` (L25), `sanitizarNomeArquivo(texto)` (L30), `obterNomeColecao()` (L38), `escaparCSV(v)` (L52), `baixarArquivoCSV(nomeArquivo, linhasArray)` (L57), `parseNumero(str)` (L66), `formatarPrecoParaCampo(valorStr, referenciaStr)` (L74), `extrairOpcoesSelect(selectEl)` (L82), `detectarJogoTelaMyp()` (L89), `obterLinhasCarta()` (L97), `exportarCSV()` (L143), `exportarEstoqueCadastrado()` (L174), `parseCSV(texto)` (L198), `normalizarChaveSelect(str)` (L226), `raridadeEquivalente(a, b)` (L274), `resolverOpcaoSelect(selectEl, valorDesejado, { estrito = false, mapaAliases = null } = {})` (L283), `definirSelect(selectEl, valorDesejado, opts = {})` (L313), `preencherInput(inputEl, valor)` (L323), `aguardarSalvamento(row)` (L331), `linhaEstaOcupada(l)` (L346), `encontrarLinhaCorrespondente(linhasPagina, reg, usadasSet)` (L352), `montarLinhaLog(reg, idEstoqueFinal, resultado, detalhe)` (L396), `gerarCSVLog(colecao, logRegistros)` (L415), `processarArquivoCSV(file)` (L432), `atualizarPainelNaoEnviadas(registrosLog)` (L543), `atualizarStatus(msg)` (L647), `criarPainel()` (L649), `normSemAcento(str)` (L701), `parseCentavosMyp(str)` (L705), `mapearIdiomaMyp(title)` (L721), `extrairPedidoVendaMyp()` (L726), `ehPedidoDeVenda(article)` (L884), `abrirModalFallbackJson(jsonStr)` (L893), `criarPainelPedido(article)` (L918), `inicializar()` (L959)
 ### `userscripts/yugipedia_export.user.js` v1.1 (166 linhas)

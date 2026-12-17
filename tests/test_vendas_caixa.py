@@ -764,3 +764,62 @@ def test_ativos_svg_charts_offline(client):
     assert resp.status_code == 200
     assert "http://" not in resp.text
     assert "https://" not in resp.text
+
+
+def test_prorrogar_e_editar_itens_reserva(client):
+    from datetime import date, timedelta
+
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "8001;yugioh_mams-en080;Ash Blossom;10;15,00;20,00;PT;NM - Quase nova;Ultra Rara;Vender;;",
+        "8002;yugioh_mams-en081;Infinite Impermanence;10;12,00;15,00;PT;NM - Quase nova;Super Rara;Vender;;",
+    ])
+    col_id = _upload_csv(client, "mypcards_MAMS_2026-12-15.csv", cat_csv).json()["colecao_id"]
+    itens = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]
+    it1, it2 = itens[0], itens[1]
+    client.patch(f"/api/estoque/{it1['id']}", json={"quantidade": 3, "preco_venda_centavos": 1500})
+    client.patch(f"/api/estoque/{it2['id']}", json={"quantidade": 3, "preco_venda_centavos": 1200})
+
+    hoje = date.today()
+    val_inicial = (hoje + timedelta(days=2)).isoformat()
+    r_res = client.post(
+        "/api/reservas",
+        json={
+            "valido_ate": val_inicial,
+            "comprador": "Cliente Teste",
+            "observacao": "Segurar até sexta",
+            "itens": [
+                {"estoque_item_id": it1["id"], "quantidade": 1, "preco_unitario_centavos": 1500},
+                {"estoque_item_id": it2["id"], "quantidade": 1, "preco_unitario_centavos": 1200},
+            ],
+        },
+    )
+    assert r_res.status_code == 200
+    res_id = r_res.json()["id"]
+
+    # Prorrogar +3 dias
+    r_pror = client.patch(f"/api/reservas/{res_id}", json={"estender_dias": 3})
+    assert r_pror.status_code == 200
+    assert r_pror.json()["valido_ate"] == (hoje + timedelta(days=5)).isoformat()
+
+    # Editar itens da reserva ativa
+    r_edit = client.patch(
+        f"/api/reservas/{res_id}",
+        json={
+            "observacao": "Atualizada",
+            "itens": [{"estoque_item_id": it1["id"], "quantidade": 2, "preco_unitario_centavos": 1500}],
+        },
+    )
+    assert r_edit.status_code == 200
+    lista_res = client.get("/api/reservas?status=ATIVA").json()
+    alvo = next(x for x in lista_res if x["id"] == res_id)
+    assert alvo["qtd_cartas"] == 2
+    assert len(alvo["itens"]) == 1
+
+    # Cancelar e garantir HTTP 400 ao tentar editar itens
+    client.patch(f"/api/reservas/{res_id}", json={"status": "CANCELADA"})
+    r_bloq = client.patch(
+        f"/api/reservas/{res_id}",
+        json={"itens": [{"estoque_item_id": it1["id"], "quantidade": 1, "preco_unitario_centavos": 1500}]},
+    )
+    assert r_bloq.status_code == 400
