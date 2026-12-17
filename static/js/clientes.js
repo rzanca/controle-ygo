@@ -66,6 +66,17 @@ export function abrirModalCliente(clienteId, selecionarNaVenda = false) {
   document.getElementById('mc-whats').value = cli ? (cli.whatsapp || '') : '';
   document.getElementById('mc-cidade').value = cli ? (cli.cidade || '') : (selecionarNaVenda ? (state.compradorSugeridoMyp?.cidade || '') : '');
   document.getElementById('mc-obs').value = cli ? (cli.observacao || '') : '';
+  const sug = selecionarNaVenda ? (state.compradorSugeridoMyp || {}) : {};
+  document.getElementById('mc-cpf').value = cli ? (cli.cpf || '') : (sug.cpf || '');
+  document.getElementById('mc-email').value = cli ? (cli.email || '') : (sug.email || '');
+  document.getElementById('mc-cep').value = cli ? (cli.cep || '') : (sug.cep || '');
+  document.getElementById('mc-logradouro').value = cli ? (cli.logradouro || '') : (sug.logradouro || '');
+  document.getElementById('mc-numero').value = cli ? (cli.numero || '') : (sug.numero || '');
+  document.getElementById('mc-complemento').value = cli ? (cli.complemento || '') : (sug.complemento || '');
+  document.getElementById('mc-bairro').value = cli ? (cli.bairro || '') : (sug.bairro || '');
+  document.getElementById('mc-uf').value = cli ? (cli.uf || '') : (sug.uf || '');
+  const det = document.getElementById('mc-envio-details');
+  if (det) det.open = Boolean(cli?.cep || cli?.cpf || sug.cep);
   document.getElementById('modal-cliente').style.display = 'flex';
   document.getElementById('mc-nome').focus();
 }
@@ -82,6 +93,14 @@ export async function salvarClienteModal() {
     whatsapp: document.getElementById('mc-whats').value.trim(),
     cidade: document.getElementById('mc-cidade').value.trim(),
     observacao: document.getElementById('mc-obs').value.trim(),
+    cpf: document.getElementById('mc-cpf')?.value.trim() || '',
+    email: document.getElementById('mc-email')?.value.trim() || '',
+    cep: document.getElementById('mc-cep')?.value.trim() || '',
+    logradouro: document.getElementById('mc-logradouro')?.value.trim() || '',
+    numero: document.getElementById('mc-numero')?.value.trim() || '',
+    complemento: document.getElementById('mc-complemento')?.value.trim() || '',
+    bairro: document.getElementById('mc-bairro')?.value.trim() || '',
+    uf: document.getElementById('mc-uf')?.value.trim().toUpperCase() || '',
   };
   if (!body.nome) return toast('Informe o nome do cliente.', true);
 

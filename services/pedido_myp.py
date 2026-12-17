@@ -171,6 +171,18 @@ def resolver_pedido_myp(conn, payload: PedidoMypImportIn) -> dict:
         if cli:
             cliente_match = dict(cli)
 
+    if cliente_match:
+        atualizacoes = {}
+        cli_full = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_match["id"],)).fetchone()
+        if cli_full:
+            for campo in ("cpf", "email", "cep", "logradouro", "numero", "complemento", "bairro", "uf", "cidade"):
+                val_novo = str(getattr(payload.comprador, campo, "") or "").strip()
+                if val_novo and not str(cli_full[campo] or "").strip():
+                    atualizacoes[campo] = val_novo.upper() if campo == "uf" else val_novo
+            if atualizacoes:
+                sets = ", ".join(f"{k} = ?" for k in atualizacoes)
+                conn.execute(f"UPDATE clientes SET {sets} WHERE id = ?", [*atualizacoes.values(), cliente_match["id"]])
+
     candidatos = _buscar_candidatos_disponiveis(conn)
     alocados: dict[int, int] = {}
     itens_resolvidos = [_resolver_item(candidatos, alocados, it) for it in payload.itens]
@@ -191,6 +203,14 @@ def resolver_pedido_myp(conn, payload: PedidoMypImportIn) -> dict:
             "nome": nome,
             "apelido_myp": apelido,
             "cidade": str(payload.comprador.cidade or "").strip(),
+            "cpf": str(payload.comprador.cpf or "").strip(),
+            "email": str(payload.comprador.email or "").strip(),
+            "cep": str(payload.comprador.cep or "").strip(),
+            "logradouro": str(payload.comprador.logradouro or "").strip(),
+            "numero": str(payload.comprador.numero or "").strip(),
+            "complemento": str(payload.comprador.complemento or "").strip(),
+            "bairro": str(payload.comprador.bairro or "").strip(),
+            "uf": str(payload.comprador.uf or "").strip().upper(),
         },
         "valores": payload.valores.model_dump(),
         "observacao_sugerida": obs_sugerida,

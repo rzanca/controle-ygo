@@ -28,3 +28,10 @@
   - PDV em 2 colunas com sidebar sticky, navegação por teclado (`↑`/`↓`/`Enter`/`Esc`) na busca de cartas e resumo financeiro destacado.
   - `PATCH /api/reservas/{id}` suporta `estender_dias` (`+3d`) e edição atômica de `itens` somente para reservas `ATIVA`.
 - **Testes:** 61 passando (1 novo em `tests/test_vendas_caixa.py`).
+
+## Etapa 4 — `YGO-23A`: Cliente Completo + API Melhor Envio v2
+- **Arquivos alterados:** `database.py`, `schemas.py`, `app.py`, `routers/clientes.py`, `routers/envios.py`, `services/melhor_envio.py`, `services/pedido_myp.py`, `static/index.html`, `static/js/clientes.js`, `static/js/envios.js`, `static/js/main.js`, `tests/test_melhor_envio.py`.
+- **Decisões técnicas:**
+  - Campos de endereço/CPF adicionados em `clientes` e de rastreio/ME em `vendas` via `ALTER TABLE` condicional, sem expor dados sensíveis em `/api/vendas/exportar-csv`.
+  - Cliente HTTP 100% stdlib (`urllib.request`) em `services/melhor_envio.py` com mascaramento de token e Declaração de Conteúdo automática (`non_commercial: True`).
+- **Testes:** 63 passando (2 novos em `tests/test_melhor_envio.py`).

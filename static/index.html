@@ -827,6 +827,7 @@
         <div class="row-between" style="margin-bottom:10px;">
           <h3 style="margin:0;">Pesquisa e Histórico de Vendas</h3>
           <div class="row">
+            <button class="btn btn-ghost btn-sm" onclick="abrirModalMelhorEnvioConfig()">Config. Melhor Envio</button>
             <button class="btn btn-ghost btn-sm" onclick="limparFiltrosVendas()">Limpar filtros</button>
             <button class="btn btn-purple btn-sm" onclick="exportarVendasCSV()">Exportar CSV (Filtro atual)</button>
           </div>
@@ -1267,7 +1268,26 @@
       <input type="text" id="mc-apelido" placeholder="Apelido / Usuário no MYP (opcional)" />
       <input type="text" id="mc-whats" placeholder="WhatsApp / Telefone (opcional)" />
       <input type="text" id="mc-cidade" placeholder="Cidade (ex: Doutor Maurício Cardoso, Santa Rosa...)" />
-      <textarea id="mc-obs" rows="3" placeholder="Observações (preferência de deck, envio, conta...)"></textarea>
+      <textarea id="mc-obs" rows="2" placeholder="Observações (preferência de deck, envio, conta...)"></textarea>
+      <details id="mc-envio-details" style="background:var(--panel-2);padding:8px;border-radius:6px;border:1px solid var(--border);">
+        <summary style="cursor:pointer;font-size:12px;font-weight:600;">Dados de Envio / Melhor Envio (opcional)</summary>
+        <div style="display:grid;gap:6px;margin-top:8px;">
+          <div class="row" style="gap:6px;">
+            <input type="text" id="mc-cpf" placeholder="CPF" style="flex:1;" />
+            <input type="email" id="mc-email" placeholder="E-mail" style="flex:1.4;" />
+          </div>
+          <div class="row" style="gap:6px;">
+            <input type="text" id="mc-cep" placeholder="CEP" style="width:110px;" />
+            <input type="text" id="mc-logradouro" placeholder="Rua / Logradouro" style="flex:1;" />
+            <input type="text" id="mc-numero" placeholder="Nº" style="width:70px;" />
+          </div>
+          <div class="row" style="gap:6px;">
+            <input type="text" id="mc-complemento" placeholder="Complemento" style="flex:1;" />
+            <input type="text" id="mc-bairro" placeholder="Bairro" style="flex:1;" />
+            <input type="text" id="mc-uf" placeholder="UF" maxlength="2" style="width:52px;text-transform:uppercase;" />
+          </div>
+        </div>
+      </details>
     </div>
     <div class="row-between" style="margin-top:12px;">
       <button class="btn btn-ghost" onclick="fecharModalCliente()">Cancelar</button>
@@ -1528,6 +1548,59 @@
     <div class="row-between">
       <button type="button" class="btn btn-ghost" onclick="fecharModalEditarReserva()">Cancelar</button>
       <button type="button" class="btn btn-green" onclick="salvarEdicaoReserva()">Salvar Alterações</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-melhor-envio-config">
+  <div class="modal modal-lg" style="width:680px;">
+    <div class="row-between" style="margin-bottom:10px;">
+      <h3 style="margin:0;">Configuração Melhor Envio v2</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="fecharModalMelhorEnvioConfig()">Fechar</button>
+    </div>
+    <div style="display:grid;gap:8px;">
+      <div class="row">
+        <label>Ambiente:
+          <select id="me-ambiente">
+            <option value="sandbox">Sandbox (Testes)</option>
+            <option value="producao">Produção</option>
+          </select>
+        </label>
+        <input type="password" id="me-token" placeholder="Novo Bearer Token (deixe vazio para manter atual)" style="flex:1;" />
+        <span id="me-token-status" class="muted" style="font-size:11px;"></span>
+      </div>
+      <strong style="font-size:12px;margin-top:4px;">Remetente</strong>
+      <div class="row">
+        <input type="text" id="me-rem-nome" placeholder="Nome / Razão Social" style="flex:1.5;" />
+        <input type="text" id="me-rem-cpf" placeholder="CPF / CNPJ" style="flex:1;" />
+        <input type="text" id="me-rem-tel" placeholder="Telefone" style="flex:1;" />
+      </div>
+      <div class="row">
+        <input type="email" id="me-rem-email" placeholder="E-mail" style="flex:1.4;" />
+        <input type="text" id="me-rem-cep" placeholder="CEP Remetente" style="width:120px;" />
+        <input type="text" id="me-rem-uf" placeholder="UF" maxlength="2" style="width:52px;" />
+      </div>
+      <div class="row">
+        <input type="text" id="me-rem-logradouro" placeholder="Rua / Logradouro" style="flex:1.5;" />
+        <input type="text" id="me-rem-numero" placeholder="Nº" style="width:70px;" />
+        <input type="text" id="me-rem-complemento" placeholder="Complemento" style="flex:1;" />
+      </div>
+      <div class="row">
+        <input type="text" id="me-rem-bairro" placeholder="Bairro" style="flex:1;" />
+        <input type="text" id="me-rem-cidade" placeholder="Cidade" style="flex:1;" />
+      </div>
+      <strong style="font-size:12px;margin-top:4px;">Pacote Padrão (Cartas)</strong>
+      <div class="row">
+        <label class="muted">Alt (cm): <input type="number" id="me-pac-alt" value="2" style="width:60px;" /></label>
+        <label class="muted">Larg (cm): <input type="number" id="me-pac-larg" value="12" style="width:60px;" /></label>
+        <label class="muted">Comp (cm): <input type="number" id="me-pac-comp" value="17" style="width:60px;" /></label>
+        <label class="muted">Peso (kg): <input type="number" step="0.01" id="me-pac-peso" value="0.10" style="width:70px;" /></label>
+        <label class="muted"><input type="checkbox" id="me-pac-seguro" /> Seguro padrão</label>
+      </div>
+    </div>
+    <div class="row-between" style="margin-top:12px;">
+      <button type="button" class="btn btn-ghost" onclick="fecharModalMelhorEnvioConfig()">Cancelar</button>
+      <button type="button" class="btn btn-green" onclick="salvarConfigMelhorEnvio(this)">Salvar Configuração</button>
     </div>
   </div>
 </div>

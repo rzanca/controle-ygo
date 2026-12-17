@@ -142,6 +142,16 @@ import {
   atualizarQtdDecklist,
 } from './decklist.js';
 import {
+  abrirModalMelhorEnvioConfig,
+  atualizarRastreioMelhorEnvio,
+  cotarMelhorEnvioVenda,
+  enviarCarrinhoMelhorEnvio,
+  fecharModalMelhorEnvioConfig,
+  renderizarBoxEnvioVenda,
+  salvarConfigMelhorEnvio,
+  salvarRastreioManualVenda,
+} from './envios.js';
+import {
   abrirModalPicking,
   aoMudarFormatoPicking,
   fecharModalPicking,
@@ -313,6 +323,14 @@ Object.assign(window, {
   ajustarItemReservaModal,
   removerItemReservaModal,
   salvarEdicaoReserva,
+  abrirModalMelhorEnvioConfig,
+  fecharModalMelhorEnvioConfig,
+  salvarConfigMelhorEnvio,
+  renderizarBoxEnvioVenda,
+  salvarRastreioManualVenda,
+  cotarMelhorEnvioVenda,
+  enviarCarrinhoMelhorEnvio,
+  atualizarRastreioMelhorEnvio,
   abrirModalPicking,
   fecharModalPicking,
   aoMudarFormatoPicking,

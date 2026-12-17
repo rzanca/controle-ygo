@@ -164,6 +164,14 @@ class ClienteIn(BaseModel):
     whatsapp: str = ""
     cidade: str = ""
     observacao: str = ""
+    cpf: str = ""
+    email: str = ""
+    cep: str = ""
+    logradouro: str = ""
+    numero: str = ""
+    complemento: str = ""
+    bairro: str = ""
+    uf: str = ""
 
 
 class VendaItemIn(BaseModel):
@@ -203,6 +211,14 @@ class PedidoMypCompradorIn(BaseModel):
     nome: str = ""
     apelido_myp: str = ""
     cidade: str = ""
+    cpf: str = ""
+    email: str = ""
+    cep: str = ""
+    logradouro: str = ""
+    numero: str = ""
+    complemento: str = ""
+    bairro: str = ""
+    uf: str = ""
 
 
 class PedidoMypValoresIn(BaseModel):

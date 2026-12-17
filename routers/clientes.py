@@ -43,10 +43,28 @@ def criar_cliente(body: ClienteIn):
     with database.get_conn() as conn:
         cur = conn.execute(
             """
-            INSERT INTO clientes (nome, apelido_myp, whatsapp, cidade, observacao, criado_em)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO clientes (
+                nome, apelido_myp, whatsapp, cidade, observacao, criado_em,
+                cpf, email, cep, logradouro, numero, complemento, bairro, uf
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (nome, body.apelido_myp.strip(), body.whatsapp.strip(), body.cidade.strip(), body.observacao.strip(), agora_iso()),
+            (
+                nome,
+                body.apelido_myp.strip(),
+                body.whatsapp.strip(),
+                body.cidade.strip(),
+                body.observacao.strip(),
+                agora_iso(),
+                body.cpf.strip(),
+                body.email.strip(),
+                body.cep.strip(),
+                body.logradouro.strip(),
+                body.numero.strip(),
+                body.complemento.strip(),
+                body.bairro.strip(),
+                body.uf.strip().upper(),
+            ),
         )
         novo = conn.execute("SELECT * FROM clientes WHERE id = ?", (cur.lastrowid,)).fetchone()
         return dict(novo)
@@ -64,10 +82,26 @@ def atualizar_cliente(cliente_id: int, body: ClienteIn):
         conn.execute(
             """
             UPDATE clientes
-            SET nome = ?, apelido_myp = ?, whatsapp = ?, cidade = ?, observacao = ?
+            SET nome = ?, apelido_myp = ?, whatsapp = ?, cidade = ?, observacao = ?,
+                cpf = ?, email = ?, cep = ?, logradouro = ?, numero = ?, complemento = ?, bairro = ?, uf = ?
             WHERE id = ?
             """,
-            (nome, body.apelido_myp.strip(), body.whatsapp.strip(), body.cidade.strip(), body.observacao.strip(), cliente_id),
+            (
+                nome,
+                body.apelido_myp.strip(),
+                body.whatsapp.strip(),
+                body.cidade.strip(),
+                body.observacao.strip(),
+                body.cpf.strip(),
+                body.email.strip(),
+                body.cep.strip(),
+                body.logradouro.strip(),
+                body.numero.strip(),
+                body.complemento.strip(),
+                body.bairro.strip(),
+                body.uf.strip().upper(),
+                cliente_id,
+            ),
         )
         conn.execute("UPDATE vendas SET comprador = ? WHERE cliente_id = ?", (nome, cliente_id))
         atualizado = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()

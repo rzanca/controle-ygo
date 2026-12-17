@@ -34,6 +34,7 @@
 - **YGO-20 concluída:** Fundação Multi-Jogo (`YGO` + `PKM`) em `colecoes` (`jogo`), importação (`jogo_manual` + autodetecção `pokemon_`), filtros `?jogo=` em estoque/radar/dashboard, classificador com regras separadas YGO/PKM, Casador de Lista PTCGL/Limitless e `userscripts/myp_assistido.user.js` v1.8 (57 testes passando).
 - **YGO-21 concluída:** Compras & Despesas v2 com `compra_itens` Pai/Filho, `services/compras.py` (rateio exato em centavos com `Decimal`/`ROUND_HALF_UP` integrado ao ROI em `/api/dashboard`), `PATCH`/`duplicar`/filtros em compras e despesas, `/api/financeiro/resumo-graficos` e 2 SVGs em `<details>` (60 testes passando).
 - **YGO-22 concluída:** Redesenho UX de Vendas (PDV 2 colunas com navegação por teclado e `vendas.js` fatiado em `vendas_pdv.js`/`vendas_historico.js`/`vendas_myp.js`), Casar Lista 2 colunas com abas `Disponíveis`/`Faltantes` + copiar faltantes, e Reservas com prorrogação `+3d` e edição de itens em `PATCH /api/reservas/{id}` (61 testes passando).
+- **YGO-23A concluída:** Cadastro completo de cliente (`cpf`, `email`, endereço) + integração API Melhor Envio v2 em `services/melhor_envio.py` (stdlib `urllib.request`) e `routers/envios.py` (config com token mascarado, cotação, carrinho com Declaração de Conteúdo `non_commercial: True` e rastreio manual/ME) + UI em `static/js/envios.js` (63 testes passando).
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).

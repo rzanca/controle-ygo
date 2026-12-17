@@ -105,7 +105,11 @@ def init_db() -> None:
                 frete_custo_real_centavos INTEGER NOT NULL DEFAULT 0,
                 custo_embalagem_centavos INTEGER NOT NULL DEFAULT 0,
                 liquido_centavos INTEGER NOT NULL,
-                observacao TEXT DEFAULT ''
+                observacao TEXT DEFAULT '',
+                codigo_rastreio TEXT DEFAULT '',
+                transportadora TEXT DEFAULT '',
+                melhor_envio_order_id TEXT DEFAULT '',
+                melhor_envio_status TEXT DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS venda_itens (
@@ -134,7 +138,15 @@ def init_db() -> None:
                 whatsapp TEXT DEFAULT '',
                 cidade TEXT DEFAULT '',
                 observacao TEXT DEFAULT '',
-                criado_em TEXT
+                criado_em TEXT,
+                cpf TEXT DEFAULT '',
+                email TEXT DEFAULT '',
+                cep TEXT DEFAULT '',
+                logradouro TEXT DEFAULT '',
+                numero TEXT DEFAULT '',
+                complemento TEXT DEFAULT '',
+                bairro TEXT DEFAULT '',
+                uf TEXT DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS reservas (
@@ -227,7 +239,15 @@ def init_db() -> None:
             conn.execute("ALTER TABLE vendas ADD COLUMN forma_pagamento TEXT NOT NULL DEFAULT 'PIX'")
         if "status_pagamento" not in cols_vendas:
             conn.execute("ALTER TABLE vendas ADD COLUMN status_pagamento TEXT NOT NULL DEFAULT 'PAGO'")
+        for col_v in ("codigo_rastreio", "transportadora", "melhor_envio_order_id", "melhor_envio_status"):
+            if col_v not in cols_vendas:
+                conn.execute(f"ALTER TABLE vendas ADD COLUMN {col_v} TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_vendas_cliente ON vendas(cliente_id)")
+
+        cols_clientes = {r["name"] for r in conn.execute("PRAGMA table_info(clientes)").fetchall()}
+        for col_c in ("cpf", "email", "cep", "logradouro", "numero", "complemento", "bairro", "uf"):
+            if col_c not in cols_clientes:
+                conn.execute(f"ALTER TABLE clientes ADD COLUMN {col_c} TEXT DEFAULT ''")
 
         # Migra compradores já registrados em vendas antigas para a tabela clientes
         antigos = conn.execute(
