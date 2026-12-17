@@ -142,3 +142,23 @@ def test_atalho_liga_yugioh_e_invariante_offline(client):
         assert resp.status_code == 200
         assert "http://" not in resp.text
         assert "https://" not in resp.text
+
+
+def test_index_html_sem_ids_duplicados(client):
+    import re
+    from collections import Counter
+
+    html = client.get("/").text
+    ids = re.findall(r"""\bid\s*=\s*(?:"([^"]+)"|'([^']+)')""", html)
+    lista_ids = [a or b for a, b in ids]
+    duplicados = [k for k, v in Counter(lista_ids).items() if v > 1]
+    assert duplicados == []
+
+    assert html.count('id="vsub-decklist"') == 1
+    assert html.count('id="vsub-reservas"') == 1
+
+    m_vendas = re.search(r'<section id="tab-vendas"[\s\S]*?</section>', html)
+    assert m_vendas is not None
+    bloco_vendas = m_vendas.group(0)
+    assert 'id="vsub-decklist"' in bloco_vendas
+    assert 'id="vsub-reservas"' in bloco_vendas

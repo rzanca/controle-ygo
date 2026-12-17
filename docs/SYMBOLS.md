@@ -1,5 +1,5 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-16 22:58 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-16 23:15 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`app_config`**: chave:TEXT, valor_json:TEXT, atualizado_em:TEXT
@@ -218,8 +218,8 @@ _Gerado automaticamente em 2026-12-16 22:58 por `scripts/build_context.py`._
 - `estimarTipoArquivo(nome)` (L5), `fmtTamanhoArquivo(bytes)` (L14), `renderizarFilaImportacao()` (L19), `adicionarArquivosFila(fileList)` (L49), `removerArquivoImportacao(idx)` (L61), `limparFilaImportacao()` (L66), `inicializarDropzoneImportacao()` (L73), `selecionarColecaoPosImportacao(colecaoId)` (L99), `renderizarDiffEstoque(res)` (L108), `enviarCSV(btn)` (L132), `abrirPreviewYugipedia(res, manterFeedback = false)` (L197), `renderizarMapaNaoMapeadas()` (L227), `recalcularRaridadesItemYugi(it)` (L261), `definirMapaRaridade(orig, destino)` (L286), `trocarMatchYugipedia(itemIdx, yugiIdxStr)` (L292), `trocarRaridadePadraoYugi(itemIdx, val)` (L323), `alternarAplicarYugi(itemIdx, checked)` (L331), `marcarTodosYugi(marcar)` (L335), `renderizarPreviewYugipedia()` (L344), `aplicarYugipediaConfirmado(btn)` (L408), `marcarDiffs(soDivergentes)` (L436), `aplicarConciliacao(btn)` (L443), `carregarSyncLogs()` (L478)
 ### `static/js/liga_ygo.js` (19 linhas)
 - `extrairNomeBuscaLiga(nomeCarta)` (L1), `abrirConsultaLigaYugioh(nomeCarta, codigoCarta = '')` (L14)
-### `static/js/main.js` (459 linhas)
-- `abrirTab(nome, btn)` (L209)
+### `static/js/main.js` (458 linhas)
+- `abrirTab(nome, btn)` (L208)
 ### `static/js/picking.js` (178 linhas)
 - `abrirModalPicking(origem, id)` (L6), `fecharModalPicking()` (L21), `aoMudarFormatoPicking()` (L25), `renderizarSeparacao(doc, is80)` (L31), `renderizarComprovante(doc, is80)` (L94), `renderizarPicking()` (L153), `imprimirPicking()` (L167)
 ### `static/js/radar_precos.js` (147 linhas)

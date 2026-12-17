@@ -83,8 +83,121 @@ def _extract_window_exports(main_js_text: str) -> set[str]:
     return exports
 
 
+def _auditar_ids_html(index_html: Path) -> None:
+    if not index_html.exists():
+        return
+    src = index_html.read_text(encoding="utf-8", errors="replace")
+    vistos: set[str] = set()
+    duplicados: list[str] = []
+    for m in re.finditer(r"""\bid\s*=\s*(?:"([^"]+)"|'([^']+)')""", src):
+        elem_id = m.group(1) if m.group(1) is not None else (m.group(2) or "")
+        if elem_id in vistos and elem_id not in duplicados:
+            duplicados.append(elem_id)
+        vistos.add(elem_id)
+    if duplicados:
+        print("ERRO: atributos id duplicados encontrados em static/index.html:", file=sys.stderr)
+        for d in duplicados:
+            print(f"   - id=\"{d}\"", file=sys.stderr)
+        sys.exit(1)
+
+
+def _limpar_comentarios_strings_js(src: str) -> str:
+    # Remove comentários de linha/bloco simples para evitar falsos positivos em regex de import/export
+    src = re.sub(r"/\*[\s\S]*?\*/", "", src)
+    src = re.sub(r"(^|[^\w:'\"\\])//[^\n]*", r"\1", src)
+    return src
+
+
+def _auditar_es_modules(js_dir: Path) -> None:
+    js_files = _iter_files(js_dir, ".js")
+    exports_map: dict[Path, set[str]] = {}
+    reexport_stars: list[tuple[Path, Path]] = []
+    reexport_named: list[tuple[Path, Path, list[tuple[str, str]]]] = []
+
+    for path in js_files:
+        src = _limpar_comentarios_strings_js(path.read_text(encoding="utf-8", errors="replace"))
+        exps: set[str] = set()
+        exps.update(re.findall(r"\bexport\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)", src))
+        exps.update(re.findall(r"\bexport\s+(?:const|let|var|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)", src))
+        for m in re.finditer(r"\bexport\s*\{([^}]*)\}(?:\s*from\s*['\"](\./[^'\"]+\.js)['\"])?", src):
+            bloco = m.group(1)
+            alvo_rel = m.group(2)
+            pares: list[tuple[str, str]] = []
+            for item in bloco.split(","):
+                item = item.strip()
+                if not item:
+                    continue
+                if " as " in item:
+                    orig, alias = [p.strip() for p in item.split(" as ", 1)]
+                else:
+                    orig = alias = item
+                exps.add(alias)
+                pares.append((orig, alias))
+            if alvo_rel:
+                alvo = (path.parent / alvo_rel).resolve()
+                reexport_named.append((path, alvo, pares))
+        for m in re.finditer(r"\bexport\s*\*\s*from\s*['\"](\./[^'\"]+\.js)['\"]", src):
+            alvo = (path.parent / m.group(1)).resolve()
+            reexport_stars.append((path, alvo))
+        exports_map[path.resolve()] = exps
+
+    for _ in range(len(js_files) + 1):
+        mudou = False
+        for origem, alvo in reexport_stars:
+            if alvo in exports_map:
+                antes = len(exports_map[origem.resolve()])
+                exports_map[origem.resolve()].update(exports_map[alvo])
+                if len(exports_map[origem.resolve()]) > antes:
+                    mudou = True
+        if not mudou:
+            break
+
+    erros: list[str] = []
+    for origem, alvo, pares in reexport_named:
+        rel = origem.relative_to(ROOT).as_posix()
+        if alvo not in exports_map:
+            erros.append(f"{rel}: re-export de arquivo inexistente `{alvo.name}`")
+            continue
+        for orig, _alias in pares:
+            if orig not in exports_map[alvo]:
+                erros.append(f"{rel}: símbolo re-exportado `{orig}` não existe em `{alvo.name}`")
+
+    for path in js_files:
+        src = _limpar_comentarios_strings_js(path.read_text(encoding="utf-8", errors="replace"))
+        rel = path.relative_to(ROOT).as_posix()
+        locais_importados: set[str] = set()
+        for m in re.finditer(r"\bimport\s*\{([^}]*)\}\s*from\s*['\"](\./[^'\"]+\.js)['\"]", src):
+            bloco = m.group(1)
+            alvo_rel = m.group(2)
+            alvo = (path.parent / alvo_rel).resolve()
+            if alvo not in exports_map:
+                erros.append(f"{rel}: import de arquivo inexistente `{alvo_rel}`")
+                continue
+            for item in bloco.split(","):
+                item = item.strip()
+                if not item:
+                    continue
+                if " as " in item:
+                    orig, local = [p.strip() for p in item.split(" as ", 1)]
+                else:
+                    orig = local = item
+                if local in locais_importados:
+                    erros.append(f"{rel}: redeclaração de import `{local}`")
+                locais_importados.add(local)
+                if orig not in exports_map[alvo]:
+                    erros.append(f"{rel}: `{orig}` importado de `{alvo_rel}` não é exportado por ele")
+
+    if erros:
+        print("ERRO na auditoria de ES Modules (static/js):", file=sys.stderr)
+        for e in erros:
+            print(f"   - {e}", file=sys.stderr)
+        sys.exit(1)
+
+
 def step_3_inline_handlers() -> None:
-    print("[3/5] Auditando handlers inline (window em static/js/main.js)...")
+    print("[3/5] Auditando handlers inline (window em static/js/main.js), ES Modules e IDs HTML...")
+    _auditar_ids_html(ROOT / "static" / "index.html")
+    _auditar_es_modules(ROOT / "static" / "js")
     main_js = ROOT / "static" / "js" / "main.js"
     if not main_js.exists():
         print("ERRO: static/js/main.js nao encontrado.", file=sys.stderr)

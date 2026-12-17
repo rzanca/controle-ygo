@@ -148,7 +148,6 @@ import {
   cotarMelhorEnvioVenda,
   enviarCarrinhoMelhorEnvio,
   fecharModalMelhorEnvioConfig,
-  abrirConsultaLigaYugioh,
   renderizarBoxEnvioVenda,
   salvarConfigMelhorEnvio,
   salvarRastreioManualVenda,
@@ -427,7 +426,7 @@ document.querySelectorAll('.modal-bg').forEach(bg => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    ['modal-var', 'modal-lote-acao', 'modal-classificador', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'dash-relatorio-mei'].forEach(id => {
+    ['modal-var', 'modal-lote-acao', 'modal-classificador', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'modal-editar-reserva', 'modal-melhor-envio-config', 'dash-relatorio-mei'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.style.display && el.style.display !== 'none') el.style.display = 'none';
     });

@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-16
 - **Estado:** V1.5 operacional em produção local (`http://127.0.0.1:8000`) com banco real `estoque_ygo.db`.
-- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.7.1) e `userscripts/yugipedia_export.user.js` (v1.1).
+- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.8) e `userscripts/yugipedia_export.user.js` (v1.1).
 
 ## O que já está pronto e validado
 - Importação MYP (Catálogo, Opções, Estoque com match em 4 níveis e Log de Confirmação).
@@ -41,4 +41,4 @@
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
 
 ## Próxima tarefa imediata
-- **YGO-18** *(opcional)* em `docs/BACKLOG.md` (Paleta de comandos `Ctrl+K` em `<dialog>` nativo).
+- **YGO-23B:** Captura automática de endereço/CPF no HTML real de `/pedido/<id>` do MYP (`#comprador-box`) no `userscripts/myp_assistido.user.js` (ou **YGO-18** opcional em `docs/BACKLOG.md`).
