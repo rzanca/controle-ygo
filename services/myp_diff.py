@@ -57,11 +57,22 @@ def gerar_diff_estoque_myp(conn, col_id: int, col_slug: str, registros: list[dic
             pareamento[idx] = m
             usados_ids.add(m["id"])
 
-    # Fase 2: mesma variante exata (priorizando linhas com estoque > 0; absorve troca de idestoque)
+    # Fase 2: mesma variante exata (priorizando estoque > 0 + mesmo preço; absorve troca de idestoque)
     for idx, it in enumerate(itens_csv):
         if pareamento[idx] is not None or not it["id_prod"]:
             continue
-        m = next((x for x in locais_list if x["id"] not in usados_ids and x["quantidade"] > 0 and _mesma_variante(x, it)), None)
+        m = next(
+            (
+                x for x in locais_list
+                if x["id"] not in usados_ids
+                and x["quantidade"] > 0
+                and _mesma_variante(x, it)
+                and x["preco_venda_centavos"] == it["preco_myp"]
+            ),
+            None,
+        )
+        if not m:
+            m = next((x for x in locais_list if x["id"] not in usados_ids and x["quantidade"] > 0 and _mesma_variante(x, it)), None)
         if not m:
             m = next((x for x in locais_list if x["id"] not in usados_ids and _mesma_variante(x, it)), None)
         if m:

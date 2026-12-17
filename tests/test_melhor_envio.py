@@ -153,3 +153,100 @@ def test_melhor_envio_cotacao_carrinho_declaracao_conteudo_e_rastreio(client, mo
     )
     assert r_man.status_code == 200
     assert r_man.json()["codigo_rastreio"] == "CR987654321BR"
+
+
+def test_importar_pedido_myp_e_salvar_cliente_completo_e_rastreio(client):
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "9101;yugioh_mams-en091;Dark Magician Girl;10;20,00;25,00;PT;NM - Quase nova;Ultra Rara;Vender;;",
+    ])
+    col_id = _upload_csv(client, "mypcards_MAMS_2026-12-16.csv", cat_csv).json()["colecao_id"]
+    item = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"][0]
+    client.patch(f"/api/estoque/{item['id']}", json={"quantidade": 3, "preco_venda_centavos": 2200})
+
+    payload_myp = {
+        "schema": "controle_ygo_pedido_myp_v1",
+        "pedido_id": "990011",
+        "data": "2026-12-17",
+        "status_pagamento": "PAGO",
+        "comprador": {
+            "nome": "Comprador Ficticio",
+            "apelido_myp": "comp_ficticio",
+            "cidade": "Niterói",
+            "uf": "RJ",
+            "cep": "24230-000",
+            "cpf": "000.000.000-00",
+            "logradouro": "Rua Exemplo",
+            "numero": "100",
+            "complemento": "Apt 201",
+            "bairro": "Centro",
+        },
+        "rastreio": {
+            "codigo_rastreio": "AA000000000BR",
+            "transportadora": "Correios",
+        },
+        "valores": {
+            "subtotal_centavos": 2200,
+            "frete_recebido_centavos": 1200,
+            "frete_modalidade": "PAC",
+            "taxa_myp_centavos": 220,
+            "taxa_pct": 10.0,
+            "liquido_myp_centavos": 3180,
+        },
+        "itens": [
+            {
+                "idestoque_myp": "",
+                "idproduto": "9101",
+                "codigo": "yugioh_mams-en091",
+                "nome": "Dark Magician Girl",
+                "idioma": "PT",
+                "raridade": "Ultra Rara",
+                "qualidade": "NM - Quase nova",
+                "quantidade": 1,
+                "preco_unitario_centavos": 2200,
+                "total_centavos": 2200,
+            }
+        ],
+    }
+
+    r_imp = client.post("/api/vendas/importar-pedido-myp", json=payload_myp)
+    assert r_imp.status_code == 200
+    imp = r_imp.json()
+    assert imp["rastreio"]["codigo_rastreio"] == "AA000000000BR"
+    assert imp["rastreio"]["transportadora"] == "Correios"
+    assert imp["comprador_sugerido"]["cpf"] == "000.000.000-00"
+    assert imp["comprador_sugerido"]["logradouro"] == "Rua Exemplo"
+    assert imp["comprador_sugerido"]["uf"] == "RJ"
+
+    r_venda = client.post(
+        "/api/vendas",
+        json={
+            "data": "2026-12-17",
+            "canal": "MYP",
+            "comprador": "Comprador Ficticio",
+            "salvar_cliente_novo": True,
+            "comprador_dados": imp["comprador_sugerido"],
+            "codigo_rastreio": imp["rastreio"]["codigo_rastreio"],
+            "transportadora": imp["rastreio"]["transportadora"],
+            "observacao": imp["observacao_sugerida"],
+            "itens": [{"estoque_item_id": item["id"], "quantidade": 1, "preco_unitario_centavos": 2200}],
+        },
+    )
+    assert r_venda.status_code == 200
+    venda_id = r_venda.json()["id"]
+
+    clientes = client.get("/api/clientes").json()
+    cli = next(c for c in clientes if c["nome"] == "Comprador Ficticio")
+    assert cli["cpf"] == "000.000.000-00"
+    assert cli["logradouro"] == "Rua Exemplo"
+    assert cli["numero"] == "100"
+    assert cli["complemento"] == "Apt 201"
+    assert cli["bairro"] == "Centro"
+    assert cli["cidade"] == "Niterói"
+    assert cli["uf"] == "RJ"
+    assert cli["cep"] == "24230-000"
+
+    vendas = client.get("/api/vendas").json()["vendas"]
+    v = next(x for x in vendas if x["id"] == venda_id)
+    assert v["codigo_rastreio"] == "AA000000000BR"
+    assert v["transportadora"] == "Correios"

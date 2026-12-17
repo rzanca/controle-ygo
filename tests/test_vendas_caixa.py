@@ -823,3 +823,85 @@ def test_prorrogar_e_editar_itens_reserva(client):
         json={"itens": [{"estoque_item_id": it1["id"], "quantidade": 1, "preco_unitario_centavos": 1500}]},
     )
     assert r_bloq.status_code == 400
+
+
+def test_desempate_por_preco_myp_diff_e_pedido_myp(client):
+    from services.myp_diff import gerar_diff_estoque_myp
+    from services.pedido_myp import resolver_pedido_myp
+    from schemas import PedidoMypImportIn
+
+    col_id, item1, _ = _setup_colecao_e_itens(client)
+    # item1 tem preco 2500; criamos linha irmã com mesma variante e preco 2501
+    client.patch(f"/api/estoque/{item1['id']}", json={"preco_venda_centavos": 1000})
+    item2_id = client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": item1["catalogo_id"],
+            "idioma": item1["idioma"],
+            "qualidade": item1["qualidade"],
+            "raridade": item1["raridade"],
+            "status": item1["status"],
+            "quantidade": 2,
+            "preco_venda_centavos": 1001,
+            "observacao": "Pasta 2",
+        },
+    ).json()["id"]
+
+    with database.get_conn() as conn:
+        diff = gerar_diff_estoque_myp(
+            conn,
+            col_id,
+            "MAMS",
+            [
+                {
+                    "idestoque": "",
+                    "idproduto": "7001",
+                    "codigo": "yugioh_mams-en050",
+                    "nome": "Dark Magician",
+                    "idioma": "PT",
+                    "qualidade": "NM - Quase nova",
+                    "raridade": "Ultra Rara",
+                    "status": "Vender",
+                    "quantidade_cadastrada": "2",
+                    "preco_cadastrado": "10,01",
+                }
+            ],
+        )
+        assert diff["diffs"][0]["estoque_item_id"] == item2_id
+
+        payload = PedidoMypImportIn(
+            pedido_id="555111",
+            data="2026-12-17",
+            itens=[
+                {
+                    "idestoque_myp": "",
+                    "idproduto": "7001",
+                    "codigo": "yugioh_mams-en050",
+                    "nome": "Dark Magician",
+                    "idioma": "PT",
+                    "raridade": "Ultra Rara",
+                    "qualidade": "NM - Quase nova",
+                    "quantidade": 1,
+                    "preco_unitario_centavos": 1001,
+                    "total_centavos": 1001,
+                }
+            ],
+        )
+        res = resolver_pedido_myp(conn, payload)
+        assert res["itens"][0]["estoque_item"]["id"] == item2_id
+
+
+def test_userscript_v19_parser_pedido_myp_ygo23b():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    userscript = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
+
+    assert "#comprador-box" in userscript
+    assert "comprador-cpfusuario" in userscript
+    assert "#status-box" in userscript
+    assert "icone-copiar-rastreio" in userscript
+    assert ".carrinho-subtotal-valor" in userscript
+    assert "voc[eê]\\s+recebe" in userscript
+    assert ".carrinho-item-status" in userscript
+    assert "1st|unlimited|limited" in userscript

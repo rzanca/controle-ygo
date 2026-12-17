@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MYP Cards - Cadastro Múltiplo Assistido
 // @namespace    https://mypcards.com/
-// @version      1.8
+// @version      1.9
 // @description  Exporta catálogo, opções e estoque; importa CSV com trava anti-sobrescrita, suporte a zerar estoque, Log de Confirmação CSV e exportação de Pedido de Venda (JSON) para o Controle YGO.
 // @match        *://*.mypcards.com/*
 // @grant        none
@@ -94,48 +94,54 @@
         return 'YGO';
     }
 
+    function montarObjetoLinha(row) {
+        const inputQtd = row.querySelector('input[name="Estoque[quantidadeestoque]"]');
+        const inputPreco = row.querySelector('input[name="Estoque[precoestoque]"]');
+        if (!inputQtd || !inputPreco) return null;
+
+        let container = row.parentElement;
+        let infoBlock = null;
+        for (let i = 0; i < 5 && container; i++) {
+            infoBlock = container.querySelector('.cadastro-multiplo-linha-info');
+            if (infoBlock) break;
+            container = container.parentElement;
+        }
+        if (!infoBlock) return null;
+
+        const tituloEl = infoBlock.querySelector('.cadastro-multiplo-linha-info-titulo a') || infoBlock.querySelector('.cadastro-multiplo-linha-info-titulo');
+        const codigoEl = infoBlock.querySelector('.cadastro-multiplo-linha-info-codigo');
+        const estatisticas = infoBlock.querySelectorAll('.cadastro-multiplo-linha-info-estatistica .moeda');
+        const qtdMercadoEl = infoBlock.querySelector('.cadastro-multiplo-linha-info-estatistica span[title="Quantidade a venda"]');
+
+        const selIdioma = row.querySelector('select[name="Estoque[ididioma]"]');
+        const selQualidade = row.querySelector('select[name="Estoque[qualidadeestoque]"]');
+        const selRaridade = row.querySelector('select[name="Estoque[idraridade]"], select[name="Estoque[idfoil]"]');
+        const selStatus = row.querySelector('select[name="Estoque[statusestoque]"]');
+
+        return {
+            idEstoque: (row.querySelector('input[name="Estoque[idestoque]"]')?.value || '').trim(),
+            idProduto: (row.querySelector('input[name="Estoque[idproduto]"]')?.value || '').trim(),
+            codigo: limparTexto(codigoEl),
+            nome: limparTexto(tituloEl),
+            qtdMercado: limparTexto(qtdMercadoEl),
+            minPreco: estatisticas[0] ? limparTexto(estatisticas[0]) : '',
+            medPreco: estatisticas[1] ? limparTexto(estatisticas[1]) : '',
+            idiomaTexto: selIdioma ? limparTexto(selIdioma.selectedOptions[0]) : '',
+            qualidadeTexto: selQualidade ? limparTexto(selQualidade.selectedOptions[0]) : '',
+            raridadeTexto: selRaridade ? limparTexto(selRaridade.selectedOptions[0]) : '',
+            statusTexto: selStatus ? limparTexto(selStatus.selectedOptions[0]) : '',
+            qtdAtual: (inputQtd.value || '').trim(),
+            precoAtual: (inputPreco.value || '').trim(),
+            btnAdd: row.querySelector('a.add-estoque'),
+            row, selIdioma, selQualidade, selRaridade, selStatus, inputQtd, inputPreco
+        };
+    }
+
     function obterLinhasCarta() {
         const linhas = [];
         document.querySelectorAll('.detail-grid .row').forEach((row) => {
-            const inputQtd = row.querySelector('input[name="Estoque[quantidadeestoque]"]');
-            const inputPreco = row.querySelector('input[name="Estoque[precoestoque]"]');
-            if (!inputQtd || !inputPreco) return;
-
-            let container = row.parentElement;
-            let infoBlock = null;
-            for (let i = 0; i < 5 && container; i++) {
-                infoBlock = container.querySelector('.cadastro-multiplo-linha-info');
-                if (infoBlock) break;
-                container = container.parentElement;
-            }
-            if (!infoBlock) return;
-
-            const tituloEl = infoBlock.querySelector('.cadastro-multiplo-linha-info-titulo a') || infoBlock.querySelector('.cadastro-multiplo-linha-info-titulo');
-            const codigoEl = infoBlock.querySelector('.cadastro-multiplo-linha-info-codigo');
-            const estatisticas = infoBlock.querySelectorAll('.cadastro-multiplo-linha-info-estatistica .moeda');
-            const qtdMercadoEl = infoBlock.querySelector('.cadastro-multiplo-linha-info-estatistica span[title="Quantidade a venda"]');
-
-            const selIdioma = row.querySelector('select[name="Estoque[ididioma]"]');
-            const selQualidade = row.querySelector('select[name="Estoque[qualidadeestoque]"]');
-            const selRaridade = row.querySelector('select[name="Estoque[idraridade]"], select[name="Estoque[idfoil]"]');
-            const selStatus = row.querySelector('select[name="Estoque[statusestoque]"]');
-
-            linhas.push({
-                idEstoque: (row.querySelector('input[name="Estoque[idestoque]"]')?.value || '').trim(),
-                idProduto: (row.querySelector('input[name="Estoque[idproduto]"]')?.value || '').trim(),
-                codigo: limparTexto(codigoEl),
-                nome: limparTexto(tituloEl),
-                qtdMercado: limparTexto(qtdMercadoEl),
-                minPreco: estatisticas[0] ? limparTexto(estatisticas[0]) : '',
-                medPreco: estatisticas[1] ? limparTexto(estatisticas[1]) : '',
-                idiomaTexto: selIdioma ? limparTexto(selIdioma.selectedOptions[0]) : '',
-                qualidadeTexto: selQualidade ? limparTexto(selQualidade.selectedOptions[0]) : '',
-                raridadeTexto: selRaridade ? limparTexto(selRaridade.selectedOptions[0]) : '',
-                statusTexto: selStatus ? limparTexto(selStatus.selectedOptions[0]) : '',
-                qtdAtual: (inputQtd.value || '').trim(),
-                precoAtual: (inputPreco.value || '').trim(),
-                row, selIdioma, selQualidade, selRaridade, selStatus, inputQtd, inputPreco
-            });
+            const obj = montarObjetoLinha(row);
+            if (obj) linhas.push(obj);
         });
         return linhas;
     }
@@ -225,6 +231,7 @@
 
     function normalizarChaveSelect(str) {
         return String(str || '')
+            .replace(/[\u2018\u2019']/g, ' ')
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
             .replace(/['’`´\-_/]+/g, ' ')
@@ -236,27 +243,33 @@
     const GRUPOS_ALIASES_RARIDADE_MYP = [
         ['comum', 'common', 'short print', 'super short print'],
         ['rara', 'rare'],
+        ['uncommon'],
         ['super rara', 'super rare'],
         ['ultra rara', 'ultra rare'],
         ['secreta rara', 'rara secreta', 'secret rare'],
         ['prismatic secret rare', 'secreta prismatica', 'rara secreta prismatica'],
         ['quarter century secret rare', 'quarter century', 'qcsr'],
-        ['platinum secret rare', 'secreta platina'],
+        ['platinum secret rare', 'platinum secret rares', 'secreta platina'],
+        ['platinum rare'],
         ['ultimate rare', 'ultimate rara'],
-        ['prismatic ultimate rare'],
+        ['prismatic ultimate rare', 'prismatic style ultimate rare'],
         ["collector's rare", 'collectors rare', 'collector s rare', 'rara de colecionador'],
-        ["prismatic collector's rare", 'prismatic collectors rare', 'prismatic collector s rare'],
+        ["prismatic collector's rare", 'prismatic collectors rare', 'prismatic collector s rare', 'prismatic style collector s rares', "prismatic style collector's rares"],
         ['starlight rare'],
         ['ghost rare', 'rara fantasma'],
         ['gold rare', 'rara dourada'],
         ['premium gold rare'],
-        ['gold secret rare'],
+        ['gold secret rare', 'gold secret'],
         ['mosaic rare'],
-        ['shatterfoil rare'],
+        ['shatterfoil rare', 'shatterfoil'],
         ['starfoil rare'],
         ['parallel rare', 'paralela', 'normal parallel rare'],
         ['super parallel rare'],
-        ['ultra parallel rare'],
+        ['ultra parallel rare', 'parallel ultra rare'],
+        ["secret pharaoh's rare", 'secret pharaoh s rare'],
+        ["ultra pharaoh's rare", 'ultra pharaoh s rare'],
+        ['emblazoned secret rare'],
+        ['emblazoned ultra rare'],
         ['grand master rare', 'grao mestre', 'rara grao mestre'],
     ];
 
@@ -328,19 +341,65 @@
         inputEl.dispatchEvent(new Event('blur', { bubbles: true }));
     }
 
-    async function aguardarSalvamento(row) {
+    function lerErroValidacaoLinha(row) {
+        if (!row) return '';
+        const msgs = [];
+        row.querySelectorAll('.help-block').forEach((hb) => {
+            const estilo = window.getComputedStyle(hb);
+            if (estilo.display === 'none' || estilo.visibility === 'hidden') return;
+            const txt = limparTexto(hb);
+            if (txt) msgs.push(txt);
+        });
+        if (msgs.length) return msgs.join(' | ');
+        if (row.classList.contains('has-error') || row.classList.contains('is-invalid') || row.querySelector('.has-error, .is-invalid')) {
+            return 'Erro de validação no MYP';
+        }
+        return '';
+    }
+
+    async function aguardarSalvamento(row, { ehZerar = false } = {}) {
         const loadingEl = row.querySelector('.action-item .loading');
         const checkEl = row.querySelector('.action-item .check');
         const inicio = Date.now();
         await sleep(180);
         while (Date.now() - inicio < TIMEOUT_SALVAMENTO_MS) {
+            const msgErro = lerErroValidacaoLinha(row);
+            if (msgErro) {
+                return {
+                    ok: false,
+                    codigoErro: /j[aá]\s+possui.*cadastrada/i.test(msgErro) ? 'ERRO_DUPLICADA_MYP' : 'ERRO_VALIDACAO_MYP',
+                    detalhe: msgErro,
+                };
+            }
             const carregando = loadingEl && window.getComputedStyle(loadingEl).display !== 'none';
             const concluido = checkEl && window.getComputedStyle(checkEl).display !== 'none';
-            if (!carregando && concluido) return true;
-            if (!carregando && Date.now() - inicio > 750) return true;
+            if (!carregando && concluido) {
+                await sleep(150);
+                const msgPos = lerErroValidacaoLinha(row);
+                if (msgPos) {
+                    return {
+                        ok: false,
+                        codigoErro: /j[aá]\s+possui.*cadastrada/i.test(msgPos) ? 'ERRO_DUPLICADA_MYP' : 'ERRO_VALIDACAO_MYP',
+                        detalhe: msgPos,
+                    };
+                }
+                return { ok: true, codigoErro: '', detalhe: '' };
+            }
+            const idEstAtual = (row.querySelector('input[name="Estoque[idestoque]"]')?.value || '').trim();
+            if (!carregando && Date.now() - inicio > 1400 && (ehZerar || idEstAtual)) {
+                return { ok: true, codigoErro: '', detalhe: '' };
+            }
             await sleep(120);
         }
-        return false;
+        const msgFinal = lerErroValidacaoLinha(row);
+        if (msgFinal) {
+            return {
+                ok: false,
+                codigoErro: /j[aá]\s+possui.*cadastrada/i.test(msgFinal) ? 'ERRO_DUPLICADA_MYP' : 'ERRO_VALIDACAO_MYP',
+                detalhe: msgFinal,
+            };
+        }
+        return { ok: false, codigoErro: 'FALHA_SALVAMENTO', detalhe: 'Timeout aguardando confirmação do MYP' };
     }
 
     function linhaEstaOcupada(l) {
@@ -356,6 +415,8 @@
         const idm = (reg.idioma || '').trim().toLowerCase();
         const qual = (reg.qualidade || '').trim().toLowerCase();
         const rar = (reg.raridade || '').trim().toLowerCase();
+        const precoReg = parseNumero(reg.preco ?? reg.preco_cadastrado);
+        const temPrecoReg = Number.isFinite(precoReg) && precoReg > 0;
 
         const disponiveis = linhasPagina.filter((l) => !usadasSet.has(l));
 
@@ -366,31 +427,69 @@
             return { linha: null, bloqueio: 'ID_ESTOQUE_NAO_ENCONTRADO' };
         }
 
-        // 2) Sem idestoque: primeiro aceita match exato de variante (atualização segura da mesma carta)
+        // 2) Sem idestoque: busca todas as linhas da mesma carta na página e as disponíveis
+        const todasDaMesmaCarta = linhasPagina.filter((l) =>
+            (idProd && l.idProduto === idProd) || (!idProd && cod && l.codigo.toLowerCase() === cod)
+        );
+        if (!todasDaMesmaCarta.length) {
+            return { linha: null, bloqueio: null };
+        }
+
         const daMesmaCarta = disponiveis.filter((l) =>
             (idProd && l.idProduto === idProd) || (!idProd && cod && l.codigo.toLowerCase() === cod)
         );
 
-        if (!daMesmaCarta.length) {
-            return { linha: null, bloqueio: null };
-        }
-
         if (idm || qual || rar) {
-            const varExata = daMesmaCarta.find((l) =>
-                linhaEstaOcupada(l) &&
-                (!idm || l.idiomaTexto.toLowerCase() === idm) &&
-                (!qual || l.qualidadeTexto.toLowerCase() === qual) &&
-                (!rar || raridadeEquivalente(l.raridadeTexto, rar))
-            );
+            const varExata = daMesmaCarta.find((l) => {
+                if (!linhaEstaOcupada(l)) return false;
+                if (idm && l.idiomaTexto.toLowerCase() !== idm) return false;
+                if (qual && l.qualidadeTexto.toLowerCase() !== qual) return false;
+                if (rar && !raridadeEquivalente(l.raridadeTexto, rar)) return false;
+                if (temPrecoReg) {
+                    const precoLinha = parseNumero(l.precoAtual);
+                    if (!Number.isFinite(precoLinha) || Math.abs(precoLinha - precoReg) > 0.001) return false;
+                }
+                return true;
+            });
             if (varExata) return { linha: varExata, bloqueio: null };
         }
 
-        // 3) Se for cadastro/variante nova, exige uma linha realmente vazia na tela
+        // 3) Se for cadastro/variante nova ou preço diferente, exige linha vazia na tela
         const linhaLivre = daMesmaCarta.find((l) => !linhaEstaOcupada(l));
         if (linhaLivre) return { linha: linhaLivre, bloqueio: null };
 
-        // 4) Bloqueia para nunca sobrescrever outra variante já cadastrada
+        // 4) Se a carta tem botão "+ Adicionar estoque" na tela, cria linha nova na mesma passada
+        const linhaRef = todasDaMesmaCarta.find((l) => l.btnAdd);
+        if (linhaRef) {
+            return { linha: null, bloqueio: 'CRIAR_VIA_BOTAO_ADD', linhaRef };
+        }
+
+        // 5) Bloqueia para nunca sobrescrever outra variante já cadastrada
         return { linha: null, bloqueio: 'BLOQUEADO_OUTRA_VARIANTE_NA_TELA' };
+    }
+
+    async function criarNovaLinhaViaBotaoAdd(linhaRef) {
+        if (!linhaRef || !linhaRef.btnAdd) return null;
+        const idProd = linhaRef.idProduto;
+        const cod = (linhaRef.codigo || '').toLowerCase();
+        const rowsExistentes = new Set(
+            obterLinhasCarta()
+                .filter((l) => (idProd && l.idProduto === idProd) || (!idProd && cod && l.codigo.toLowerCase() === cod))
+                .map((l) => l.row)
+        );
+
+        linhaRef.btnAdd.click();
+        const inicio = Date.now();
+        while (Date.now() - inicio < 2500) {
+            await sleep(120);
+            const atuais = obterLinhasCarta().filter((l) =>
+                ((idProd && l.idProduto === idProd) || (!idProd && cod && l.codigo.toLowerCase() === cod)) &&
+                !rowsExistentes.has(l.row)
+            );
+            const novaVazia = atuais.find((l) => !linhaEstaOcupada(l)) || atuais[0];
+            if (novaVazia) return novaVazia;
+        }
+        return null;
     }
 
     function montarLinhaLog(reg, idEstoqueFinal, resultado, detalhe) {
@@ -457,10 +556,12 @@
 
             const ehZerar = qtdNum === 0 || String(reg.acao || '').toUpperCase() === 'ZERAR';
             const match = encontrarLinhaCorrespondente(linhasPagina, reg, usadas);
-            const linhaAlvo = match.linha;
+            let linhaAlvo = match.linha;
+            const criarViaAdd = match.bloqueio === 'CRIAR_VIA_BOTAO_ADD' && !ehZerar;
+            const linhaRef = criarViaAdd ? match.linhaRef : linhaAlvo;
 
-            if (!linhaAlvo) {
-                if (match.bloqueio === 'BLOQUEADO_OUTRA_VARIANTE_NA_TELA') {
+            if (!linhaRef) {
+                if (match.bloqueio === 'BLOQUEADO_OUTRA_VARIANTE_NA_TELA' || match.bloqueio === 'CRIAR_VIA_BOTAO_ADD') {
                     const desc = `${reg.codigo} (${reg.idioma}/${reg.raridade})`;
                     variantesExtras.push(desc);
                     logPre.push(montarLinhaLog(
@@ -495,36 +596,36 @@
                 }
                 usadas.add(linhaAlvo);
                 totalRemocoes++;
-                plano.push({ linhaAlvo, reg, qtdNum: 0, ehZerar: true, precoFormatado: null });
+                plano.push({ linhaAlvo, reg, qtdNum: 0, ehZerar: true, precoFormatado: null, criarViaAdd: false, linhaRef: null });
                 continue;
             }
 
             const precoBruto = reg.preco ?? reg.preco_cadastrado;
             const precoNum = parseNumero(precoBruto);
-            const precoFormatado = formatarPrecoParaCampo(precoBruto, linhaAlvo.minPreco || linhaAlvo.medPreco);
+            const precoFormatado = formatarPrecoParaCampo(precoBruto, linhaRef.minPreco || linhaRef.medPreco);
             if (!Number.isFinite(precoNum) || precoNum <= 0 || !precoFormatado) {
                 logPre.push(montarLinhaLog(reg, '', 'IGNORADA_SEM_PRECO', 'Preço vazio ou inválido'));
                 continue;
             }
 
-            const refMed = parseNumero(linhaAlvo.medPreco);
+            const refMed = parseNumero(linhaRef.medPreco);
             if (Number.isFinite(refMed) && refMed > 0 && (precoNum > refMed * 3 || precoNum < refMed * 0.25)) {
-                alertasPreco.push(`${linhaAlvo.codigo}: R$ ${precoNum.toFixed(2)} (média: ${linhaAlvo.medPreco})`);
+                alertasPreco.push(`${linhaRef.codigo}: R$ ${precoNum.toFixed(2)} (média: ${linhaRef.medPreco})`);
             }
 
             const faltantesSelect = [];
-            if (reg.idioma && !resolverOpcaoSelect(linhaAlvo.selIdioma, reg.idioma, { estrito: true })) {
+            if (reg.idioma && !resolverOpcaoSelect(linhaRef.selIdioma, reg.idioma, { estrito: true })) {
                 faltantesSelect.push(`idioma:${reg.idioma}`);
             }
-            if (reg.qualidade && !resolverOpcaoSelect(linhaAlvo.selQualidade, reg.qualidade, { estrito: true })) {
+            if (reg.qualidade && !resolverOpcaoSelect(linhaRef.selQualidade, reg.qualidade, { estrito: true })) {
                 faltantesSelect.push(`qual:${reg.qualidade}`);
             }
-            if (reg.raridade && !resolverOpcaoSelect(linhaAlvo.selRaridade, reg.raridade, { estrito: true, mapaAliases: ALIASES_RARIDADE_MYP })) {
+            if (reg.raridade && !resolverOpcaoSelect(linhaRef.selRaridade, reg.raridade, { estrito: true, mapaAliases: ALIASES_RARIDADE_MYP })) {
                 faltantesSelect.push(`rar:${reg.raridade}`);
             }
             if (faltantesSelect.length) {
                 falhasSelect++;
-                linhaAlvo.row.style.outline = '2px solid #e74c3c';
+                linhaRef.row.style.outline = '2px solid #e74c3c';
                 logPre.push(montarLinhaLog(
                     reg,
                     '',
@@ -534,10 +635,10 @@
                 continue;
             }
 
-            usadas.add(linhaAlvo);
+            if (!criarViaAdd) usadas.add(linhaAlvo);
             totalUnidades += qtdNum;
             valorTotalEstimado += qtdNum * precoNum;
-            plano.push({ linhaAlvo, reg, qtdNum, ehZerar: false, precoFormatado });
+            plano.push({ linhaAlvo, reg, qtdNum, ehZerar: false, precoFormatado, criarViaAdd, linhaRef });
         }
 
         function atualizarPainelNaoEnviadas(registrosLog) {
@@ -577,8 +678,22 @@
         const logFinal = [...logPre];
 
         for (let i = 0; i < plano.length; i++) {
-            const { linhaAlvo, reg, qtdNum, ehZerar, precoFormatado } = plano[i];
-            atualizarStatus(`${i + 1}/${plano.length}: ${ehZerar ? 'Zerando' : 'Enviando'} ${linhaAlvo.codigo}...`);
+            const itemPlano = plano[i];
+            const { reg, qtdNum, ehZerar, precoFormatado, criarViaAdd, linhaRef } = itemPlano;
+            let linhaAlvo = itemPlano.linhaAlvo;
+            const codLog = (linhaAlvo || linhaRef)?.codigo || reg.codigo || '';
+            atualizarStatus(`${i + 1}/${plano.length}: ${ehZerar ? 'Zerando' : (criarViaAdd ? 'Criando linha +' : 'Enviando')} ${codLog}...`);
+
+            if (criarViaAdd) {
+                linhaAlvo = await criarNovaLinhaViaBotaoAdd(linhaRef);
+                if (!linhaAlvo) {
+                    falhas++;
+                    logFinal.push(montarLinhaLog(reg, '', 'ERRO_CRIAR_LINHA_MYP', 'Não foi possível criar nova linha via botão + (add-estoque)'));
+                    await sleep(DELAY_ENTRE_LINHAS_MS);
+                    continue;
+                }
+            }
+
             linhaAlvo.row.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
             if (ehZerar) {
@@ -608,10 +723,10 @@
                 preencherInput(linhaAlvo.inputPreco, precoFormatado);
             }
 
-            const ok = await aguardarSalvamento(linhaAlvo.row);
+            const resSave = await aguardarSalvamento(linhaAlvo.row, { ehZerar });
             const idEstDepois = (linhaAlvo.row.querySelector('input[name="Estoque[idestoque]"]')?.value || '').trim();
 
-            if (ok) {
+            if (resSave.ok) {
                 sucesso++;
                 linhaAlvo.row.style.outline = ehZerar ? '2px solid #f59e0b' : '2px solid #2ecc71';
                 logFinal.push(montarLinhaLog(
@@ -623,7 +738,7 @@
             } else {
                 falhas++;
                 linhaAlvo.row.style.outline = '2px solid #e74c3c';
-                logFinal.push(montarLinhaLog(reg, idEstDepois, 'FALHA_SALVAMENTO', 'Timeout aguardando confirmação do MYP'));
+                logFinal.push(montarLinhaLog(reg, idEstDepois, resSave.codigoErro || 'FALHA_SALVAMENTO', resSave.detalhe || 'Falha ao salvar no MYP'));
             }
             await sleep(DELAY_ENTRE_LINHAS_MS);
         }
@@ -655,7 +770,7 @@
         const badgeCor = jogo === 'PKM' ? '#eab308;color:#0f172a' : '#2563eb;color:#fff';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Cadastro Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.8</span>
+                <span>MYP Cadastro Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.9</span>
             </div>
             <div style="display:flex;gap:6px;margin-bottom:6px;">
                 <button id="btn-export-myp" type="button" style="flex:1;padding:6px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Exportar CSV</button>
@@ -743,7 +858,7 @@
             .join(' ');
         const statusPagamento = /pago/i.test(etapasTxt) ? 'PAGO' : 'PENDENTE';
 
-        // Comprador: apenas nome, apelido_myp e cidade (NUNCA CPF ou endereço residencial)
+        // Comprador: captura nome, apelido_myp, CPF, e-mail e endereço completo de #comprador-box (apenas clipboard local)
         const nomeNickEl = article.querySelector('#comprador-box .pedido-nome-nick a') ||
             article.querySelector('#comprador-box .pedido-nome-nick');
         const nomeNickTxt = limparTexto(nomeNickEl);
@@ -756,18 +871,90 @@
         }
 
         let compCidade = '';
-        article.querySelectorAll('#comprador-box .view-field, .view-field').forEach((vf) => {
-            if (compCidade) return;
-            const labelEl = vf.querySelector('label, strong, .view-field-label, span');
-            const labelTxt = normSemAcento(limparTexto(labelEl));
-            const fullTxt = limparTexto(vf);
-            if (labelTxt.startsWith('cidade') || /^cidade\s*:/i.test(fullTxt)) {
-                const valEl = vf.querySelector('.view-field-value, span:last-child, p');
-                let cid = valEl && valEl !== labelEl ? limparTexto(valEl) : fullTxt.replace(/^cidade\s*:?\s*/i, '');
-                cid = cid.replace(/^cidade\s*:?\s*/i, '').trim();
-                if (cid) compCidade = cid;
+        let compCpf = '';
+        let compEmail = '';
+        let compCep = '';
+        let compLogradouro = '';
+        let compNumero = '';
+        let compComplemento = '';
+        let compBairro = '';
+        let compUf = '';
+
+        article.querySelectorAll('#comprador-box .view-field').forEach((vf) => {
+            const labelEl = vf.querySelector('label, strong, .view-field-label');
+            const labelTxt = normSemAcento(limparTexto(labelEl)).replace(/:$/, '');
+            const cloneVf = vf.cloneNode(true);
+            cloneVf.querySelectorAll('label, strong, .view-field-label').forEach((el) => el.remove());
+            const valor = limparTexto(cloneVf);
+
+            if (labelTxt === 'cpf' || vf.classList.contains('comprador-cpfusuario') || vf.querySelector('.comprador-cpfusuario')) {
+                const cpfEl = vf.querySelector('.comprador-cpfusuario');
+                const brutoCpf = cpfEl ? limparTexto(cpfEl) : valor;
+                const mCpf = brutoCpf.match(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/);
+                compCpf = mCpf ? mCpf[0] : brutoCpf;
+            } else if (labelTxt.startsWith('endereco')) {
+                let restoEnd = valor;
+                const idxComp = restoEnd.indexOf(' - ');
+                if (idxComp >= 0) {
+                    compComplemento = restoEnd.slice(idxComp + 3).trim();
+                    restoEnd = restoEnd.slice(0, idxComp).trim();
+                }
+                const idxNum = restoEnd.lastIndexOf(',');
+                if (idxNum >= 0) {
+                    compLogradouro = restoEnd.slice(0, idxNum).trim();
+                    compNumero = restoEnd.slice(idxNum + 1).trim();
+                } else {
+                    compLogradouro = restoEnd;
+                }
+            } else if (labelTxt.startsWith('bairro')) {
+                compBairro = valor;
+            } else if (labelTxt.startsWith('cidade')) {
+                const partesCid = valor.split(' - ').map((s) => s.trim()).filter(Boolean);
+                if (partesCid.length >= 3) {
+                    compCidade = partesCid[0];
+                    if (/^[a-zA-Z]{2}$/.test(partesCid[1])) compUf = partesCid[1].toUpperCase();
+                    const mCep = partesCid.slice(2).join(' - ').match(/\d{5}-?\d{3}/);
+                    if (mCep) compCep = mCep[0];
+                } else if (partesCid.length === 2) {
+                    compCidade = partesCid[0];
+                    if (/^[a-zA-Z]{2}$/.test(partesCid[1])) {
+                        compUf = partesCid[1].toUpperCase();
+                    } else {
+                        const mCep = partesCid[1].match(/\d{5}-?\d{3}/);
+                        if (mCep) compCep = mCep[0];
+                    }
+                } else {
+                    const mCep = valor.match(/\d{5}-?\d{3}/);
+                    if (mCep) compCep = mCep[0];
+                    compCidade = valor.replace(/\d{5}-?\d{3}/, '').replace(/\s*-\s*$/, '').trim();
+                }
+            } else if (labelTxt === 'email' || labelTxt === 'e-mail') {
+                compEmail = valor;
             }
         });
+
+        let codigoRastreio = '';
+        let transportadora = '';
+        const rastreioEl = article.querySelector('#status-box .icone-copiar-rastreio[data-codigo]');
+        if (rastreioEl) {
+            codigoRastreio = (rastreioEl.getAttribute('data-codigo') || '').trim();
+            const spanPai = rastreioEl.closest('span') || rastreioEl.parentElement;
+            const spanTxt = limparTexto(spanPai);
+            const idxDoisPontos = spanTxt.indexOf(':');
+            if (idxDoisPontos > 0) {
+                transportadora = spanTxt.slice(0, idxDoisPontos).trim();
+            }
+        } else {
+            article.querySelectorAll('#status-box .view-field').forEach((vf) => {
+                if (codigoRastreio) return;
+                const labelEl = vf.querySelector('label, strong, .view-field-label');
+                const labelTxt = normSemAcento(limparTexto(labelEl)).replace(/:$/, '');
+                if (labelTxt.startsWith('rastreio')) {
+                    const link = vf.querySelector('a');
+                    codigoRastreio = limparTexto(link || vf).replace(/^rastreio\s*:?\s*/i, '').trim();
+                }
+            });
+        }
 
         let subtotalCentavos = 0;
         let freteRecebidoCentavos = 0;
@@ -778,21 +965,48 @@
 
         const linhasValores = article.querySelectorAll('#valores-box .sticky-card .carrinho-subtotal, #valores-box .carrinho-subtotal');
         linhasValores.forEach((linha) => {
+            if (linha.classList.contains('total')) {
+                const paragrafos = linha.querySelectorAll('p');
+                if (paragrafos.length) {
+                    paragrafos.forEach((p) => {
+                        const txtP = limparTexto(p).replace(/\u00a0/g, ' ');
+                        if (/comiss|taxa/i.test(txtP)) {
+                            taxaMypCentavos = Math.abs(parseCentavosMyp(txtP));
+                            const pm = txtP.match(/(\d+(?:[.,]\d+)?)\s*%/);
+                            if (pm) taxaPct = parseFloat(pm[1].replace(',', '.'));
+                        } else if (/voc[eê]\s+recebe|l[ií]quido/i.test(txtP)) {
+                            liquidoMypCentavos = parseCentavosMyp(txtP);
+                        }
+                    });
+                } else {
+                    const txt = limparTexto(linha).replace(/\u00a0/g, ' ');
+                    if (/voc[eê]\s+recebe|l[ií]quido/i.test(txt)) {
+                        liquidoMypCentavos = parseCentavosMyp(txt);
+                    }
+                }
+                return;
+            }
+
             const txt = limparTexto(linha).replace(/\u00a0/g, ' ');
-            const valEl = linha.querySelector('.moeda, span:last-child, b:last-child') || linha;
+            const valEl = linha.querySelector('.carrinho-subtotal-valor') || linha.querySelector('.moeda, span:last-child, b:last-child') || linha;
             const cent = parseCentavosMyp(limparTexto(valEl) || txt);
 
             if (/subtotal/i.test(txt)) {
                 subtotalCentavos = cent;
             } else if (/frete/i.test(txt)) {
                 freteRecebidoCentavos = cent;
-                const fm = txt.match(/frete\s*(?:\(([^)]+)\)|-\s*([^R$]+))/i);
-                if (fm) freteModalidade = (fm[1] || fm[2] || '').trim();
+                const destEl = linha.querySelector('.label-destaque');
+                if (destEl) {
+                    freteModalidade = limparTexto(destEl).replace(/^\(|\)$/g, '').trim();
+                } else {
+                    const fm = txt.match(/frete\s*(?:\(([^)]+)\)|-\s*([^R$]+))/i);
+                    if (fm) freteModalidade = (fm[1] || fm[2] || '').trim();
+                }
             } else if (/comiss|taxa/i.test(txt)) {
                 taxaMypCentavos = Math.abs(cent);
                 const pm = txt.match(/(\d+(?:[.,]\d+)?)\s*%/);
                 if (pm) taxaPct = parseFloat(pm[1].replace(',', '.'));
-            } else if (linha.classList.contains('total') || /l[ií]quido|voc[eê]\s+recebe|total/i.test(txt)) {
+            } else if (/l[ií]quido|voc[eê]\s+recebe/i.test(txt)) {
                 liquidoMypCentavos = cent;
             }
         });
@@ -816,18 +1030,20 @@
             if (statusEl) {
                 const cloneStatus = statusEl.cloneNode(true);
                 cloneStatus.querySelectorAll('.flag-icon, .badge-obs').forEach((el) => el.remove());
-                const segs = limparTexto(cloneStatus).split('·').map((s) => s.trim()).filter(Boolean);
-                if (segs.length === 1) {
-                    if (QUALIDADES_CONHECIDAS.has(segs[0].toUpperCase())) qualidade = segs[0];
-                    else raridade = segs[0];
-                } else if (segs.length >= 2) {
-                    if (QUALIDADES_CONHECIDAS.has(segs[0].toUpperCase()) && !QUALIDADES_CONHECIDAS.has(segs[1].toUpperCase())) {
-                        qualidade = segs[0];
-                        raridade = segs[1];
+                const segs = limparTexto(cloneStatus)
+                    .split('·')
+                    .map((s) => s.trim())
+                    .filter((s) => s && !/^(?:1st|unlimited|limited|1a?\s*ed)/i.test(s));
+                const restantes = [];
+                for (const seg of segs) {
+                    if (!qualidade && (/^(?:M|NM|SP|MP|HP|D|DM)(?:\s*-|\b)/i.test(seg) || QUALIDADES_CONHECIDAS.has(seg.toUpperCase()))) {
+                        qualidade = seg;
                     } else {
-                        raridade = segs[0];
-                        qualidade = segs[1];
+                        restantes.push(seg);
                     }
+                }
+                if (restantes.length) {
+                    raridade = restantes[0];
                 }
             }
 
@@ -868,6 +1084,18 @@
                 nome: compNome,
                 apelido_myp: compApelido,
                 cidade: compCidade,
+                cpf: compCpf,
+                email: compEmail,
+                cep: compCep,
+                logradouro: compLogradouro,
+                numero: compNumero,
+                complemento: compComplemento,
+                bairro: compBairro,
+                uf: compUf,
+            },
+            rastreio: {
+                codigo_rastreio: codigoRastreio,
+                transportadora,
             },
             valores: {
                 subtotal_centavos: subtotalCentavos,
@@ -926,7 +1154,7 @@
         const badgeCor = jogo === 'PKM' ? '#eab308;color:#0f172a' : '#2563eb;color:#fff';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Pedido Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.8</span>
+                <span>MYP Pedido Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.9</span>
             </div>
             ${isVenda
                 ? `<button id="btn-copiar-pedido-ygo" type="button" style="width:100%;padding:8px 10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:6px;">Copiar Pedido p/ Controle YGO</button>

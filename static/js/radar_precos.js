@@ -139,7 +139,10 @@ export async function aplicarReprecificacaoRadar(btn) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    toast(`Reprecificadas: ${r.atualizados}. Sem referência: ${r.sem_referencia}.`);
+    const extraDesempate = r.desempatados > 0
+      ? ` (${r.desempatados} item(ns) irmão(s) receberam +R$ 0,01 automático para evitar bloqueio no MYP)`
+      : '';
+    toast(`Reprecificadas: ${r.atualizados}. Sem referência: ${r.sem_referencia}.${extraDesempate}`);
     state.radarSelecionados.clear();
     await analisarRadarPrecos();
     atualizarBadgesGlobais();

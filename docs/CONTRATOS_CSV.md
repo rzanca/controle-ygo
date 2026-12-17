@@ -32,24 +32,26 @@ Também é suportada a importação em lote via `POST /api/importar/lote` (`file
 - **`acao`:** `ATUALIZAR` (qtd > 0 e preço > 0) ou `ZERAR` (qtd = 0 para itens com `ja_no_myp = 1`).
 - **Trava anti-sobrescrita (v1.6):** linhas sem `idestoque` nunca sobrescrevem outra variante já ocupada na tela.
 
-## 6. Log de Confirmação (MYP v1.6 -> App)
+## 6. Log de Confirmação (MYP v1.9 -> App)
 - **Arquivo:** `log_sync_myp_<colecao>_<YYYY-MM-DD>_<HHMMSS>.csv`
 - **Detecção:** contém `sync_resultado`.
 - **Colunas:** `item_id_local;idestoque_final;idproduto;codigo;nome;idioma;qualidade;raridade;status;quantidade;preco;acao;sync_resultado;detalhe`
 - **Valores de `sync_resultado`:**
   - Sucesso (`sincronizado_myp = 1`): `OK`, `IGNORADA_JA_ZERADA`
-  - Pendente/Falha (`sincronizado_myp = 0`): `BLOQUEADO_OUTRA_VARIANTE_NA_TELA`, `NAO_ENCONTRADA_VARIANTE_EXTRA`, `NAO_ENCONTRADA`, `ID_ESTOQUE_NAO_ENCONTRADO`, `FALHA_SALVAMENTO`, `IGNORADA_SEM_QTD`, `IGNORADA_QTD_INVALIDA`, `IGNORADA_SEM_PRECO`
+  - Pendente/Falha (`sincronizado_myp = 0`): `ERRO_DUPLICADA_MYP`, `ERRO_VALIDACAO_MYP`, `ERRO_CRIAR_LINHA_MYP`, `ERRO_SELECT_NAO_ENCONTRADO`, `BLOQUEADO_OUTRA_VARIANTE_NA_TELA`, `NAO_ENCONTRADA_VARIANTE_EXTRA`, `NAO_ENCONTRADA`, `ID_ESTOQUE_NAO_ENCONTRADO`, `FALHA_SALVAMENTO`, `IGNORADA_SEM_QTD`, `IGNORADA_QTD_INVALIDA`, `IGNORADA_SEM_PRECO`
+- **Cadastro em 1 passada (v1.9):** quando há 2ª variante ou preço diferente sem linha livre na tela, o userscript clica automaticamente em `<a class="add-estoque">` e valida `.help-block`/`.has-error` após salvar.
 
-## 7. Pedido MYP via Clipboard (`controle_ygo_pedido_myp_v1`) (MYP v1.7 -> App)
+## 7. Pedido MYP via Clipboard (`controle_ygo_pedido_myp_v1`) (MYP v1.9 -> App)
 - **Origem:** página de detalhe de pedido de venda (`/pedido/<id>` com `article#pedido-view`) via botão **Copiar Pedido p/ Controle YGO**.
 - **Endpoint de resolução:** `POST /api/vendas/importar-pedido-myp`
 - **Campos do payload JSON:**
   - `schema`: `"controle_ygo_pedido_myp_v1"`
   - `pedido_id`, `data` (`YYYY-MM-DD`), `status_pagamento` (`PAGO` ou `PENDENTE`)
-  - `comprador`: `{ nome, apelido_myp, cidade }` (nunca inclui CPF ou endereço residencial)
+  - `comprador`: `{ nome, apelido_myp, cidade, cpf, email, cep, logradouro, numero, complemento, bairro, uf }` (capturado de `#comprador-box` apenas no clipboard local para importação no app offline)
+  - `rastreio`: `{ codigo_rastreio, transportadora }` (capturado de `#status-box` / `.icone-copiar-rastreio`)
   - `valores`: `{ subtotal_centavos, frete_recebido_centavos, frete_modalidade, taxa_myp_centavos, taxa_pct, liquido_myp_centavos }` (todos os valores monetários em centavos inteiros)
   - `itens`: lista de `{ idestoque_myp, idproduto, codigo, nome, idioma, raridade, qualidade, quantidade, preco_unitario_centavos, total_centavos }`
-- **Resolução no backend:** proteção contra duplicidade (`observacao LIKE '%Pedido MYP #<id>%'`), match de cliente por `apelido_myp`/`nome` e cruzamento de estoque em 3 níveis (`idestoque_myp` -> `idproduto` + variante -> `codigo` + variante, com fallback `PARCIAL`).
+- **Resolução no backend:** proteção contra duplicidade (`observacao LIKE '%Pedido MYP #<id>%'`), match de cliente por `apelido_myp`/`nome` (com preenchimento automático de endereço/CPF na criação/atualização) e cruzamento de estoque em 3 níveis (`idestoque_myp` -> `idproduto` + variante -> `codigo` + variante, com desempate por `preco_unitario_centavos` e fallback `PARCIAL`).
 
 ## 8. Suporte Multi-Jogo (`YGO` + `PKM`) (MYP v1.8 <-> App)
 - **Detecção automática de jogo:** `POST /api/importar/csv` e `POST /api/importar/lote` aceitam `jogo_manual` (`""` auto, `"YGO"` ou `"PKM"`). Sem seleção manual, códigos `pokemon_*` (ex.: `pokemon_pbl_001/084`) ou nome de arquivo com `pokemon`/`pkm` classificam a coleção como `PKM`; demais casos usam `YGO`.

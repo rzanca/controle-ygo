@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 
 import database
-from schemas import CasarListaIn, EstoqueUpdate, NovaVariante, PrecificacaoLote, ReprecificacaoSeletiva
+from schemas import CasarListaIn, EstoqueUpdate, MesclarDuplicadasIn, NovaVariante, PrecificacaoLote, ReprecificacaoSeletiva
 from services import agora_iso
 from services.decklist_match import casar_lista_estoque
 from services.precificacao import aplicar_precificacao_lote
@@ -101,6 +101,97 @@ def deletar_variante(item_id: int):
             raise HTTPException(400, "Mantenha ao menos uma linha base da carta; apenas zere a quantidade se não possuir estoque.")
         conn.execute("DELETE FROM estoque_itens WHERE id = ?", (item_id,))
         return {"ok": True}
+
+
+@router.post("/api/estoque/mesclar-duplicadas")
+def mesclar_duplicadas(body: MesclarDuplicadasIn):
+    ids_unicos = list(dict.fromkeys(int(i) for i in body.itens_ids))
+    if len(ids_unicos) < 2:
+        raise HTTPException(400, "Selecione ao menos 2 linhas da mesma carta para mesclar.")
+
+    agora = agora_iso()
+    placeholders = ",".join("?" for _ in ids_unicos)
+    with database.get_conn() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM estoque_itens WHERE id IN ({placeholders}) ORDER BY id ASC",
+            ids_unicos,
+        ).fetchall()
+        if len(rows) != len(ids_unicos):
+            raise HTTPException(404, "Um ou mais itens selecionados não foram encontrados.")
+
+        itens = [dict(r) for r in rows]
+        catalogo_ids = {int(it["catalogo_id"]) for it in itens}
+        if len(catalogo_ids) != 1:
+            raise HTTPException(400, "Todos os itens selecionados devem pertencer à mesma carta.")
+
+        itens_ord = sorted(
+            itens,
+            key=lambda it: (0 if str(it.get("idestoque_myp") or "").strip() else 1, int(it["id"])),
+        )
+        sobrevivente = itens_ord[0]
+        excedentes = itens_ord[1:]
+
+        qtd_final = sum(max(0, int(it.get("quantidade") or 0)) for it in itens)
+
+        trechos_obs: list[str] = []
+        vistos_obs: set[str] = set()
+        for it in itens_ord:
+            bruto = str(it.get("observacao") or "").strip()
+            if not bruto:
+                continue
+            for parte in bruto.split("|"):
+                limpo = parte.strip()
+                if limpo and limpo not in vistos_obs:
+                    vistos_obs.add(limpo)
+                    trechos_obs.append(limpo)
+        obs_final = " | ".join(trechos_obs)
+
+        preco_final = sobrevivente.get("preco_venda_centavos")
+        if not preco_final or preco_final <= 0:
+            precos_validos = [int(it["preco_venda_centavos"]) for it in itens if (it.get("preco_venda_centavos") or 0) > 0]
+            preco_final = max(precos_validos) if precos_validos else preco_final
+
+        if conn.in_transaction:
+            conn.commit()
+        conn.execute("BEGIN IMMEDIATE")
+        removidos = 0
+        marcados_zerar_myp = 0
+        try:
+            conn.execute(
+                """
+                UPDATE estoque_itens
+                SET quantidade = ?, observacao = ?, preco_venda_centavos = ?, sincronizado_myp = 0, atualizado_em = ?
+                WHERE id = ?
+                """,
+                (qtd_final, obs_final, preco_final, agora, sobrevivente["id"]),
+            )
+            for ex in excedentes:
+                tem_id_myp = bool(str(ex.get("idestoque_myp") or "").strip())
+                if int(ex.get("ja_no_myp") or 0) == 1 or tem_id_myp:
+                    conn.execute(
+                        """
+                        UPDATE estoque_itens
+                        SET quantidade = 0, sincronizado_myp = 0, atualizado_em = ?
+                        WHERE id = ?
+                        """,
+                        (agora, ex["id"]),
+                    )
+                    marcados_zerar_myp += 1
+                else:
+                    conn.execute("DELETE FROM estoque_itens WHERE id = ?", (ex["id"],))
+                    removidos += 1
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+
+        return {
+            "sobrevivente_id": sobrevivente["id"],
+            "quantidade_final": qtd_final,
+            "observacao_final": obs_final,
+            "removidos": removidos,
+            "marcados_zerar_myp": marcados_zerar_myp,
+        }
 
 
 @router.post("/api/colecoes/{colecao_id}/precificar-lote")

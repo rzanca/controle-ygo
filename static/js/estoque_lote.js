@@ -78,6 +78,25 @@ export function sincronizarSelecaoLoteUI() {
     countEl.textContent = `${n} selecionado(s)`;
   }
 
+  const btnMesclar = document.getElementById('btn-batch-mesclar');
+  if (btnMesclar) {
+    let podeMesclar = false;
+    if (state.estoqueSelecionados.size >= 2) {
+      const catIds = new Set();
+      let todosEncontrados = true;
+      for (const id of state.estoqueSelecionados) {
+        const it = state.itensColecaoAtual.find(x => x.id === id);
+        if (!it || !it.catalogo_id) {
+          todosEncontrados = false;
+          break;
+        }
+        catIds.add(it.catalogo_id);
+      }
+      podeMesclar = todosEncontrados && catIds.size === 1;
+    }
+    btnMesclar.style.display = podeMesclar ? 'inline-flex' : 'none';
+  }
+
   renderizarBotaoUltimoUndo();
 }
 
@@ -347,7 +366,44 @@ export async function confirmarAplicarLote(btn) {
     atualizarBadgesGlobais();
     carregarPastas();
     exibirFeedbackUndoLote(res);
-    toast(`Lote aplicado em ${res.total_afetados} item(ns).`);
+    const extraDesempate = res.desempatados > 0
+      ? ` (${res.desempatados} item(ns) irmão(s) receberam +R$ 0,01 automático para evitar bloqueio no MYP)`
+      : '';
+    toast(`Lote aplicado em ${res.total_afetados} item(ns).${extraDesempate}`);
+  });
+}
+
+export async function mesclarDuplicadasSelecionadas(btn) {
+  const ids = Array.from(state.estoqueSelecionados);
+  if (ids.length < 2) {
+    toast('Selecione ao menos 2 linhas da mesma carta para mesclar.', true);
+    return;
+  }
+  const itens = ids.map(id => state.itensColecaoAtual.find(x => x.id === id)).filter(Boolean);
+  const catIds = new Set(itens.map(x => x.catalogo_id));
+  if (itens.length !== ids.length || catIds.size !== 1) {
+    toast('Todas as linhas selecionadas devem pertencer à mesma carta.', true);
+    return;
+  }
+
+  const nomeCarta = `${codigoCurto(itens[0].codigo)} — ${itens[0].nome}`;
+  const qtdTotal = itens.reduce((s, it) => s + Math.max(0, it.quantidade || 0), 0);
+  if (!confirm(`Mesclar ${ids.length} linhas de "${nomeCarta}"?\n\nAs quantidades serão somadas (total: ${qtdTotal}), pastas distintas serão unidas com " | " e os anúncios extras serão removidos ou zerados para o MYP.`)) {
+    return;
+  }
+
+  await comBotaoCarregando(btn, async () => {
+    const res = await api('/api/estoque/mesclar-duplicadas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itens_ids: ids }),
+    });
+    state.estoqueSelecionados.clear();
+    state.estoqueUltimoCheckId = null;
+    await carregarItensColecao({ manterPagina: true, manterScroll: true });
+    atualizarBadgesGlobais();
+    carregarPastas();
+    toast(`Linhas mescladas! Qtd final: ${res.quantidade_final}. Removidas: ${res.removidos}, zerar no MYP: ${res.marcados_zerar_myp}.`);
   });
 }
 

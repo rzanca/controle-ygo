@@ -202,9 +202,28 @@ def criar_venda(body: VendaCreate):
                 cliente_id = cli["id"]
                 comprador_nome = cli["nome"]
             elif body.salvar_cliente_novo:
+                cd = body.comprador_dados
                 cur_cli = conn.execute(
-                    "INSERT INTO clientes (nome, criado_em) VALUES (?, ?)",
-                    (comprador_nome, agora),
+                    """
+                    INSERT INTO clientes (
+                        nome, apelido_myp, cidade, cpf, email, cep,
+                        logradouro, numero, complemento, bairro, uf, criado_em
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        comprador_nome,
+                        str(cd.apelido_myp or "").strip() if cd else "",
+                        str(cd.cidade or "").strip() if cd else "",
+                        str(cd.cpf or "").strip() if cd else "",
+                        str(cd.email or "").strip() if cd else "",
+                        str(cd.cep or "").strip() if cd else "",
+                        str(cd.logradouro or "").strip() if cd else "",
+                        str(cd.numero or "").strip() if cd else "",
+                        str(cd.complemento or "").strip() if cd else "",
+                        str(cd.bairro or "").strip() if cd else "",
+                        str(cd.uf or "").strip().upper() if cd else "",
+                        agora,
+                    ),
                 )
                 cliente_id = cur_cli.lastrowid
 
@@ -241,14 +260,15 @@ def criar_venda(body: VendaCreate):
                 data, canal, cliente_id, comprador, subtotal_cartas_centavos, desconto_centavos,
                 forma_pagamento, status_pagamento, taxa_myp_centavos,
                 frete_recebido_centavos, frete_custo_real_centavos, custo_embalagem_centavos,
-                liquido_centavos, observacao
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                liquido_centavos, observacao, codigo_rastreio, transportadora
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 body.data, body.canal, cliente_id, comprador_nome, subtotal, desconto,
                 body.forma_pagamento, body.status_pagamento, body.taxa_myp_centavos,
                 body.frete_recebido_centavos, body.frete_custo_real_centavos,
                 body.custo_embalagem_centavos, liquido, body.observacao.strip(),
+                body.codigo_rastreio.strip(), body.transportadora.strip(),
             ),
         )
         venda_id = cur.lastrowid

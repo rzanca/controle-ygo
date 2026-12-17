@@ -65,15 +65,74 @@ def calcular_preco_lote_item(
     return novo, None, atingiu_piso
 
 
+def desempatar_precos_irmas(conn, catalogo_ids: set[int], agora: str) -> int:
+    """Evita colisão de preço entre linhas irmãs ativas da mesma variante comercial (+1 centavo)."""
+    ids_limpos = sorted({int(cid) for cid in catalogo_ids if cid is not None})
+    if not ids_limpos:
+        return 0
+
+    placeholders = ",".join("?" for _ in ids_limpos)
+    rows = conn.execute(
+        f"""
+        SELECT id, catalogo_id, idioma, qualidade, raridade, status, preco_venda_centavos
+        FROM estoque_itens
+        WHERE catalogo_id IN ({placeholders})
+          AND quantidade > 0
+          AND preco_venda_centavos IS NOT NULL
+          AND preco_venda_centavos > 0
+        ORDER BY id ASC
+        """,
+        ids_limpos,
+    ).fetchall()
+
+    grupos: dict[tuple[int, str, str, str, str], list[dict]] = {}
+    for r in rows:
+        chave = (
+            int(r["catalogo_id"]),
+            (r["idioma"] or "").strip().lower(),
+            (r["qualidade"] or "").strip().lower(),
+            (r["raridade"] or "").strip().lower(),
+            (r["status"] or "").strip().lower(),
+        )
+        grupos.setdefault(chave, []).append(dict(r))
+
+    desempatados = 0
+    for grupo in grupos.values():
+        if len(grupo) < 2:
+            continue
+        usados: set[int] = set()
+        for item in grupo:
+            preco = int(item["preco_venda_centavos"])
+            if preco in usados:
+                novo = preco + 1
+                while novo in usados:
+                    novo += 1
+                conn.execute(
+                    """
+                    UPDATE estoque_itens
+                    SET preco_venda_centavos = ?, sincronizado_myp = 0, atualizado_em = ?
+                    WHERE id = ?
+                    """,
+                    (novo, agora, item["id"]),
+                )
+                usados.add(novo)
+                desempatados += 1
+            else:
+                usados.add(preco)
+
+    return desempatados
+
+
 def aplicar_precificacao_lote(conn, colecao_id: int, body: PrecificacaoLote) -> dict:
     """Calcula e aplica preço de venda em lote usando Decimal e centavos inteiros."""
     col_ref = "min_preco_centavos" if body.base == "min" else "med_preco_centavos"
     agora = agora_iso()
     atualizados = 0
     sem_referencia = 0
+    catalogo_ids: set[int] = set()
 
     sql = f"""
-        SELECT e.id, e.preco_venda_centavos, cat.{col_ref} AS ref_preco
+        SELECT e.id, e.catalogo_id, e.preco_venda_centavos, cat.{col_ref} AS ref_preco
         FROM estoque_itens e
         JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
         WHERE cat.colecao_id = ? AND e.quantidade > 0
@@ -99,5 +158,11 @@ def aplicar_precificacao_lote(conn, colecao_id: int, body: PrecificacaoLote) -> 
             (novo, agora, r["id"]),
         )
         atualizados += 1
+        catalogo_ids.add(int(r["catalogo_id"]))
 
-    return {"atualizados": atualizados, "sem_referencia": sem_referencia}
+    desempatados = desempatar_precos_irmas(conn, catalogo_ids, agora)
+    return {
+        "atualizados": atualizados,
+        "sem_referencia": sem_referencia,
+        "desempatados": desempatados,
+    }

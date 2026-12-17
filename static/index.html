@@ -847,19 +847,20 @@
     <input type="hidden" id="mv-cat-id" />
     <div style="display:grid;gap:8px;">
       <div class="row">
-        <select id="mv-idioma" style="width:90px;"></select>
-        <select id="mv-qualidade" style="flex:1;"></select>
+        <select id="mv-idioma" style="width:90px;" onchange="verificarColisaoModalVar()"></select>
+        <select id="mv-qualidade" style="flex:1;" onchange="verificarColisaoModalVar()"></select>
       </div>
       <div class="row">
-        <select id="mv-raridade-sel" style="flex:1;"></select>
-        <select id="mv-status" style="width:105px;"></select>
+        <select id="mv-raridade-sel" style="flex:1;" onchange="verificarColisaoModalVar()"></select>
+        <select id="mv-status" style="width:105px;" onchange="verificarColisaoModalVar()"></select>
       </div>
       <div class="row">
         <input type="number" id="mv-qtd" value="1" min="0" style="width:80px;text-align:center;" />
-        <input type="text" id="mv-preco" placeholder="Preço R$ (opcional)" style="flex:1;" />
+        <input type="text" id="mv-preco" placeholder="Preço R$ (opcional)" style="flex:1;" oninput="verificarColisaoModalVar()" />
       </div>
       <input type="text" id="mv-obs" list="dl-pastas" placeholder="Observação (ex: Pasta 2 - risco leve)" />
     </div>
+    <div id="mv-colisao-box" style="display:none;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);font-size:12px;"></div>
     <div class="row-between" style="margin-top:12px;">
       <button class="btn btn-ghost" onclick="fecharModalVar()">Cancelar</button>
       <button class="btn btn-green" onclick="confirmarNovaVariante()">Salvar Variante</button>
@@ -965,6 +966,7 @@
   <button type="button" class="btn btn-sm" onclick="abrirModalLoteAcao('quantidade')">Quantidade</button>
   <button type="button" class="btn btn-sm" onclick="abrirModalLoteAcao('entrada')">Data Entrada</button>
   <button type="button" class="btn btn-amber btn-sm" onclick="abrirModalLoteAcao('reprecificar')">Reprecificar</button>
+  <button type="button" id="btn-batch-mesclar" class="btn btn-purple btn-sm" style="display:none;" onclick="mesclarDuplicadasSelecionadas(this)">Mesclar</button>
   <button type="button" class="btn btn-ghost btn-sm" onclick="limparSelecaoLote()">Limpar</button>
 </div>
 

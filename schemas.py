@@ -186,6 +186,9 @@ class VendaCreate(BaseModel):
     cliente_id: Optional[int] = None
     comprador: str = ""
     salvar_cliente_novo: bool = False
+    comprador_dados: Optional["PedidoMypCompradorIn"] = None
+    codigo_rastreio: str = ""
+    transportadora: str = ""
     desconto_centavos: int = 0
     forma_pagamento: str = "PIX"
     status_pagamento: str = "PAGO"
@@ -243,6 +246,11 @@ class PedidoMypItemIn(BaseModel):
     total_centavos: int = 0
 
 
+class PedidoMypRastreioIn(BaseModel):
+    codigo_rastreio: str = ""
+    transportadora: str = ""
+
+
 class PedidoMypImportIn(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -251,6 +259,7 @@ class PedidoMypImportIn(BaseModel):
     data: str
     status_pagamento: str = "PAGO"
     comprador: PedidoMypCompradorIn = PedidoMypCompradorIn()
+    rastreio: Optional[PedidoMypRastreioIn] = None
     valores: PedidoMypValoresIn = PedidoMypValoresIn()
     itens: list[PedidoMypItemIn] = []
 
@@ -374,3 +383,7 @@ class ClassificadorAplicarItemIn(BaseModel):
 
 class ClassificadorAplicarIn(BaseModel):
     itens: list[ClassificadorAplicarItemIn] = Field(min_length=1)
+
+
+class MesclarDuplicadasIn(BaseModel):
+    itens_ids: list[int] = Field(min_length=2)

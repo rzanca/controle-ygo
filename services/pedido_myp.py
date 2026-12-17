@@ -50,15 +50,19 @@ def _resolver_item(candidatos: list[dict], alocados: dict[int, int], item: Pedid
         if escolhido:
             match_nivel = "ID_ESTOQUE_MYP"
 
-    # Nível 2: idproduto + mesma variante
+    # Nível 2: idproduto + mesma variante (desempata por preço unitário se houver múltiplas linhas)
     id_prod = str(item.idproduto or "").strip()
     if not escolhido and id_prod:
         mesmo_prod = [r for r in disponiveis if str(r.get("idproduto") or "").strip() == id_prod]
-        escolhido = next((r for r in mesmo_prod if _mesma_variante(r, item)), None)
+        vars_prod = [r for r in mesmo_prod if _mesma_variante(r, item)]
+        escolhido = next(
+            (r for r in vars_prod if (r.get("preco_venda_centavos") or 0) == item.preco_unitario_centavos),
+            vars_prod[0] if vars_prod else None,
+        )
         if escolhido:
             match_nivel = "ID_PRODUTO_VARIANTE"
 
-    # Nível 3: código (exato ou normalizado) + mesma variante; fallback: mesma carta (PARCIAL)
+    # Nível 3: código (exato ou normalizado) + mesma variante (desempate por preço); fallback: mesma carta (PARCIAL)
     cod = str(item.codigo or "").strip()
     cod_norm = database.normalizar_codigo_carta(cod)["exato"] if cod else ""
     if not escolhido and cod:
@@ -67,7 +71,11 @@ def _resolver_item(candidatos: list[dict], alocados: dict[int, int], item: Pedid
             if _norm(r.get("codigo")) == _norm(cod)
             or (cod_norm and database.normalizar_codigo_carta(r.get("codigo"))["exato"] == cod_norm)
         ]
-        escolhido = next((r for r in mesmo_cod if _mesma_variante(r, item)), None)
+        vars_cod = [r for r in mesmo_cod if _mesma_variante(r, item)]
+        escolhido = next(
+            (r for r in vars_cod if (r.get("preco_venda_centavos") or 0) == item.preco_unitario_centavos),
+            vars_cod[0] if vars_cod else None,
+        )
         if escolhido:
             match_nivel = "CODIGO_VARIANTE"
         elif mesmo_cod:
@@ -211,6 +219,10 @@ def resolver_pedido_myp(conn, payload: PedidoMypImportIn) -> dict:
             "complemento": str(payload.comprador.complemento or "").strip(),
             "bairro": str(payload.comprador.bairro or "").strip(),
             "uf": str(payload.comprador.uf or "").strip().upper(),
+        },
+        "rastreio": {
+            "codigo_rastreio": str(payload.rastreio.codigo_rastreio or "").strip() if payload.rastreio else "",
+            "transportadora": str(payload.rastreio.transportadora or "").strip() if payload.rastreio else "",
         },
         "valores": payload.valores.model_dump(),
         "observacao_sugerida": obs_sugerida,

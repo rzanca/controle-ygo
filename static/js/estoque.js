@@ -1,4 +1,4 @@
-import { api, atualizarBadgesGlobais, carregarPastas, codigoCurto, comBotaoCarregando, esc, fmtNumInput, parseBRL, preencherDatalist, toast } from './api.js';
+import { api, atualizarBadgesGlobais, carregarPastas, codigoCurto, comBotaoCarregando, esc, fmtBRL, fmtNumInput, parseBRL, preencherDatalist, toast } from './api.js';
 import { abrirEstoqueComPreset, atualizarOpcoesPainelFiltros } from './estoque_filtros.js';
 import {
   atualizarIndiceBuscaItem,
@@ -247,7 +247,10 @@ export async function aplicarPrecificacaoLote(btn) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    toast(`Precificadas: ${r.atualizados}. Sem referência no MYP: ${r.sem_referencia}.`);
+    const extraDesempate = r.desempatados > 0
+      ? ` (${r.desempatados} item(ns) irmão(s) receberam +R$ 0,01 automático para evitar bloqueio no MYP)`
+      : '';
+    toast(`Precificadas: ${r.atualizados}. Sem referência no MYP: ${r.sem_referencia}.${extraDesempate}`);
     await carregarItensColecao({ manterPagina: true, manterScroll: true });
     atualizarBadgesGlobais();
   });
@@ -326,10 +329,114 @@ export function abrirModalVar(itemId) {
   if (!html) html = `<option value="${esc(item.raridade || '')}">${esc(item.raridade || 'Padrão')}</option>`;
   sel.innerHTML = html;
   document.getElementById('modal-var').style.display = 'flex';
+  verificarColisaoModalVar();
+}
+
+function obterIrmasColisaoModalVar() {
+  const catId = parseInt(document.getElementById('mv-cat-id')?.value || '0', 10);
+  const idioma = String(document.getElementById('mv-idioma')?.value || '').trim().toLowerCase();
+  const qualidade = String(document.getElementById('mv-qualidade')?.value || '').trim().toLowerCase();
+  const raridade = String(document.getElementById('mv-raridade-sel')?.value || '').trim().toLowerCase();
+  const status = String(document.getElementById('mv-status')?.value || '').trim().toLowerCase();
+  return state.itensColecaoAtual.filter(x =>
+    x.catalogo_id === catId &&
+    (x.quantidade || 0) > 0 &&
+    String(x.idioma || '').trim().toLowerCase() === idioma &&
+    String(x.qualidade || '').trim().toLowerCase() === qualidade &&
+    String(x.raridade || '').trim().toLowerCase() === raridade &&
+    String(x.status || '').trim().toLowerCase() === status
+  );
+}
+
+export function verificarColisaoModalVar() {
+  const box = document.getElementById('mv-colisao-box');
+  if (!box) return;
+  const irmas = obterIrmasColisaoModalVar();
+  if (!irmas.length) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+
+  const principal = irmas[0];
+  const precoStr = document.getElementById('mv-preco')?.value.trim() || '';
+  const precoDigitado = precoStr ? parseBRL(precoStr) : 0;
+  const mesmoPreco = precoDigitado <= 0 || irmas.some(x => (x.preco_venda_centavos || 0) === precoDigitado);
+
+  const precoLabel = principal.preco_venda_centavos > 0 ? fmtBRL(principal.preco_venda_centavos) : 'sem preço';
+  const pastaLabel = principal.observacao ? ` · Pasta: <strong>${esc(principal.observacao)}</strong>` : '';
+  const btnDesempate = mesmoPreco
+    ? `<button type="button" class="btn btn-amber btn-sm" onclick="sugerirPrecoDesempateVar()">Ajustar preço p/ +R$ 0,01</button>`
+    : '';
+
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="color:#fbbf24;margin-bottom:6px;">
+      <strong>Variante já cadastrada:</strong> ${principal.quantidade}x por <strong>${precoLabel}</strong>${pastaLabel}
+    </div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-green btn-sm" onclick="somarNaVarianteExistente(${principal.id})">Somar na linha existente</button>
+      ${btnDesempate}
+    </div>
+  `;
+}
+
+export function sugerirPrecoDesempateVar() {
+  const irmas = obterIrmasColisaoModalVar();
+  if (!irmas.length) return;
+  const usados = new Set(irmas.map(x => x.preco_venda_centavos || 0).filter(p => p > 0));
+  const precoAtualStr = document.getElementById('mv-preco')?.value.trim() || '';
+  const baseDigitada = precoAtualStr ? parseBRL(precoAtualStr) : 0;
+  const baseIrma = irmas[0].preco_venda_centavos || 0;
+  let candidato = (baseDigitada > 0 ? baseDigitada : baseIrma) + 1;
+  if (candidato <= 0) candidato = 50;
+  while (usados.has(candidato)) candidato += 1;
+  document.getElementById('mv-preco').value = fmtNumInput(candidato);
+  verificarColisaoModalVar();
+}
+
+export async function somarNaVarianteExistente(existenteId) {
+  const item = state.itensColecaoAtual.find(x => x.id === existenteId);
+  if (!item) return;
+  const qtdAdd = Math.max(0, parseInt(document.getElementById('mv-qtd')?.value || '0', 10) || 0);
+  const obsNova = document.getElementById('mv-obs')?.value.trim() || '';
+  const obsAtual = String(item.observacao || '').trim();
+  let obsFinal = obsAtual;
+  if (obsNova) {
+    const partes = obsAtual ? obsAtual.split('|').map(s => s.trim()).filter(Boolean) : [];
+    if (!partes.includes(obsNova)) partes.push(obsNova);
+    obsFinal = partes.join(' | ');
+  }
+
+  await api(`/api/estoque/${existenteId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      quantidade: (item.quantidade || 0) + qtdAdd,
+      observacao: obsFinal,
+    }),
+  });
+  fecharModalVar();
+  toast(`Somado +${qtdAdd} na linha existente.`);
+  await carregarItensColecao({ manterPagina: true, manterScroll: true });
+  atualizarBadgesGlobais();
 }
 
 export async function confirmarNovaVariante() {
   const precoStr = document.getElementById('mv-preco').value.trim();
+  const precoCentavos = precoStr ? parseBRL(precoStr) : null;
+  const irmas = obterIrmasColisaoModalVar();
+  if (irmas.length) {
+    const colide = irmas.some(x => {
+      const pIrma = x.preco_venda_centavos || 0;
+      const pNovo = precoCentavos || 0;
+      return pIrma === pNovo;
+    });
+    if (colide) {
+      toast('Já existe uma linha irmã com o mesmo preço. Use "Somar na linha existente" ou ajuste o preço (+R$ 0,01).', true);
+      return;
+    }
+  }
   await api('/api/estoque', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -340,7 +447,7 @@ export async function confirmarNovaVariante() {
       raridade: document.getElementById('mv-raridade-sel').value,
       status: document.getElementById('mv-status').value,
       quantidade: parseInt(document.getElementById('mv-qtd').value || '0', 10),
-      preco_venda_centavos: precoStr ? parseBRL(precoStr) : null,
+      preco_venda_centavos: precoCentavos,
       observacao: document.getElementById('mv-obs').value.trim(),
     }),
   });

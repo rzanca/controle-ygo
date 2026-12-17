@@ -2,7 +2,7 @@ from datetime import datetime
 import json
 from uuid import uuid4
 
-from services.precificacao import calcular_preco_lote_item
+from services.precificacao import calcular_preco_lote_item, desempatar_precos_irmas
 
 
 def _agora_preciso_iso() -> str:
@@ -277,12 +277,14 @@ def aplicar_lote_estoque(conn, body) -> dict:
             "total_afetados": 0,
             "ficarao_pendentes_myp": 0,
             "mantem_sync_myp": 0,
+            "desempatados": 0,
         }
 
     token = uuid4().hex
     agora = _agora_preciso_iso()
     descricao = _descrever_lote(body, len(afetados))
     snapshot_itens = [montar_snapshot_item(entry["antes"], agora) for entry in afetados]
+    desempatados = 0
 
     if conn.in_transaction:
         conn.commit()
@@ -314,6 +316,9 @@ def aplicar_lote_estoque(conn, body) -> dict:
                     d["precificado_auto"], d["sincronizado_myp"], agora, nova_entrada, item_id,
                 ),
             )
+        if getattr(body, "reprecificar", None) is not None:
+            cat_ids = {int(entry["antes"]["catalogo_id"]) for entry in afetados if entry["antes"].get("catalogo_id")}
+            desempatados = desempatar_precos_irmas(conn, cat_ids, agora)
         conn.commit()
     except Exception:
         conn.rollback()
@@ -325,6 +330,7 @@ def aplicar_lote_estoque(conn, body) -> dict:
         "total_afetados": resumo["total_afetados"],
         "ficarao_pendentes_myp": resumo["ficarao_pendentes_myp"],
         "mantem_sync_myp": resumo["mantem_sync_myp"],
+        "desempatados": desempatados,
     }
 
 

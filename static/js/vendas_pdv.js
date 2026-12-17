@@ -256,6 +256,9 @@ export async function salvarVenda(btn) {
         cliente_id: cliVal ? parseInt(cliVal, 10) : null,
         comprador: document.getElementById('v-comprador').value.trim(),
         salvar_cliente_novo: document.getElementById('v-salvar-cli').checked,
+        comprador_dados: !cliVal ? (state.compradorSugeridoMyp || null) : null,
+        codigo_rastreio: state.rastreioSugeridoMyp?.codigo_rastreio || '',
+        transportadora: state.rastreioSugeridoMyp?.transportadora || '',
         desconto_centavos: parseBRL(document.getElementById('v-desconto').value),
         forma_pagamento: document.getElementById('v-forma-pgto').value,
         status_pagamento: document.getElementById('v-status-pgto').value,
@@ -275,6 +278,7 @@ export async function salvarVenda(btn) {
     });
     state.carrinhoVenda = [];
     state.compradorSugeridoMyp = null;
+    state.rastreioSugeridoMyp = null;
     state.reservaEmConversaoId = null;
     const resBanner = document.getElementById('v-reserva-banner');
     if (resBanner) resBanner.style.display = 'none';

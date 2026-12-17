@@ -2,7 +2,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 import database
 from services import agora_iso
-from services.precificacao import calcular_preco_centavos
+from services.precificacao import calcular_preco_centavos, desempatar_precos_irmas
 
 
 def analisar_defasagem_precos(
@@ -125,13 +125,13 @@ def aplicar_reprecificacao_seletiva(
     """Recalcula apenas os itens selecionados e marca como pendentes para envio no MYP."""
     ids_unicos = list(dict.fromkeys(int(i) for i in itens_ids))
     if not ids_unicos:
-        return {"atualizados": 0, "sem_referencia": 0}
+        return {"atualizados": 0, "sem_referencia": 0, "desempatados": 0}
 
     col_ref = "min_preco_centavos" if base == "min" else "med_preco_centavos"
     placeholders = ",".join("?" for _ in ids_unicos)
     rows = conn.execute(
         f"""
-        SELECT e.id, cat.{col_ref} AS ref_preco
+        SELECT e.id, e.catalogo_id, cat.{col_ref} AS ref_preco
         FROM estoque_itens e
         JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
         WHERE e.id IN ({placeholders})
@@ -142,6 +142,7 @@ def aplicar_reprecificacao_seletiva(
     agora = agora_iso()
     atualizados = 0
     sem_referencia = 0
+    catalogo_ids: set[int] = set()
 
     for r in rows:
         ref = r["ref_preco"]
@@ -158,5 +159,11 @@ def aplicar_reprecificacao_seletiva(
             (novo, agora, r["id"]),
         )
         atualizados += 1
+        catalogo_ids.add(int(r["catalogo_id"]))
 
-    return {"atualizados": atualizados, "sem_referencia": sem_referencia}
+    desempatados = desempatar_precos_irmas(conn, catalogo_ids, agora)
+    return {
+        "atualizados": atualizados,
+        "sem_referencia": sem_referencia,
+        "desempatados": desempatados,
+    }

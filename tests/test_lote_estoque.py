@@ -561,7 +561,7 @@ def test_hotfix_myp_userscript_aliases_e_trava_select(client):
     root = Path(__file__).resolve().parent.parent
     userscript = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
 
-    assert ("@version      1.8" in userscript or "@version      1.7.1" in userscript)
+    assert ("@version      1.9" in userscript or "@version      1.8" in userscript or "@version      1.7.1" in userscript)
     assert "ALIASES_RARIDADE_MYP" in userscript
     for termo in ("'comum', 'common'", "'rara', 'rare'", "'super rara', 'super rare'", "'ultra rara', 'ultra rare'"):
         assert termo in userscript
@@ -572,3 +572,172 @@ def test_hotfix_myp_userscript_aliases_e_trava_select(client):
     assert "carregarPresetSessao" in estoque_js
     assert "manterPagina" in estoque_js
     assert "carregarItensColecao({ manterPagina: true, manterScroll: true })" in estoque_js
+
+
+def test_desempate_precos_irmas_lote_radar_e_edicao_em_lote(client):
+    col_id, item1 = _criar_item_catalogo(client)
+    client.patch(f"/api/estoque/{item1['id']}", json={"quantidade": 1, "preco_venda_centavos": 1000})
+    resp_v2 = client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": item1["catalogo_id"],
+            "idioma": item1["idioma"],
+            "qualidade": item1["qualidade"],
+            "raridade": item1["raridade"],
+            "status": item1["status"],
+            "quantidade": 2,
+            "preco_venda_centavos": 1005,
+            "observacao": "Pasta B",
+        },
+    )
+    assert resp_v2.status_code == 200
+    id2 = resp_v2.json()["id"]
+
+    # 1) Precificação em lote: min_preco = 12,00 -> ambos iriam para 1200; um fica 1200 e o outro 1201
+    r_prec = client.post(
+        f"/api/colecoes/{col_id}/precificar-lote",
+        json={
+            "base": "min",
+            "percentual": 0,
+            "piso_centavos": 50,
+            "arredondamento_centavos": 10,
+            "escopo": "todos",
+        },
+    )
+    assert r_prec.status_code == 200
+    assert r_prec.json()["atualizados"] == 2
+    assert r_prec.json()["desempatados"] == 1
+    itens = {it["id"]: it for it in client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]}
+    assert {itens[item1["id"]]["preco_venda_centavos"], itens[id2]["preco_venda_centavos"]} == {1200, 1201}
+
+    # 2) Radar reprecificação seletiva: +25% sobre 12,00 = 1500 -> um fica 1500 e o outro 1501
+    r_rad = client.post(
+        "/api/estoque/reprecificar-selecionados",
+        json={
+            "itens_ids": [item1["id"], id2],
+            "base": "min",
+            "percentual": 25,
+            "piso_centavos": 50,
+            "arredondamento_centavos": 10,
+        },
+    )
+    assert r_rad.status_code == 200
+    assert r_rad.json()["desempatados"] == 1
+    itens = {it["id"]: it for it in client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]}
+    assert {itens[item1["id"]]["preco_venda_centavos"], itens[id2]["preco_venda_centavos"]} == {1500, 1501}
+
+    # 3) Edição em lote com reprecificar fixo_centavos=2000 -> um fica 2000 e o outro 2001
+    r_lote = client.post(
+        "/api/estoque/lote/aplicar",
+        json={
+            "itens_ids": [item1["id"], id2],
+            "reprecificar": {
+                "modo": "fixo_centavos",
+                "valor_centavos": 2000,
+                "piso_centavos": 50,
+                "arredondamento_centavos": 10,
+            },
+        },
+    )
+    assert r_lote.status_code == 200
+    assert r_lote.json()["desempatados"] == 1
+    itens = {it["id"]: it for it in client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]}
+    assert {itens[item1["id"]]["preco_venda_centavos"], itens[id2]["preco_venda_centavos"]} == {2000, 2001}
+
+
+def test_mesclar_duplicadas_estoque(client):
+    col_id, base = _criar_item_catalogo(client)
+    client.patch(f"/api/estoque/{base['id']}", json={"quantidade": 2, "preco_venda_centavos": 1200, "observacao": "Pasta A"})
+
+    # Extra 1: não sincronizada no MYP
+    extra_local = client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": base["catalogo_id"],
+            "idioma": base["idioma"],
+            "qualidade": base["qualidade"],
+            "raridade": base["raridade"],
+            "status": base["status"],
+            "quantidade": 3,
+            "preco_venda_centavos": 1201,
+            "observacao": "Pasta B",
+        },
+    ).json()["id"]
+
+    # Extra 2: já sincronizada no MYP (deve ser escolhida como sobrevivente por ter idestoque_myp)
+    extra_myp = client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": base["catalogo_id"],
+            "idioma": base["idioma"],
+            "qualidade": base["qualidade"],
+            "raridade": base["raridade"],
+            "status": base["status"],
+            "quantidade": 1,
+            "preco_venda_centavos": 1202,
+            "observacao": "Pasta A | Topo",
+        },
+    ).json()["id"]
+    with database.get_conn() as conn:
+        conn.execute(
+            "UPDATE estoque_itens SET idestoque_myp = '998877', ja_no_myp = 1 WHERE id = ?",
+            (extra_myp,),
+        )
+        conn.execute(
+            "UPDATE estoque_itens SET ja_no_myp = 0, idestoque_myp = '' WHERE id = ?",
+            (base["id"],),
+        )
+
+    resp = client.post(
+        "/api/estoque/mesclar-duplicadas",
+        json={"itens_ids": [base["id"], extra_local, extra_myp]},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["sobrevivente_id"] == extra_myp
+    assert data["quantidade_final"] == 6
+    assert data["observacao_final"] == "Pasta A | Topo | Pasta B"
+    assert data["removidos"] == 2
+    assert data["marcados_zerar_myp"] == 0
+
+    # Testar também cenário onde excedente já está no MYP (deve zerar em vez de deletar)
+    extra_myp2 = client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": base["catalogo_id"],
+            "idioma": base["idioma"],
+            "qualidade": base["qualidade"],
+            "raridade": base["raridade"],
+            "status": base["status"],
+            "quantidade": 2,
+            "preco_venda_centavos": 1205,
+            "observacao": "Pasta C",
+        },
+    ).json()["id"]
+    with database.get_conn() as conn:
+        conn.execute("UPDATE estoque_itens SET ja_no_myp = 1 WHERE id = ?", (extra_myp2,))
+
+    resp2 = client.post(
+        "/api/estoque/mesclar-duplicadas",
+        json={"itens_ids": [extra_myp, extra_myp2]},
+    )
+    assert resp2.status_code == 200
+    d2 = resp2.json()
+    assert d2["sobrevivente_id"] == extra_myp
+    assert d2["quantidade_final"] == 8
+    assert d2["marcados_zerar_myp"] == 1
+    assert d2["removidos"] == 0
+
+
+def test_userscript_v19_duplicadas_add_estoque_e_raridades():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    userscript = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
+
+    assert "@version      1.9" in userscript
+    assert "ERRO_DUPLICADA_MYP" in userscript
+    assert "lerErroValidacaoLinha" in userscript
+    assert "add-estoque" in userscript
+    assert "platinum secret rares" in userscript
+    assert "\\u2018\\u2019" in userscript or "’" in userscript

@@ -82,6 +82,7 @@ export async function carregarPedidoMypNaVenda(btn, forcarDuplicado = false) {
     document.getElementById('v-frete-rec').value = fmtNumInput(res.valores?.frete_recebido_centavos ?? 0);
     document.getElementById('v-obs').value = res.observacao_sugerida || '';
 
+    state.rastreioSugeridoMyp = res.rastreio || null;
     if (res.cliente_match?.id) {
       state.compradorSugeridoMyp = null;
       document.getElementById('v-cliente-id').value = String(res.cliente_match.id);
