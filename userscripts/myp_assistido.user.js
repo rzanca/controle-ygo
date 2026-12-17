@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MYP Cards - Cadastro Múltiplo Assistido
 // @namespace    https://mypcards.com/
-// @version      1.9
+// @version      1.9.1
 // @description  Exporta catálogo, opções e estoque; importa CSV com trava anti-sobrescrita, suporte a zerar estoque, Log de Confirmação CSV e exportação de Pedido de Venda (JSON) para o Controle YGO.
 // @match        *://*.mypcards.com/*
 // @grant        none
@@ -415,6 +415,7 @@
         const idm = (reg.idioma || '').trim().toLowerCase();
         const qual = (reg.qualidade || '').trim().toLowerCase();
         const rar = (reg.raridade || '').trim().toLowerCase();
+        const acaoReg = String(reg.acao || '').trim().toUpperCase();
         const precoReg = parseNumero(reg.preco ?? reg.preco_cadastrado);
         const temPrecoReg = Number.isFinite(precoReg) && precoReg > 0;
 
@@ -439,16 +440,17 @@
             (idProd && l.idProduto === idProd) || (!idProd && cod && l.codigo.toLowerCase() === cod)
         );
 
-        if (idm || qual || rar) {
+        // Quando acao === 'CRIAR', nunca editar linha ocupada (pula o Passo 2)
+        if (acaoReg !== 'CRIAR' && (idm || qual || rar)) {
             const varExata = daMesmaCarta.find((l) => {
                 if (!linhaEstaOcupada(l)) return false;
                 if (idm && l.idiomaTexto.toLowerCase() !== idm) return false;
                 if (qual && l.qualidadeTexto.toLowerCase() !== qual) return false;
                 if (rar && !raridadeEquivalente(l.raridadeTexto, rar)) return false;
-                if (temPrecoReg) {
-                    const precoLinha = parseNumero(l.precoAtual);
-                    if (!Number.isFinite(precoLinha) || Math.abs(precoLinha - precoReg) > 0.001) return false;
-                }
+                if (!temPrecoReg) return false;
+                const precoLinha = parseNumero(l.precoAtual);
+                if (!Number.isFinite(precoLinha) || precoLinha <= 0) return false;
+                if (Math.abs(precoLinha - precoReg) > 0.001) return false;
                 return true;
             });
             if (varExata) return { linha: varExata, bloqueio: null };
@@ -472,22 +474,29 @@
         if (!linhaRef || !linhaRef.btnAdd) return null;
         const idProd = linhaRef.idProduto;
         const cod = (linhaRef.codigo || '').toLowerCase();
-        const rowsExistentes = new Set(
-            obterLinhasCarta()
-                .filter((l) => (idProd && l.idProduto === idProd) || (!idProd && cod && l.codigo.toLowerCase() === cod))
-                .map((l) => l.row)
-        );
+        const todasAntes = new Set(Array.from(document.querySelectorAll('.detail-grid .row')));
+        const containerCarta = linhaRef.row.closest('.detail-grid') || linhaRef.row.parentElement;
 
+        linhaRef.btnAdd.scrollIntoView({ behavior: 'auto', block: 'center' });
         linhaRef.btnAdd.click();
         const inicio = Date.now();
-        while (Date.now() - inicio < 2500) {
+        while (Date.now() - inicio < 3500) {
             await sleep(120);
             const atuais = obterLinhasCarta().filter((l) =>
                 ((idProd && l.idProduto === idProd) || (!idProd && cod && l.codigo.toLowerCase() === cod)) &&
-                !rowsExistentes.has(l.row)
+                !todasAntes.has(l.row)
             );
             const novaVazia = atuais.find((l) => !linhaEstaOcupada(l)) || atuais[0];
             if (novaVazia) return novaVazia;
+
+            if (containerCarta) {
+                const novasNoContainer = Array.from(containerCarta.querySelectorAll('.row'))
+                    .filter((r) => !todasAntes.has(r) && r.querySelector('input[name="Estoque[quantidadeestoque]"]'));
+                if (novasNoContainer.length) {
+                    const obj = montarObjetoLinha(novasNoContainer[0]);
+                    if (obj) return obj;
+                }
+            }
         }
         return null;
     }
@@ -661,8 +670,10 @@
             return alert(`Nenhuma ação pronta para envio.\nErros de select/raridade: ${falhasSelect}\nVariantes extras / bloqueadas: ${variantesExtras.length}\nNão encontradas: ${naoEncontrados.length}`);
         }
 
+        const totalCriarViaAdd = plano.filter((p) => p.criarViaAdd).length;
         const resumo = [
             `Atualizações/Cadastros: ${plano.length - totalRemocoes} (${totalUnidades} unidades)`,
+            totalCriarViaAdd ? `Novas variantes via botão +: ${totalCriarViaAdd}` : '',
             `Remoções (Qtd = 0): ${totalRemocoes}`,
             `Valor estimado dos cadastros: R$ ${valorTotalEstimado.toFixed(2).replace('.', ',')}`,
             falhasSelect ? `Erros de select/raridade (bloqueadas): ${falhasSelect}` : '',
@@ -692,6 +703,7 @@
                     await sleep(DELAY_ENTRE_LINHAS_MS);
                     continue;
                 }
+                usadas.add(linhaAlvo);
             }
 
             linhaAlvo.row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -770,7 +782,7 @@
         const badgeCor = jogo === 'PKM' ? '#eab308;color:#0f172a' : '#2563eb;color:#fff';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Cadastro Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.9</span>
+                <span>MYP Cadastro Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.9.1</span>
             </div>
             <div style="display:flex;gap:6px;margin-bottom:6px;">
                 <button id="btn-export-myp" type="button" style="flex:1;padding:6px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Exportar CSV</button>
@@ -1154,7 +1166,7 @@
         const badgeCor = jogo === 'PKM' ? '#eab308;color:#0f172a' : '#2563eb;color:#fff';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Pedido Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.9</span>
+                <span>MYP Pedido Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v1.9.1</span>
             </div>
             ${isVenda
                 ? `<button id="btn-copiar-pedido-ygo" type="button" style="width:100%;padding:8px 10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:6px;">Copiar Pedido p/ Controle YGO</button>

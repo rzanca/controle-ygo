@@ -98,23 +98,42 @@ def _processar_sync_log(registros: list[dict], col_id_forcado: int | None, slug:
                 col_slug_detectada = item_row["nome_slug"]
 
             eh_sucesso = resultado in ("OK", "IGNORADA_JA_ZERADA")
+            resultado_log = resultado
+            detalhe_log = reg.get("detalhe", "")
 
             if eh_sucesso:
-                total_ok += 1
                 if item_row:
                     eh_zero = (acao == "ZERAR") or (qtd == 0)
                     novo_id_est = "" if eh_zero else (id_est_final or item_row["idestoque_myp"] or "")
-                    conn.execute(
-                        """
-                        UPDATE estoque_itens
-                        SET sincronizado_myp = 1,
-                            ja_no_myp = ?,
-                            idestoque_myp = ?,
-                            atualizado_em = ?
-                        WHERE id = ?
-                        """,
-                        (0 if eh_zero else 1, novo_id_est, agora, item_row["id"]),
-                    )
+                    conflito = None
+                    if not eh_zero and novo_id_est:
+                        conflito = conn.execute(
+                            "SELECT id FROM estoque_itens WHERE idestoque_myp = ? AND id != ? LIMIT 1",
+                            (novo_id_est, item_row["id"]),
+                        ).fetchone()
+                    if conflito:
+                        total_falhas += 1
+                        resultado_log = "CONFLITO_ID_ESTOQUE"
+                        detalhe_log = f"idestoque já pertence ao item local #{conflito['id']} — não sobrescrito"
+                        conn.execute(
+                            "UPDATE estoque_itens SET sincronizado_myp = 0, atualizado_em = ? WHERE id = ?",
+                            (agora, item_row["id"]),
+                        )
+                    else:
+                        total_ok += 1
+                        conn.execute(
+                            """
+                            UPDATE estoque_itens
+                            SET sincronizado_myp = 1,
+                                ja_no_myp = ?,
+                                idestoque_myp = ?,
+                                atualizado_em = ?
+                            WHERE id = ?
+                            """,
+                            (0 if eh_zero else 1, novo_id_est, agora, item_row["id"]),
+                        )
+                else:
+                    total_ok += 1
             else:
                 if resultado == "FALHA_SALVAMENTO":
                     total_falhas += 1
@@ -134,8 +153,8 @@ def _processar_sync_log(registros: list[dict], col_id_forcado: int | None, slug:
                     "variante": " / ".join(filter(None, [reg.get("idioma", ""), reg.get("qualidade", ""), reg.get("raridade", "")])),
                     "quantidade": qtd,
                     "preco": reg.get("preco", ""),
-                    "resultado": resultado,
-                    "detalhe": reg.get("detalhe", ""),
+                    "resultado": resultado_log,
+                    "detalhe": detalhe_log,
                 }
             )
 

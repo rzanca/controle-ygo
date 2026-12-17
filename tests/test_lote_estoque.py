@@ -561,7 +561,7 @@ def test_hotfix_myp_userscript_aliases_e_trava_select(client):
     root = Path(__file__).resolve().parent.parent
     userscript = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
 
-    assert ("@version      1.9" in userscript or "@version      1.8" in userscript or "@version      1.7.1" in userscript)
+    assert ("@version      1.9.1" in userscript or "@version      1.9" in userscript or "@version      1.8" in userscript or "@version      1.7.1" in userscript)
     assert "ALIASES_RARIDADE_MYP" in userscript
     for termo in ("'comum', 'common'", "'rara', 'rare'", "'super rara', 'super rare'", "'ultra rara', 'ultra rare'"):
         assert termo in userscript
@@ -735,9 +735,98 @@ def test_userscript_v19_duplicadas_add_estoque_e_raridades():
     root = Path(__file__).resolve().parent.parent
     userscript = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
 
-    assert "@version      1.9" in userscript
+    assert "@version      1.9.1" in userscript
+    assert "v1.9.1" in userscript
+    assert "acaoReg !== 'CRIAR'" in userscript
     assert "ERRO_DUPLICADA_MYP" in userscript
     assert "lerErroValidacaoLinha" in userscript
     assert "add-estoque" in userscript
     assert "platinum secret rares" in userscript
     assert "\\u2018\\u2019" in userscript or "’" in userscript
+
+
+def test_exportar_myp_bloqueia_colisao_preco_e_marca_acao_criar(client):
+    import csv
+    import io
+
+    col_id, base = _criar_item_catalogo(client)
+    client.patch(f"/api/estoque/{base['id']}", json={"quantidade": 2, "preco_venda_centavos": 50})
+    with database.get_conn() as conn:
+        conn.execute(
+            "UPDATE estoque_itens SET idestoque_myp = '13163164', ja_no_myp = 1, sincronizado_myp = 1 WHERE id = ?",
+            (base["id"],),
+        )
+
+    nova_id = client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": base["catalogo_id"],
+            "idioma": base["idioma"],
+            "qualidade": base["qualidade"],
+            "raridade": base["raridade"],
+            "status": base["status"],
+            "quantidade": 1,
+            "preco_venda_centavos": 50,
+            "observacao": "Pasta 2",
+        },
+    ).json()["id"]
+
+    # Colisão de mesma variante e mesmo preço deve bloquear exportação com HTTP 400
+    r_bloq = client.get(f"/api/colecoes/{col_id}/exportar-myp?modo=pendentes")
+    assert r_bloq.status_code == 400
+    assert "Desempatar +R$ 0,01" in r_bloq.json()["detail"]
+
+    # Desempatar em 1 clique sobe a nova linha para R$ 0,51
+    r_des = client.post(f"/api/colecoes/{col_id}/desempatar-precos")
+    assert r_des.status_code == 200
+    assert r_des.json()["desempatados"] == 1
+
+    # Agora a exportação deve retornar HTTP 200 com acao == CRIAR e preço 0,51
+    r_ok = client.get(f"/api/colecoes/{col_id}/exportar-myp?modo=pendentes")
+    assert r_ok.status_code == 200
+    texto = r_ok.content.decode("utf-8-sig")
+    rows = list(csv.DictReader(io.StringIO(texto), delimiter=";"))
+    assert len(rows) == 1
+    assert int(rows[0]["item_id_local"]) == nova_id
+    assert rows[0]["acao"] == "CRIAR"
+    assert rows[0]["preco"] == "0,51"
+
+
+def test_sync_log_bloqueia_conflito_idestoque_duplicado(client):
+    col_id, base = _criar_item_catalogo(client)
+    client.patch(f"/api/estoque/{base['id']}", json={"quantidade": 2, "preco_venda_centavos": 50})
+    with database.get_conn() as conn:
+        conn.execute(
+            "UPDATE estoque_itens SET idestoque_myp = '13163164', ja_no_myp = 1, sincronizado_myp = 1 WHERE id = ?",
+            (base["id"],),
+        )
+
+    outra_id = client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": base["catalogo_id"],
+            "idioma": base["idioma"],
+            "qualidade": base["qualidade"],
+            "raridade": base["raridade"],
+            "status": base["status"],
+            "quantidade": 1,
+            "preco_venda_centavos": 51,
+            "observacao": "Pasta 2",
+        },
+    ).json()["id"]
+
+    log_csv = "\r\n".join([
+        "item_id_local;idestoque_final;idproduto;codigo;nome;idioma;qualidade;raridade;status;quantidade;preco;acao;sync_resultado;detalhe",
+        f"{outra_id};13163164;5001;yugioh_wisu-en010;Stake Your Soul!;PT;NM - Quase nova;Ultra Rara;Vender;1;0,51;ATUALIZAR;OK;Salvo no MYP",
+    ])
+    r_log = _upload_csv(client, "log_sync_myp_WISU_2026-12-17_100000.csv", log_csv)
+    assert r_log.status_code == 200
+    body = r_log.json()
+    assert body["total_ok"] == 0
+    assert body["total_falhas"] == 1
+    assert body["detalhes"][0]["resultado"] == "CONFLITO_ID_ESTOQUE"
+
+    with database.get_conn() as conn:
+        row_outra = conn.execute("SELECT idestoque_myp, sincronizado_myp FROM estoque_itens WHERE id = ?", (outra_id,)).fetchone()
+        assert (row_outra["idestoque_myp"] or "") == ""
+        assert row_outra["sincronizado_myp"] == 0

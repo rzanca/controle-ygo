@@ -110,6 +110,7 @@
         <div id="est-acoes-colecao" class="row">
           <button class="btn btn-green" onclick="exportarMYP('pendentes')">Exportar CSV MYP (Pendentes)</button>
           <button class="btn btn-purple" onclick="exportarMYP('todos')">Exportar Coleção Inteira</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="desempatarPrecosColecao(this)" title="Ajustar +R$ 0,01 em linhas irmãs com mesmo preço">Desempatar +R$ 0,01</button>
           <button class="btn btn-amber" onclick="document.getElementById('est-log-file').click()">Importar Log Sync</button>
           <input type="file" id="est-log-file" accept=".csv" style="display:none;" onchange="importarLogSyncRapido(this)" />
           <button class="btn btn-ghost" onclick="marcarSincronizado()">Marcar Sincronizado</button>

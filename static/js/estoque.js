@@ -256,12 +256,44 @@ export async function aplicarPrecificacaoLote(btn) {
   });
 }
 
-export function exportarMYP(modo) {
+export async function exportarMYP(modo) {
   const colId = document.getElementById('est-colecao').value;
   if (!colId || colId === '__ALL__') return;
   const semPreco = state.itensColecaoAtual.filter(i => i.quantidade > 0 && (!i.preco_venda_centavos || i.preco_venda_centavos <= 0)).length;
   if (semPreco > 0 && !confirm(`Existem ${semPreco} carta(s) com estoque e SEM PREÇO definido. Elas serão ignoradas no CSV. Continuar?`)) return;
-  window.location.href = `/api/colecoes/${colId}/exportar-myp?modo=${modo}`;
+  const resp = await fetch(`/api/colecoes/${colId}/exportar-myp?modo=${encodeURIComponent(modo)}`);
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    toast(err.detail || `Erro ao exportar CSV (HTTP ${resp.status}).`, true);
+    return;
+  }
+  const blob = await resp.blob();
+  const disp = resp.headers.get('content-disposition') || '';
+  const match = disp.match(/filename="?([^"]+)"?/i);
+  const filename = match ? match[1] : `upload_myp_${modo}.csv`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export async function desempatarPrecosColecao(btn) {
+  const colId = document.getElementById('est-colecao').value;
+  if (!colId || colId === '__ALL__') return;
+  await comBotaoCarregando(btn, async () => {
+    const res = await api(`/api/colecoes/${colId}/desempatar-precos`, { method: 'POST' });
+    if (res.desempatados > 0) {
+      toast(`${res.desempatados} item(ns) irmão(s) receberam +R$ 0,01 para evitar colisão no MYP.`);
+      await carregarItensColecao({ manterPagina: true, manterScroll: true });
+      atualizarBadgesGlobais();
+    } else {
+      toast('Nenhuma colisão de preço entre linhas irmãs encontrada nesta coleção.');
+    }
+  });
 }
 
 export async function marcarSincronizado() {

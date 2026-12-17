@@ -26,20 +26,20 @@ Também é suportada a importação em lote via `POST /api/importar/lote` (`file
 - **Colunas:** `yugipedia_card_number;name;rarities` (múltiplas raridades separadas por `|`).
 - **Regra:** gera `YUGIPEDIA_PREVIEW`, separando sufixos MYP (`P1`, `P2`, `A`) via tags de nome (`Extended Art`, `Alt Art`, `Overframe`).
 
-## 5. Upload em Lote (App -> MYP v1.6)
+## 5. Upload em Lote (App -> MYP v1.9.1)
 - **Arquivo:** `upload_myp_<colecao>_<modo>_<YYYY-MM-DD>.csv`
 - **Colunas:** `item_id_local;idestoque;idproduto;codigo;nome;idioma;qualidade;raridade;status;quantidade;preco;acao`
-- **`acao`:** `ATUALIZAR` (qtd > 0 e preço > 0) ou `ZERAR` (qtd = 0 para itens com `ja_no_myp = 1`).
-- **Trava anti-sobrescrita (v1.6):** linhas sem `idestoque` nunca sobrescrevem outra variante já ocupada na tela.
+- **`acao`:** `ATUALIZAR` (qtd > 0 e preço > 0), `CRIAR` (nova linha sem `idestoque` de carta que já possui outra linha no MYP ou na exportação — obriga criação via `<a class="add-estoque">` sem sobrescrever linha ocupada) ou `ZERAR` (qtd = 0 para itens com `ja_no_myp = 1`).
+- **Trava anti-colisão (v1.9.1):** a exportação bloqueia com HTTP 400 se houver linhas irmãs ativas com mesma variante e mesmo preço; use `Desempatar +R$ 0,01` ou mescle duplicadas antes de exportar.
 
-## 6. Log de Confirmação (MYP v1.9 -> App)
+## 6. Log de Confirmação (MYP v1.9.1 -> App)
 - **Arquivo:** `log_sync_myp_<colecao>_<YYYY-MM-DD>_<HHMMSS>.csv`
 - **Detecção:** contém `sync_resultado`.
 - **Colunas:** `item_id_local;idestoque_final;idproduto;codigo;nome;idioma;qualidade;raridade;status;quantidade;preco;acao;sync_resultado;detalhe`
 - **Valores de `sync_resultado`:**
   - Sucesso (`sincronizado_myp = 1`): `OK`, `IGNORADA_JA_ZERADA`
-  - Pendente/Falha (`sincronizado_myp = 0`): `ERRO_DUPLICADA_MYP`, `ERRO_VALIDACAO_MYP`, `ERRO_CRIAR_LINHA_MYP`, `ERRO_SELECT_NAO_ENCONTRADO`, `BLOQUEADO_OUTRA_VARIANTE_NA_TELA`, `NAO_ENCONTRADA_VARIANTE_EXTRA`, `NAO_ENCONTRADA`, `ID_ESTOQUE_NAO_ENCONTRADO`, `FALHA_SALVAMENTO`, `IGNORADA_SEM_QTD`, `IGNORADA_QTD_INVALIDA`, `IGNORADA_SEM_PRECO`
-- **Cadastro em 1 passada (v1.9):** quando há 2ª variante ou preço diferente sem linha livre na tela, o userscript clica automaticamente em `<a class="add-estoque">` e valida `.help-block`/`.has-error` após salvar.
+  - Pendente/Falha (`sincronizado_myp = 0`): `CONFLITO_ID_ESTOQUE`, `ERRO_DUPLICADA_MYP`, `ERRO_VALIDACAO_MYP`, `ERRO_CRIAR_LINHA_MYP`, `ERRO_SELECT_NAO_ENCONTRADO`, `BLOQUEADO_OUTRA_VARIANTE_NA_TELA`, `NAO_ENCONTRADA_VARIANTE_EXTRA`, `NAO_ENCONTRADA`, `ID_ESTOQUE_NAO_ENCONTRADO`, `FALHA_SALVAMENTO`, `IGNORADA_SEM_QTD`, `IGNORADA_QTD_INVALIDA`, `IGNORADA_SEM_PRECO`
+- **Cadastro em 1 passada (v1.9.1):** quando há 2ª variante ou preço diferente sem linha livre na tela (ou `acao=CRIAR`), o userscript clica automaticamente em `<a class="add-estoque">` e valida `.help-block`/`.has-error` após salvar; o backend impede atribuição duplicada de `idestoque_myp` via `CONFLITO_ID_ESTOQUE`.
 
 ## 7. Pedido MYP via Clipboard (`controle_ygo_pedido_myp_v1`) (MYP v1.9 -> App)
 - **Origem:** página de detalhe de pedido de venda (`/pedido/<id>` com `article#pedido-view`) via botão **Copiar Pedido p/ Controle YGO**.

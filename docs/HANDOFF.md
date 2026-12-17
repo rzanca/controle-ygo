@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-17
 - **Estado:** V1.5 operacional em produção local (`http://127.0.0.1:8000`) com banco real `estoque_ygo.db`.
-- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.9) e `userscripts/yugipedia_export.user.js` (v1.1).
+- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.9.1) e `userscripts/yugipedia_export.user.js` (v1.1).
 
 ## O que já está pronto e validado
 - Importação MYP (Catálogo, Opções, Estoque com match em 4 níveis e Log de Confirmação).
@@ -36,7 +36,7 @@
 - **YGO-22 concluída:** Redesenho UX de Vendas (PDV 2 colunas com navegação por teclado e `vendas.js` fatiado em `vendas_pdv.js`/`vendas_historico.js`/`vendas_myp.js`), Casar Lista 2 colunas com abas `Disponíveis`/`Faltantes` + copiar faltantes, e Reservas com prorrogação `+3d` e edição de itens em `PATCH /api/reservas/{id}` (61 testes passando).
 - **YGO-23A concluída:** Cadastro completo de cliente (`cpf`, `email`, endereço) + integração API Melhor Envio v2 em `services/melhor_envio.py` (stdlib `urllib.request`) e `routers/envios.py` (config com token mascarado, cotação, carrinho com Declaração de Conteúdo `non_commercial: True` e rastreio manual/ME) + UI em `static/js/envios.js` (63 testes passando).
 - **YGO-24 concluída:** Atalho assistido de consulta de preço na LigaYugioh em `static/js/liga_ygo.js` (`extrairNomeBuscaLiga`, `abrirConsultaLigaYugioh`) integrado ao Estoque (`estoque_grid.js` via delegação) e Radar de Preços (`radar_precos.js`) preservando 100% do invariante offline (64 testes passando).
-- **YGO-23B concluída:** Variantes duais com desempate `+R$ 0,01` (`desempatar_precos_irmas`), `POST /api/estoque/mesclar-duplicadas`, modal `+Var` anti-colisão, desempate por preço em `myp_diff.py`/`pedido_myp.py`, gravação de endereço/CPF/rastreio em `POST /api/vendas`, e `userscripts/myp_assistido.user.js` v1.9 (70 testes passando).
+- **YGO-23B concluída:** Variantes duais com desempate `+R$ 0,01` (`desempatar_precos_irmas`), `POST /api/estoque/mesclar-duplicadas`, trava de colisão e `acao=CRIAR` em `exportar-myp`, proteção `CONFLITO_ID_ESTOQUE` no log de sync, modal `+Var` anti-colisão, desempate por preço em `myp_diff.py`/`pedido_myp.py`, gravação de endereço/CPF/rastreio em `POST /api/vendas`, e `userscripts/myp_assistido.user.js` v1.9.1.
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
