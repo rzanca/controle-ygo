@@ -81,13 +81,58 @@ class AplicarYugipediaPayload(BaseModel):
     itens: list[AplicarYugipediaItem]
 
 
+class CompraItemIn(BaseModel):
+    colecao_id: Optional[int] = None
+    descricao: str
+    quantidade: int = 1
+    valor_centavos: int
+
+    @field_validator("valor_centavos", mode="before")
+    @classmethod
+    def rejeitar_float_valor(cls, v):
+        return _validar_int_centavos(v)
+
+
 class CompraCreate(BaseModel):
     data: str
     tipo: str
     descricao: str
     colecao_id: Optional[int] = None
-    valor_total_centavos: int
+    valor_total_centavos: Optional[int] = None
     observacao: str = ""
+    fornecedor: str = ""
+    frete_centavos: int = 0
+    desconto_centavos: int = 0
+    jogo: str = "YGO"
+    itens: list[CompraItemIn] = []
+
+    @field_validator("valor_total_centavos", "frete_centavos", "desconto_centavos", mode="before")
+    @classmethod
+    def rejeitar_float_compra(cls, v):
+        return _validar_int_centavos(v)
+
+
+class CompraUpdate(BaseModel):
+    data: Optional[str] = None
+    tipo: Optional[str] = None
+    descricao: Optional[str] = None
+    colecao_id: Optional[int] = None
+    valor_total_centavos: Optional[int] = None
+    observacao: Optional[str] = None
+    fornecedor: Optional[str] = None
+    frete_centavos: Optional[int] = None
+    desconto_centavos: Optional[int] = None
+    jogo: Optional[str] = None
+    itens: Optional[list[CompraItemIn]] = None
+
+    @field_validator("valor_total_centavos", "frete_centavos", "desconto_centavos", mode="before")
+    @classmethod
+    def rejeitar_float_compra_upd(cls, v):
+        return _validar_int_centavos(v)
+
+
+class CompraDuplicarIn(BaseModel):
+    data: Optional[str] = None
 
 
 class DespesaCreate(BaseModel):
@@ -95,6 +140,22 @@ class DespesaCreate(BaseModel):
     categoria: str
     descricao: str
     valor_centavos: int
+
+
+class DespesaUpdate(BaseModel):
+    data: Optional[str] = None
+    categoria: Optional[str] = None
+    descricao: Optional[str] = None
+    valor_centavos: Optional[int] = None
+
+    @field_validator("valor_centavos", mode="before")
+    @classmethod
+    def rejeitar_float_desp_upd(cls, v):
+        return _validar_int_centavos(v)
+
+
+class DespesaDuplicarIn(BaseModel):
+    data: Optional[str] = None
 
 
 class ClienteIn(BaseModel):

@@ -78,7 +78,20 @@ def init_db() -> None:
                 descricao TEXT NOT NULL,
                 colecao_id INTEGER REFERENCES colecoes(id) ON DELETE SET NULL,
                 valor_total_centavos INTEGER NOT NULL,
-                observacao TEXT DEFAULT ''
+                observacao TEXT DEFAULT '',
+                fornecedor TEXT DEFAULT '',
+                frete_centavos INTEGER NOT NULL DEFAULT 0,
+                desconto_centavos INTEGER NOT NULL DEFAULT 0,
+                jogo TEXT NOT NULL DEFAULT 'YGO'
+            );
+
+            CREATE TABLE IF NOT EXISTS compra_itens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                compra_id INTEGER NOT NULL REFERENCES compras_lotes(id) ON DELETE CASCADE,
+                colecao_id INTEGER REFERENCES colecoes(id) ON DELETE SET NULL,
+                descricao TEXT NOT NULL,
+                quantidade INTEGER NOT NULL DEFAULT 1,
+                valor_centavos INTEGER NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS vendas (
@@ -164,6 +177,8 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_estoque_catalogo ON estoque_itens(catalogo_id);
             CREATE INDEX IF NOT EXISTS idx_vendas_data ON vendas(data);
             CREATE INDEX IF NOT EXISTS idx_compras_data ON compras_lotes(data);
+            CREATE INDEX IF NOT EXISTS idx_compra_itens_compra ON compra_itens(compra_id);
+            CREATE INDEX IF NOT EXISTS idx_compra_itens_colecao ON compra_itens(colecao_id);
             CREATE INDEX IF NOT EXISTS idx_despesas_data ON despesas_operacionais(data);
             CREATE INDEX IF NOT EXISTS idx_reservas_status ON reservas(status);
             CREATE INDEX IF NOT EXISTS idx_reserva_itens_reserva ON reserva_itens(reserva_id);
@@ -175,6 +190,16 @@ def init_db() -> None:
         if "jogo" not in cols_col:
             conn.execute("ALTER TABLE colecoes ADD COLUMN jogo TEXT NOT NULL DEFAULT 'YGO'")
         conn.execute("UPDATE colecoes SET jogo = 'YGO' WHERE jogo IS NULL OR TRIM(jogo) = ''")
+
+        cols_compras = {r["name"] for r in conn.execute("PRAGMA table_info(compras_lotes)").fetchall()}
+        if "fornecedor" not in cols_compras:
+            conn.execute("ALTER TABLE compras_lotes ADD COLUMN fornecedor TEXT DEFAULT ''")
+        if "frete_centavos" not in cols_compras:
+            conn.execute("ALTER TABLE compras_lotes ADD COLUMN frete_centavos INTEGER NOT NULL DEFAULT 0")
+        if "desconto_centavos" not in cols_compras:
+            conn.execute("ALTER TABLE compras_lotes ADD COLUMN desconto_centavos INTEGER NOT NULL DEFAULT 0")
+        if "jogo" not in cols_compras:
+            conn.execute("ALTER TABLE compras_lotes ADD COLUMN jogo TEXT NOT NULL DEFAULT 'YGO'")
 
         cols_cat = {r["name"] for r in conn.execute("PRAGMA table_info(catalogo_cartas)").fetchall()}
         if "raridades_possiveis_json" not in cols_cat:

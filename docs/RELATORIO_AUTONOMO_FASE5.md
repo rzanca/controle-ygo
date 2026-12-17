@@ -12,3 +12,11 @@
   - Regras do Auto-Classificador isoladas por jogo (`regras_pastas_v1` e `regras_pastas_pkm_v1`) com extração de sigla `PBL` para `pokemon_pbl_001/084`.
   - Casador de Lista estendido para formato PTCGL/Limitless (`3 Charizard ex OBF 125`) e nomes bilíngues `EN / PT`.
 - **Testes:** 57 passando (4 novos em `tests/test_multi_jogo.py`).
+
+## Etapa 2 — `YGO-21`: Compras & Despesas v2
+- **Arquivos alterados:** `database.py`, `schemas.py`, `services/compras.py`, `routers/financeiro.py`, `static/index.html`, `static/js/financeiro.js`, `static/js/svg_charts.js`, `static/js/main.js`, `tests/test_compras_despesas.py`.
+- **Decisões técnicas:**
+  - Tabela `compra_itens` + colunas aditivas em `compras_lotes` (`fornecedor`, `frete_centavos`, `desconto_centavos`, `jogo`) mantendo 100% de retrocompatibilidade com compras legadas.
+  - Rateio proporcional com `Decimal` + `ROUND_HALF_UP` ajustando o último item para fechar exatamente `valor_total_centavos`, integrado em `roi_colecoes` de `GET /api/dashboard`.
+  - Removido `#dash-jogo` duplicado que existia na aba Financeiro, substituído por `#fin-jogo`.
+- **Testes:** 60 passando (3 novos em `tests/test_compras_despesas.py`).

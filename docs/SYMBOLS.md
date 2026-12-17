@@ -1,12 +1,13 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-16 22:50 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-16 22:52 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`app_config`**: chave:TEXT, valor_json:TEXT, atualizado_em:TEXT
 - **`catalogo_cartas`**: id:INTEGER, colecao_id:INTEGER, idproduto:TEXT, codigo:TEXT, nome:TEXT, qtd_mercado:INTEGER, min_preco_centavos:INTEGER, med_preco_centavos:INTEGER, raridades_possiveis_json:TEXT, atualizado_em:TEXT
 - **`clientes`**: id:INTEGER, nome:TEXT, apelido_myp:TEXT, whatsapp:TEXT, cidade:TEXT, observacao:TEXT, criado_em:TEXT
 - **`colecoes`**: id:INTEGER, nome_slug:TEXT, nome_exibicao:TEXT, jogo:TEXT, opcoes_json:TEXT, ultima_cotacao_em:TEXT
-- **`compras_lotes`**: id:INTEGER, data:TEXT, tipo:TEXT, descricao:TEXT, colecao_id:INTEGER, valor_total_centavos:INTEGER, observacao:TEXT
+- **`compra_itens`**: id:INTEGER, compra_id:INTEGER, colecao_id:INTEGER, descricao:TEXT, quantidade:INTEGER, valor_centavos:INTEGER
+- **`compras_lotes`**: id:INTEGER, data:TEXT, tipo:TEXT, descricao:TEXT, colecao_id:INTEGER, valor_total_centavos:INTEGER, observacao:TEXT, fornecedor:TEXT, frete_centavos:INTEGER, desconto_centavos:INTEGER, jogo:TEXT
 - **`despesas_operacionais`**: id:INTEGER, data:TEXT, categoria:TEXT, descricao:TEXT, valor_centavos:INTEGER
 - **`estoque_itens`**: id:INTEGER, catalogo_id:INTEGER, idestoque_myp:TEXT, idioma:TEXT, qualidade:TEXT, raridade:TEXT, status:TEXT, quantidade:INTEGER, preco_venda_centavos:INTEGER, observacao:TEXT, precificado_auto:INTEGER, ja_no_myp:INTEGER, sincronizado_myp:INTEGER, atualizado_em:TEXT, entrada_estoque_em:TEXT
 - **`lote_undo_snapshot`**: id:INTEGER, token:TEXT, criado_em:TEXT, descricao:TEXT, payload_json:TEXT
@@ -54,18 +55,23 @@ _Gerado automaticamente em 2026-12-16 22:50 por `scripts/build_context.py`._
 - `PUT /api/estoque/classificador/regras` -> `atualizar_regras_classificador()` (L76)
 - `POST /api/estoque/classificador/simular` -> `simular_classificador()` (L86)
 - `POST /api/estoque/classificador/aplicar` -> `aplicar_classificador()` (L98)
-### `routers/financeiro.py` (251 linhas)
-- `GET /api/compras` -> `listar_compras()` (L17)
-- `POST /api/compras` -> `criar_compra()` (L43)
-- `DELETE /api/compras/{compra_id}` -> `excluir_compra()` (L53)
-- `GET /api/despesas` -> `listar_despesas()` (L60)
-- `POST /api/despesas` -> `criar_despesa()` (L74)
-- `DELETE /api/despesas/{despesa_id}` -> `excluir_despesa()` (L84)
-- `GET /api/dashboard` -> `dashboard()` (L91)
-- `GET /api/dashboard/insights` -> `dashboard_insights()` (L185)
-- `GET /api/financeiro/relatorio-mensal` -> `obter_relatorio_mensal()` (L195)
-- `GET /api/financeiro/relatorio-mensal/csv` -> `exportar_relatorio_mensal_csv()` (L204)
-- `GET /api/resumo-badges` -> `resumo_badges()` (L221)
+### `routers/financeiro.py` (318 linhas)
+- `GET /api/compras` -> `listar_compras()` (L25)
+- `POST /api/compras` -> `criar_compra()` (L39)
+- `PATCH /api/compras/{compra_id}` -> `atualizar_compra()` (L48)
+- `POST /api/compras/{compra_id}/duplicar` -> `duplicar_compra()` (L57)
+- `DELETE /api/compras/{compra_id}` -> `excluir_compra()` (L66)
+- `GET /api/despesas` -> `listar_despesas()` (L73)
+- `POST /api/despesas` -> `criar_despesa()` (L95)
+- `PATCH /api/despesas/{despesa_id}` -> `atualizar_despesa()` (L105)
+- `POST /api/despesas/{despesa_id}/duplicar` -> `duplicar_despesa()` (L125)
+- `DELETE /api/despesas/{despesa_id}` -> `excluir_despesa()` (L139)
+- `GET /api/financeiro/resumo-graficos` -> `resumo_graficos_financeiro()` (L146)
+- `GET /api/dashboard` -> `dashboard()` (L152)
+- `GET /api/dashboard/insights` -> `dashboard_insights()` (L252)
+- `GET /api/financeiro/relatorio-mensal` -> `obter_relatorio_mensal()` (L262)
+- `GET /api/financeiro/relatorio-mensal/csv` -> `exportar_relatorio_mensal_csv()` (L271)
+- `GET /api/resumo-badges` -> `resumo_badges()` (L288)
 ### `routers/importacao.py` (527 linhas)
 - `POST /api/importar/csv` -> `importar_csv()` (L326)
 - `POST /api/importar/lote` -> `importar_lote()` (L346)
@@ -97,28 +103,33 @@ _Gerado automaticamente em 2026-12-16 22:50 por `scripts/build_context.py`._
 - `AplicarConciliacaoPayload` (BaseModel) L67: colecao_id, itens
 - `AplicarYugipediaItem` (BaseModel) L72: catalogo_id, raridade_padrao, raridades_possiveis, atualizar_linhas_estoque
 - `AplicarYugipediaPayload` (BaseModel) L79: colecao_id, itens
-- `CompraCreate` (BaseModel) L84: data, tipo, descricao, colecao_id, valor_total_centavos, observacao
-- `DespesaCreate` (BaseModel) L93: data, categoria, descricao, valor_centavos
-- `ClienteIn` (BaseModel) L100: nome, apelido_myp, whatsapp, cidade, observacao
-- `VendaItemIn` (BaseModel) L108: estoque_item_id, quantidade, preco_unitario_centavos
-- `VendaCreate` (BaseModel) L114: data, canal, cliente_id, comprador, salvar_cliente_novo, desconto_centavos, forma_pagamento, status_pagamento, taxa_myp_centavos, frete_recebido_centavos, frete_custo_real_centavos, custo_embalagem_centavos
-- `VendaUpdate` (BaseModel) L133: status_pagamento, forma_pagamento, observacao, cliente_id, comprador
-- `PedidoMypCompradorIn` (BaseModel) L141: nome, apelido_myp, cidade
-- `PedidoMypValoresIn` (BaseModel) L147: subtotal_centavos, frete_recebido_centavos, frete_modalidade, taxa_myp_centavos, taxa_pct, liquido_myp_centavos
-- `PedidoMypItemIn` (BaseModel) L156: idestoque_myp, idproduto, codigo, nome, idioma, raridade, qualidade, quantidade, preco_unitario_centavos, total_centavos
-- `PedidoMypImportIn` (BaseModel) L169: schema_id, pedido_id, data, status_pagamento, comprador, valores, itens
-- `CasarListaIn` (BaseModel) L181: texto, apenas_com_preco
-- `ReservaItemIn` (BaseModel) L186: estoque_item_id, quantidade, preco_unitario_centavos
-- `ReservaCreate` (BaseModel) L192: valido_ate, cliente_id, comprador, observacao, itens
-- `ReservaUpdate` (BaseModel) L200: status, valido_ate, observacao
-- `ReprecificacaoLoteAcaoIn` (BaseModel) L206: modo, percentual, valor_centavos, piso_centavos, arredondamento_centavos
-- `LoteEstoqueIn` (BaseModel) L221: itens_ids, observacao, modo_observacao, idioma, qualidade, raridade, status, quantidade_modo, quantidade_valor, reprecificar, entrada_estoque_em
-- `LoteUndoIn` (BaseModel) L251: token, ignorar_conflitos
-- `RegraPastaIn` (BaseModel) L262: id, nome, ativa, destino, raridades_termos, preco_min_centavos, preco_max_centavos
-- `RegrasPastasPayload` (BaseModel) L277: regras, jogo
-- `ClassificadorSimularIn` (BaseModel) L282: colecao_id, apenas_sem_pasta, apenas_em_estoque, jogo
-- `ClassificadorAplicarItemIn` (BaseModel) L289: estoque_item_id, pasta
-- `ClassificadorAplicarIn` (BaseModel) L294: itens
+- `CompraItemIn` (BaseModel) L84: colecao_id, descricao, quantidade, valor_centavos
+- `CompraCreate` (BaseModel) L96: data, tipo, descricao, colecao_id, valor_total_centavos, observacao, fornecedor, frete_centavos, desconto_centavos, jogo, itens
+- `CompraUpdate` (BaseModel) L115: data, tipo, descricao, colecao_id, valor_total_centavos, observacao, fornecedor, frete_centavos, desconto_centavos, jogo, itens
+- `CompraDuplicarIn` (BaseModel) L134: data
+- `DespesaCreate` (BaseModel) L138: data, categoria, descricao, valor_centavos
+- `DespesaUpdate` (BaseModel) L145: data, categoria, descricao, valor_centavos
+- `DespesaDuplicarIn` (BaseModel) L157: data
+- `ClienteIn` (BaseModel) L161: nome, apelido_myp, whatsapp, cidade, observacao
+- `VendaItemIn` (BaseModel) L169: estoque_item_id, quantidade, preco_unitario_centavos
+- `VendaCreate` (BaseModel) L175: data, canal, cliente_id, comprador, salvar_cliente_novo, desconto_centavos, forma_pagamento, status_pagamento, taxa_myp_centavos, frete_recebido_centavos, frete_custo_real_centavos, custo_embalagem_centavos
+- `VendaUpdate` (BaseModel) L194: status_pagamento, forma_pagamento, observacao, cliente_id, comprador
+- `PedidoMypCompradorIn` (BaseModel) L202: nome, apelido_myp, cidade
+- `PedidoMypValoresIn` (BaseModel) L208: subtotal_centavos, frete_recebido_centavos, frete_modalidade, taxa_myp_centavos, taxa_pct, liquido_myp_centavos
+- `PedidoMypItemIn` (BaseModel) L217: idestoque_myp, idproduto, codigo, nome, idioma, raridade, qualidade, quantidade, preco_unitario_centavos, total_centavos
+- `PedidoMypImportIn` (BaseModel) L230: schema_id, pedido_id, data, status_pagamento, comprador, valores, itens
+- `CasarListaIn` (BaseModel) L242: texto, apenas_com_preco
+- `ReservaItemIn` (BaseModel) L247: estoque_item_id, quantidade, preco_unitario_centavos
+- `ReservaCreate` (BaseModel) L253: valido_ate, cliente_id, comprador, observacao, itens
+- `ReservaUpdate` (BaseModel) L261: status, valido_ate, observacao
+- `ReprecificacaoLoteAcaoIn` (BaseModel) L267: modo, percentual, valor_centavos, piso_centavos, arredondamento_centavos
+- `LoteEstoqueIn` (BaseModel) L282: itens_ids, observacao, modo_observacao, idioma, qualidade, raridade, status, quantidade_modo, quantidade_valor, reprecificar, entrada_estoque_em
+- `LoteUndoIn` (BaseModel) L312: token, ignorar_conflitos
+- `RegraPastaIn` (BaseModel) L323: id, nome, ativa, destino, raridades_termos, preco_min_centavos, preco_max_centavos
+- `RegrasPastasPayload` (BaseModel) L338: regras, jogo
+- `ClassificadorSimularIn` (BaseModel) L343: colecao_id, apenas_sem_pasta, apenas_em_estoque, jogo
+- `ClassificadorAplicarItemIn` (BaseModel) L350: estoque_item_id, pasta
+- `ClassificadorAplicarIn` (BaseModel) L355: itens
 ### `services/lote_estoque.py`
 - `SnapshotNaoEncontradoError` (Exception) L21: 
 - `ConflitoUndoError` (Exception) L25: 
@@ -126,20 +137,22 @@ _Gerado automaticamente em 2026-12-16 22:50 por `scripts/build_context.py`._
 ## Funções Auxiliares Python
 ### `app.py` (66 linhas)
 - `lifespan(_app)` (L15), `global_exception_handler(request, exc)` (L31)
-### `database.py` (402 linhas)
-- `get_conn()` (L10), `init_db()` (L18), `parse_centavos(valor)` (L227), `parse_int(valor, default)` (L249), `format_csv_preco(centavos)` (L261), `extrair_slug_colecao(filename)` (L267), `normalizar_texto(texto)` (L275), `normalizar_jogo(jogo)` (L280), `detectar_jogo_por_registros(registros, filename, jogo_manual)` (L285), `normalizar_codigo_carta(codigo)` (L301), `extrair_tags_variante(nome)` (L337), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L384)
+### `database.py` (427 linhas)
+- `get_conn()` (L10), `init_db()` (L18), `parse_centavos(valor)` (L252), `parse_int(valor, default)` (L274), `format_csv_preco(centavos)` (L286), `extrair_slug_colecao(filename)` (L292), `normalizar_texto(texto)` (L300), `normalizar_jogo(jogo)` (L305), `detectar_jogo_por_registros(registros, filename, jogo_manual)` (L310), `normalizar_codigo_carta(codigo)` (L326), `extrair_tags_variante(nome)` (L362), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L409)
 ### `routers/importacao.py` (527 linhas)
 - `_ler_csv_upload(raw_bytes)` (L16), `_garantir_colecao(conn, slug, nome_exibicao, jogo)` (L31), `_processar_sync_log(registros, col_id_forcado, slug)` (L46), `_classificar_csv(headers)` (L171), `_processar_csv_unico(tipo, registros, filename, col_id_forcado, colecao_slug_manual, jogo_manual)` (L186)
 ### `routers/vendas.py` (340 linhas)
 - `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L17)
-### `schemas.py` (295 linhas)
-- `_validar_int_centavos(v)` (L256)
+### `schemas.py` (356 linhas)
+- `_validar_int_centavos(v)` (L317)
 ### `services/__init__.py` (6 linhas)
 - `agora_iso()` (L4)
 ### `services/backup.py` (119 linhas)
 - `obter_dir_backups(db_path)` (L11), `executar_backup_sqlite(destino, origem)` (L16), `_rotacionar_backups_automaticos(backups_dir, manter)` (L39), `garantir_backup_diario(manter, db_path)` (L54), `criar_backup_manual(db_path)` (L78), `listar_backups(db_path)` (L94)
 ### `services/classificador_pastas.py` (374 linhas)
 - `_chave_regras_jogo(jogo)` (L106), `obter_regras_padrao(jogo)` (L110), `extrair_sigla_set(codigo)` (L116), `_normalizar_regra(regra)` (L132), `carregar_regras_pastas(conn, jogo)` (L156), `salvar_regras_pastas(conn, regras, jogo)` (L174), `_regra_casa_item(regra, item)` (L192), `_avaliar_item_regras(regras, item)` (L219), `simular_classificacao_pastas(conn, colecao_id, apenas_sem_pasta, apenas_em_estoque, jogo)` (L228), `aplicar_classificacao_pastas(conn, itens)` (L322)
+### `services/compras.py` (399 linhas)
+- `_gerar_meses(ref_date, total_meses)` (L7), `calcular_rateio_compra(itens, frete_centavos, desconto_centavos)` (L19), `_normalizar_jogo_compra(conn, jogo_raw, itens, colecao_id_pai)` (L57), `calcular_investido_por_colecao(conn)` (L76), `listar_compras_enriquecidas(conn, mes, colecao_id, tipo, jogo, q)` (L108), `_inserir_itens_compra(conn, compra_id, itens)` (L184), `criar_compra_completa(conn, body)` (L201), `atualizar_compra_completa(conn, compra_id, body)` (L242), `duplicar_compra(conn, compra_id, nova_data)` (L307), `obter_resumo_graficos_financeiro(conn, meses)` (L344)
 ### `services/dashboard_insights.py` (251 linhas)
 - `_parse_date(valor, fallback)` (L8), `_gerar_meses(ref_date, total_meses)` (L17), `_coletar_alertas(conn, ref_date, dias_defasagem, jogo)` (L29), `_coletar_faixas_preco(conn, jogo)` (L98), `_coletar_aging(conn, ref_date, jogo)` (L149), `_coletar_serie_mensal(conn, ref_date, total_meses)` (L192), `obter_dashboard_insights(conn, meses, dias_defasagem, data_ref, jogo)` (L239)
 ### `services/decklist_match.py` (276 linhas)
@@ -182,12 +195,12 @@ _Gerado automaticamente em 2026-12-16 22:50 por `scripts/build_context.py`._
 - `obterFatiaPaginaAtual()` (L37), `sincronizarSelecaoLoteUI()` (L44), `aoClicarCheckboxItem(id, checked, shiftKey)` (L84), `alternarSelecaoPaginaLote(checked)` (L110), `selecionarTodosFiltradosLote()` (L118), `limparSelecaoLote()` (L123), `renderizarBotaoUltimoUndo()` (L129), `atualizarEstadoUltimoUndo()` (L141), `preencherSelectOpcional(elId, chave)` (L151), `limparPreviewLoteModal()` (L160), `atualizarCamposModalLote()` (L168), `carregarComprasEntradaLote(mostrarTodas = false)` (L188), `aoSelecionarCompraEntrada()` (L214), `abrirModalLoteAcao(tipo)` (L228), `fecharModalLoteAcao()` (L265), `montarPayloadLote()` (L269), `previsualizarLoteAcao(btn)` (L300), `confirmarAplicarLote(btn)` (L333), `exibirFeedbackUndoLote(res)` (L354), `desfazerUltimoLote(tokenOpt = null, ignorarConflitos = false)` (L375)
 ### `static/js/estoque_preset.js` (168 linhas)
 - `carregarPresetSessao()` (L19), `salvarPresetSessao(preset)` (L41), `preencherSelectPreset(elId, chaveOpcoes, valorAtual)` (L50), `popularOpcoesPreset()` (L60), `formatarResumoPilula(p)` (L67), `renderizarPresetSessao()` (L75), `alternarPresetSessao()` (L105), `alternarPainelPreset()` (L113), `atualizarCampoPreset()` (L118), `limparPresetSessao()` (L139), `montarPayloadEntradaComPreset(item, novaQtd, payloadBase = {})` (L145)
-### `static/js/financeiro.js` (104 linhas)
-- `obterQueryMesFin()` (L3), `carregarFinanceiro()` (L8), `limparMesFinanceiro()` (L12), `carregarCompras()` (L18), `salvarCompra(btn)` (L33), `excluirCompra(id)` (L57), `carregarDespesas()` (L63), `salvarDespesa(btn)` (L78), `excluirDespesa(id)` (L100)
+### `static/js/financeiro.js` (357 linhas)
+- `montarQueryCompras()` (L11), `montarQueryDespesas()` (L25), `carregarFinanceiro()` (L37), `limparMesFinanceiro()` (L48), `renderizarItensCompraForm()` (L62), `adicionarItemCompraUI()` (L100), `removerItemCompraUI(idx)` (L111), `atualizarItemCompraUI(idx, campo, valor)` (L116), `atualizarPreviewCompraUI()` (L124), `carregarCompras()` (L139), `editarCompra(id)` (L166), `cancelarEdicaoCompra()` (L193), `salvarCompra(btn)` (L207), `duplicarCompra(id)` (L255), `excluirCompra(id)` (L261), `carregarDespesas()` (L267), `editarDespesa(id)` (L288), `cancelarEdicaoDespesa()` (L300), `salvarDespesa(btn)` (L308), `duplicarDespesa(id)` (L332), `excluirDespesa(id)` (L338), `carregarGraficosFinanceiro()` (L344), `aoAlternarGraficosFinanceiro(open)` (L354)
 ### `static/js/importar.js` (496 linhas)
 - `estimarTipoArquivo(nome)` (L5), `fmtTamanhoArquivo(bytes)` (L14), `renderizarFilaImportacao()` (L19), `adicionarArquivosFila(fileList)` (L49), `removerArquivoImportacao(idx)` (L61), `limparFilaImportacao()` (L66), `inicializarDropzoneImportacao()` (L73), `selecionarColecaoPosImportacao(colecaoId)` (L99), `renderizarDiffEstoque(res)` (L108), `enviarCSV(btn)` (L132), `abrirPreviewYugipedia(res, manterFeedback = false)` (L197), `renderizarMapaNaoMapeadas()` (L227), `recalcularRaridadesItemYugi(it)` (L261), `definirMapaRaridade(orig, destino)` (L286), `trocarMatchYugipedia(itemIdx, yugiIdxStr)` (L292), `trocarRaridadePadraoYugi(itemIdx, val)` (L323), `alternarAplicarYugi(itemIdx, checked)` (L331), `marcarTodosYugi(marcar)` (L335), `renderizarPreviewYugipedia()` (L344), `aplicarYugipediaConfirmado(btn)` (L408), `marcarDiffs(soDivergentes)` (L436), `aplicarConciliacao(btn)` (L443), `carregarSyncLogs()` (L478)
-### `static/js/main.js` (396 linhas)
-- `abrirTab(nome, btn)` (L177)
+### `static/js/main.js` (420 linhas)
+- `abrirTab(nome, btn)` (L188)
 ### `static/js/picking.js` (178 linhas)
 - `abrirModalPicking(origem, id)` (L6), `fecharModalPicking()` (L21), `aoMudarFormatoPicking()` (L25), `renderizarSeparacao(doc, is80)` (L31), `renderizarComprovante(doc, is80)` (L94), `renderizarPicking()` (L153), `imprimirPicking()` (L167)
 ### `static/js/radar_precos.js` (143 linhas)
@@ -196,8 +209,8 @@ _Gerado automaticamente em 2026-12-16 22:50 por `scripts/build_context.py`._
 - `dataValidadePadrao(dias = 3)` (L12), `criarReservaRapida({ cliente_id = null, comprador = '', observacao = '', itens = [] })` (L18), `carregarReservas()` (L47), `converterReservaEmVenda(id)` (L100), `copiarWhatsAppReserva(id)` (L166), `cancelarReserva(id)` (L191), `excluirReserva(id)` (L203)
 ### `static/js/state.js` (85 linhas)
 - `obterListaOpcoes(chave, valorAtual = '')` (L67)
-### `static/js/svg_charts.js` (123 linhas)
-- `fmtMesCurto(mesIso)` (L11), `renderizarGraficoMensalSVG(serie)` (L17), `renderizarGraficoCapitalSVG(faixas)` (L80)
+### `static/js/svg_charts.js` (206 linhas)
+- `fmtMesCurto(mesIso)` (L11), `renderizarGraficoMensalSVG(serie)` (L17), `renderizarGraficoCapitalSVG(faixas)` (L80), `renderizarGraficoComprasDespesasSVG(serie)` (L125), `renderizarGraficoCategoriasSVG(categorias)` (L179)
 ### `static/js/vendas.js` (651 linhas)
 - `abrirSubTabVenda(nome, btn)` (L9), `aoTrocarClienteVenda()` (L19), `alternarCanalVenda()` (L36), `buscarCartasVenda()` (L54), `addCarrinhoIdx(idx)` (L79), `adicionarItensAoCarrinhoExterno(itens)` (L103), `renderCarrinho()` (L134), `atualizarQtdCarrinho(idx, valStr)` (L159), `atualizarPrecoCarrinho(idx, valStr)` (L167), `removerItemCarrinho(idx)` (L175), `ajustarQtdCarrinho(idx, delta)` (L181), `recalcularTaxaPct()` (L189), `atualizarResumoVenda()` (L200), `salvarVenda(btn)` (L217), `cancelarVinculoReserva()` (L275), `salvarComoReserva(btn)` (L281), `obterParamsFiltroVendas()` (L299), `carregarVendasDebounced()` (L316), `limparFiltrosVendas()` (L321), `exportarVendasCSV()` (L329), `carregarVendas()` (L334), `abrirDetalheVenda(vendaId)` (L384), `fecharModalVendaDetalhe()` (L448), `alternarStatusVenda(vendaId, novoStatus, reabrir = false)` (L452), `salvarObsVenda(vendaId)` (L465), `copiarResumoWhatsApp(vendaId)` (L477), `abrirModalImportarPedidoMyp()` (L496), `fecharModalImportarPedidoMyp()` (L517), `lerClipboardPedidoMyp()` (L521), `carregarPedidoMypNaVenda(btn, forcarDuplicado = false)` (L532), `excluirVenda(id, fecharModal = false)` (L643)
 ### `userscripts/myp_assistido.user.js` v1.8 (974 linhas)

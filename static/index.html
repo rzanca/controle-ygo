@@ -973,14 +973,29 @@
 
   <!-- COMPRAS & DESPESAS -->
   <section id="tab-financeiro" class="tab">
-    <div class="row-between" style="margin-bottom:10px;">
+    <div class="row-between no-print" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
       <h2 style="margin:0;font-size:16px;">Compras &amp; Despesas</h2>
-      <div class="row">
-        <label class="muted">Jogo:</label>
-        <select id="dash-jogo" onchange="carregarDashboard()">
-          <option value="">Todos</option>
-          <option value="YGO">Yu-Gi-Oh!</option>
-          <option value="PKM">Pokémon</option>
+      <div class="row" style="flex-wrap:wrap;">
+        <input type="text" id="fin-q" placeholder="Buscar descrição/fornecedor..." style="width:200px;" oninput="carregarFinanceiro()" />
+        <select id="fin-jogo" onchange="carregarFinanceiro()">
+          <option value="">Todos os jogos</option>
+          <option value="YGO">YGO</option>
+          <option value="PKM">PKM</option>
+          <option value="MISTO">Misto</option>
+        </select>
+        <select id="fin-tipo" onchange="carregarCompras()">
+          <option value="">Todos tipos (Compras)</option>
+          <option value="SELADO">Produto Selado</option>
+          <option value="LOTE">Lote / Coleção</option>
+          <option value="AVULSA">Carta Avulsa</option>
+        </select>
+        <select id="fin-cat" onchange="carregarDespesas()">
+          <option value="">Todas categorias (Desp.)</option>
+          <option value="SLEEVES">Sleeves / Protetores</option>
+          <option value="TOPLOADER">Toploaders / Pastas</option>
+          <option value="EMBALAGEM">Envelopes / Etiquetas / Fita</option>
+          <option value="MEI_IMPOSTO">DAS MEI / Impostos</option>
+          <option value="OUTROS">Outros</option>
         </select>
         <label class="muted">Mês:</label>
         <input type="month" id="fin-mes" onchange="carregarFinanceiro()" />
@@ -989,24 +1004,49 @@
     </div>
     <div class="split-2">
       <div class="card">
-        <h3 style="margin:0 0 10px 0;">Compras de Estoque (Selados / Lotes / Avulsas)</h3>
-        <div class="row" style="margin-bottom:8px;">
+        <div class="row-between" style="margin-bottom:8px;">
+          <h3 style="margin:0;">Compras de Estoque (Selados / Lotes / Avulsas)</h3>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="adicionarItemCompraUI()">+ Adicionar item ao pedido</button>
+        </div>
+        <input type="hidden" id="cp-edit-id" value="" />
+        <div class="row" style="margin-bottom:6px;flex-wrap:wrap;">
           <input type="date" id="cp-data" />
           <select id="cp-tipo">
             <option value="SELADO">Produto Selado</option>
             <option value="LOTE">Lote / Coleção</option>
             <option value="AVULSA">Carta Avulsa</option>
           </select>
-          <select id="cp-colecao" style="flex:1;"></select>
+          <select id="cp-jogo">
+            <option value="YGO">YGO</option>
+            <option value="PKM">PKM</option>
+            <option value="MISTO">Misto</option>
+          </select>
+          <select id="cp-colecao" style="flex:1;min-width:140px;"></select>
         </div>
-        <div class="row" style="margin-bottom:10px;">
-          <input type="text" id="cp-desc" placeholder="Ex: 1x Display Coleção X" style="flex:1;" />
-          <input type="text" id="cp-val" placeholder="Valor R$" style="width:95px;" />
-          <button class="btn" onclick="salvarCompra(this)">Lançar</button>
+        <div class="row" style="margin-bottom:6px;flex-wrap:wrap;">
+          <input type="text" id="cp-desc" placeholder="Ex: Pedido Fornecedor X / 2 Displays" style="flex:1;min-width:160px;" />
+          <input type="text" id="cp-fornecedor" placeholder="Fornecedor (opcional)" style="width:140px;" />
+          <input type="text" id="cp-val" placeholder="Valor R$" style="width:90px;" oninput="atualizarPreviewCompraUI()" />
+        </div>
+        <div class="row" style="margin-bottom:8px;flex-wrap:wrap;">
+          <label class="muted">Frete R$: <input type="text" id="cp-frete" value="0,00" style="width:72px;text-align:right;" oninput="atualizarPreviewCompraUI()" /></label>
+          <label class="muted">Desc. R$: <input type="text" id="cp-desconto" value="0,00" style="width:72px;text-align:right;" oninput="atualizarPreviewCompraUI()" /></label>
+          <input type="text" id="cp-obs" placeholder="Observação" style="flex:1;min-width:120px;" />
+        </div>
+        <div id="cp-itens-wrap" style="display:none;background:var(--panel-2);padding:8px;border-radius:6px;border:1px solid var(--border);margin-bottom:8px;">
+          <div class="row-between" style="margin-bottom:6px;">
+            <strong style="font-size:12px;">Itens do Pedido (Rateio de frete/desconto no ROI)</strong>
+            <span id="cp-preview-total" class="text-green" style="font-size:12px;font-weight:600;"></span>
+          </div>
+          <div id="cp-itens-lista" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+        <div class="row" style="margin-bottom:10px;justify-content:flex-end;">
+          <button type="button" id="cp-btn-cancelar" class="btn btn-ghost btn-sm" style="display:none;" onclick="cancelarEdicaoCompra()">Cancelar</button>
+          <button type="button" id="cp-btn-salvar" class="btn" onclick="salvarCompra(this)">Lançar</button>
         </div>
         <div class="table-wrap" style="max-height:45vh;">
           <table>
-            <thead><tr><th>Data</th><th>Tipo</th><th>Descrição / Coleção</th><th class="num">Valor</th><th></th></tr></thead>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Descrição / Itens</th><th class="num">Valor</th><th>Ações</th></tr></thead>
             <tbody id="cp-lista"></tbody>
             <tfoot><tr><td colspan="3"><strong>Total de Compras</strong></td><td class="num"><strong id="cp-total">R$ 0,00</strong></td><td></td></tr></tfoot>
           </table>
@@ -1015,6 +1055,7 @@
 
       <div class="card">
         <h3 style="margin:0 0 10px 0;">Despesas Operacionais (Acessórios, Embalagens, MEI)</h3>
+        <input type="hidden" id="dp-edit-id" value="" />
         <div class="row" style="margin-bottom:8px;">
           <input type="date" id="dp-data" />
           <select id="dp-cat">
@@ -1028,17 +1069,32 @@
         <div class="row" style="margin-bottom:10px;">
           <input type="text" id="dp-desc" placeholder="Ex: 10 pacotes Sleeve Japanese Size" style="flex:1;" />
           <input type="text" id="dp-val" placeholder="Valor R$" style="width:95px;" />
-          <button class="btn btn-amber" onclick="salvarDespesa(this)">Lançar</button>
+          <button type="button" id="dp-btn-cancelar" class="btn btn-ghost btn-sm" style="display:none;" onclick="cancelarEdicaoDespesa()">Cancelar</button>
+          <button type="button" id="dp-btn-salvar" class="btn btn-amber" onclick="salvarDespesa(this)">Lançar</button>
         </div>
         <div class="table-wrap" style="max-height:45vh;">
           <table>
-            <thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
+            <thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th><th>Ações</th></tr></thead>
             <tbody id="dp-lista"></tbody>
             <tfoot><tr><td colspan="3"><strong>Total de Despesas</strong></td><td class="num"><strong id="dp-total">R$ 0,00</strong></td><td></td></tr></tfoot>
           </table>
         </div>
       </div>
     </div>
+
+    <details id="fin-graficos-opt" class="card no-print" ontoggle="aoAlternarGraficosFinanceiro(this.open)">
+      <summary style="cursor:pointer;font-weight:600;font-size:13px;">Mostrar gráficos de Compras &amp; Despesas (2 · SVG offline)</summary>
+      <div class="split-2" style="margin-top:12px;">
+        <div>
+          <h4 style="margin:0 0 8px 0;font-size:13px;">Compras vs. Despesas (Mensal)</h4>
+          <div id="fin-svg-mensal"></div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 8px 0;font-size:13px;">Despesas por Categoria</h4>
+          <div id="fin-svg-categorias"></div>
+        </div>
+      </div>
+    </details>
     <!-- SUB-ABA 4: CASAR LISTA / WANTLIST (LARGURA TOTAL) -->
     <div id="vsub-decklist" class="subtab">
       <div class="card">

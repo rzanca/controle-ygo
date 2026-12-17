@@ -6,7 +6,15 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 import database
-from schemas import CompraCreate, DespesaCreate
+from schemas import (
+    CompraCreate,
+    CompraDuplicarIn,
+    CompraUpdate,
+    DespesaCreate,
+    DespesaDuplicarIn,
+    DespesaUpdate,
+)
+from services import compras as compras_svc
 from services import relatorio_mensal
 from services.dashboard_insights import obter_dashboard_insights
 
@@ -14,39 +22,44 @@ router = APIRouter()
 
 
 @router.get("/api/compras")
-def listar_compras(mes: str = Query(""), colecao_id: Optional[int] = Query(None)):
-    mes_limpo = mes.strip()
-    conds = []
-    params = []
-    if mes_limpo:
-        conds.append("cp.data LIKE ?")
-        params.append(f"{mes_limpo}%")
-    if colecao_id is not None:
-        conds.append("cp.colecao_id = ?")
-        params.append(colecao_id)
-    where_sql = ("WHERE " + " AND ".join(conds)) if conds else ""
+def listar_compras(
+    mes: str = Query(""),
+    colecao_id: Optional[int] = Query(None),
+    tipo: str = Query(""),
+    jogo: str = Query(""),
+    q: str = Query(""),
+):
     with database.get_conn() as conn:
-        rows = conn.execute(
-            f"""
-            SELECT cp.*, c.nome_exibicao AS colecao_nome
-            FROM compras_lotes cp
-            LEFT JOIN colecoes c ON c.id = cp.colecao_id
-            {where_sql}
-            ORDER BY cp.data DESC, cp.id DESC
-            """,
-            params,
-        ).fetchall()
-        return [dict(r) for r in rows]
+        return compras_svc.listar_compras_enriquecidas(
+            conn, mes=mes, colecao_id=colecao_id, tipo=tipo, jogo=jogo, q=q
+        )
 
 
 @router.post("/api/compras")
 def criar_compra(body: CompraCreate):
     with database.get_conn() as conn:
-        cur = conn.execute(
-            "INSERT INTO compras_lotes (data, tipo, descricao, colecao_id, valor_total_centavos, observacao) VALUES (?, ?, ?, ?, ?, ?)",
-            (body.data, body.tipo, body.descricao, body.colecao_id, body.valor_total_centavos, body.observacao),
-        )
-        return {"id": cur.lastrowid}
+        try:
+            return compras_svc.criar_compra_completa(conn, body)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+
+
+@router.patch("/api/compras/{compra_id}")
+def atualizar_compra(compra_id: int, body: CompraUpdate):
+    with database.get_conn() as conn:
+        atualizada = compras_svc.atualizar_compra_completa(conn, compra_id, body)
+        if not atualizada:
+            raise HTTPException(404, "Compra não encontrada.")
+        return atualizada
+
+
+@router.post("/api/compras/{compra_id}/duplicar")
+def duplicar_compra(compra_id: int, body: Optional[CompraDuplicarIn] = None):
+    with database.get_conn() as conn:
+        res = compras_svc.duplicar_compra(conn, compra_id, body.data if body else None)
+        if not res:
+            raise HTTPException(404, "Compra não encontrada.")
+        return res
 
 
 @router.delete("/api/compras/{compra_id}")
@@ -57,16 +70,24 @@ def excluir_compra(compra_id: int):
 
 
 @router.get("/api/despesas")
-def listar_despesas(mes: str = Query("")):
-    mes_limpo = mes.strip()
+def listar_despesas(mes: str = Query(""), categoria: str = Query(""), q: str = Query("")):
+    conds = []
+    params = []
+    if mes.strip():
+        conds.append("data LIKE ?")
+        params.append(f"{mes.strip()}%")
+    if categoria.strip():
+        conds.append("UPPER(categoria) = ?")
+        params.append(categoria.strip().upper())
+    if q.strip():
+        conds.append("descricao LIKE ?")
+        params.append(f"%{q.strip()}%")
+    where_sql = ("WHERE " + " AND ".join(conds)) if conds else ""
     with database.get_conn() as conn:
-        if mes_limpo:
-            rows = conn.execute(
-                "SELECT * FROM despesas_operacionais WHERE data LIKE ? ORDER BY data DESC, id DESC",
-                (f"{mes_limpo}%",),
-            ).fetchall()
-        else:
-            rows = conn.execute("SELECT * FROM despesas_operacionais ORDER BY data DESC, id DESC").fetchall()
+        rows = conn.execute(
+            f"SELECT * FROM despesas_operacionais {where_sql} ORDER BY data DESC, id DESC",
+            params,
+        ).fetchall()
         return [dict(r) for r in rows]
 
 
@@ -80,11 +101,51 @@ def criar_despesa(body: DespesaCreate):
         return {"id": cur.lastrowid}
 
 
+@router.patch("/api/despesas/{despesa_id}")
+def atualizar_despesa(despesa_id: int, body: DespesaUpdate):
+    with database.get_conn() as conn:
+        atual = conn.execute("SELECT * FROM despesas_operacionais WHERE id = ?", (despesa_id,)).fetchone()
+        if not atual:
+            raise HTTPException(404, "Despesa não encontrada.")
+        campos = []
+        params = []
+        for attr in ("data", "categoria", "descricao", "valor_centavos"):
+            val = getattr(body, attr)
+            if val is not None:
+                campos.append(f"{attr} = ?")
+                params.append(val)
+        if campos:
+            params.append(despesa_id)
+            conn.execute(f"UPDATE despesas_operacionais SET {', '.join(campos)} WHERE id = ?", params)
+        nova = conn.execute("SELECT * FROM despesas_operacionais WHERE id = ?", (despesa_id,)).fetchone()
+        return dict(nova)
+
+
+@router.post("/api/despesas/{despesa_id}/duplicar")
+def duplicar_despesa(despesa_id: int, body: Optional[DespesaDuplicarIn] = None):
+    with database.get_conn() as conn:
+        atual = conn.execute("SELECT * FROM despesas_operacionais WHERE id = ?", (despesa_id,)).fetchone()
+        if not atual:
+            raise HTTPException(404, "Despesa não encontrada.")
+        data_str = (body.data if body and body.data else "").strip() or datetime.now().strftime("%Y-%m-%d")
+        cur = conn.execute(
+            "INSERT INTO despesas_operacionais (data, categoria, descricao, valor_centavos) VALUES (?, ?, ?, ?)",
+            (data_str, atual["categoria"], atual["descricao"], atual["valor_centavos"]),
+        )
+        return {"id": cur.lastrowid}
+
+
 @router.delete("/api/despesas/{despesa_id}")
 def excluir_despesa(despesa_id: int):
     with database.get_conn() as conn:
         conn.execute("DELETE FROM despesas_operacionais WHERE id = ?", (despesa_id,))
     return {"ok": True}
+
+
+@router.get("/api/financeiro/resumo-graficos")
+def resumo_graficos_financeiro(meses: int = Query(6, ge=3, le=12)):
+    with database.get_conn() as conn:
+        return compras_svc.obter_resumo_graficos_financeiro(conn, meses=meses)
 
 
 @router.get("/api/dashboard")
@@ -137,13 +198,13 @@ def dashboard(mes: str = Query(""), jogo: str = Query("")):
             params_jogo,
         ).fetchone()
 
-        roi_colecoes = conn.execute(
+        investido_map = compras_svc.calcular_investido_por_colecao(conn)
+        roi_rows = conn.execute(
             f"""
             SELECT
                 c.id,
                 c.nome_exibicao,
                 COALESCE(NULLIF(c.jogo, ''), 'YGO') AS jogo,
-                COALESCE((SELECT SUM(cp.valor_total_centavos) FROM compras_lotes cp WHERE cp.colecao_id = c.id), 0) AS investido,
                 COALESCE((
                     SELECT SUM(vi.quantidade * vi.preco_unitario_centavos)
                     FROM venda_itens vi
@@ -165,10 +226,16 @@ def dashboard(mes: str = Query(""), jogo: str = Query("")):
                 ), 0) AS valor_restante
             FROM colecoes c
             {where_jogo}
-            ORDER BY investido DESC, c.nome_exibicao ASC
+            ORDER BY c.nome_exibicao ASC
             """,
             params_jogo,
         ).fetchall()
+        roi_colecoes = []
+        for r in roi_rows:
+            d_r = dict(r)
+            d_r["investido"] = investido_map.get(d_r["id"], 0)
+            roi_colecoes.append(d_r)
+        roi_colecoes.sort(key=lambda x: (-x["investido"], x["nome_exibicao"]))
 
         fluxo_caixa = v["liquido_vendas"] - total_compras - total_despesas
         return {
@@ -177,7 +244,7 @@ def dashboard(mes: str = Query(""), jogo: str = Query("")):
             "total_despesas": total_despesas,
             "fluxo_caixa": fluxo_caixa,
             "estoque": dict(est),
-            "roi_colecoes": [dict(r) for r in roi_colecoes],
+            "roi_colecoes": roi_colecoes,
         }
 
 
