@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MYP Cards - Cadastro Múltiplo Assistido
 // @namespace    https://mypcards.com/
-// @version      1.7
+// @version      1.7.1
 // @description  Exporta catálogo, opções e estoque; importa CSV com trava anti-sobrescrita, suporte a zerar estoque, Log de Confirmação CSV e exportação de Pedido de Venda (JSON) para o Controle YGO.
 // @match        *://*.mypcards.com/*
 // @grant        none
@@ -215,14 +215,95 @@
         return registros;
     }
 
-    function definirSelect(selectEl, valorDesejado) {
-        if (!selectEl || !valorDesejado) return false;
-        const alvo = String(valorDesejado).trim().toLowerCase();
+    function normalizarChaveSelect(str) {
+        return String(str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/['’`´\-_/]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
+    const GRUPOS_ALIASES_RARIDADE_MYP = [
+        ['comum', 'common', 'short print', 'super short print'],
+        ['rara', 'rare'],
+        ['super rara', 'super rare'],
+        ['ultra rara', 'ultra rare'],
+        ['secreta rara', 'rara secreta', 'secret rare'],
+        ['prismatic secret rare', 'secreta prismatica', 'rara secreta prismatica'],
+        ['quarter century secret rare', 'quarter century', 'qcsr'],
+        ['platinum secret rare', 'secreta platina'],
+        ['ultimate rare', 'ultimate rara'],
+        ['prismatic ultimate rare'],
+        ["collector's rare", 'collectors rare', 'collector s rare', 'rara de colecionador'],
+        ["prismatic collector's rare", 'prismatic collectors rare', 'prismatic collector s rare'],
+        ['starlight rare'],
+        ['ghost rare', 'rara fantasma'],
+        ['gold rare', 'rara dourada'],
+        ['premium gold rare'],
+        ['gold secret rare'],
+        ['mosaic rare'],
+        ['shatterfoil rare'],
+        ['starfoil rare'],
+        ['parallel rare', 'paralela', 'normal parallel rare'],
+        ['super parallel rare'],
+        ['ultra parallel rare'],
+        ['grand master rare', 'grao mestre', 'rara grao mestre'],
+    ];
+
+    const ALIASES_RARIDADE_MYP = (() => {
+        const mapa = {};
+        for (const grupo of GRUPOS_ALIASES_RARIDADE_MYP) {
+            const normGrupo = Array.from(new Set(grupo.map(normalizarChaveSelect).filter(Boolean)));
+            for (const chave of normGrupo) {
+                mapa[chave] = normGrupo;
+            }
+        }
+        return mapa;
+    })();
+
+    function raridadeEquivalente(a, b) {
+        const na = normalizarChaveSelect(a);
+        const nb = normalizarChaveSelect(b);
+        if (!na || !nb) return false;
+        if (na === nb) return true;
+        const grupo = ALIASES_RARIDADE_MYP[na];
+        return Boolean(grupo && grupo.includes(nb));
+    }
+
+    function resolverOpcaoSelect(selectEl, valorDesejado, { estrito = false, mapaAliases = null } = {}) {
+        if (!selectEl || !valorDesejado) return null;
+        const alvo = normalizarChaveSelect(valorDesejado);
+        if (!alvo) return null;
         const opts = Array.from(selectEl.options).filter((o) => !o.disabled);
-        const option =
-            opts.find((o) => o.value.trim().toLowerCase() === alvo) ||
-            opts.find((o) => o.textContent.trim().toLowerCase() === alvo) ||
-            opts.find((o) => o.textContent.trim().toLowerCase().includes(alvo));
+
+        const porValue = opts.find((o) => normalizarChaveSelect(o.value) === alvo);
+        if (porValue) return porValue;
+
+        const porTexto = opts.find((o) => normalizarChaveSelect(o.textContent) === alvo);
+        if (porTexto) return porTexto;
+
+        if (mapaAliases) {
+            const grupo = mapaAliases[alvo];
+            if (grupo && grupo.length) {
+                const aliasSet = new Set(grupo.map(normalizarChaveSelect));
+                const porAlias = opts.find((o) =>
+                    aliasSet.has(normalizarChaveSelect(o.textContent)) ||
+                    aliasSet.has(normalizarChaveSelect(o.value))
+                );
+                if (porAlias) return porAlias;
+            }
+        }
+
+        if (!estrito) {
+            return opts.find((o) => normalizarChaveSelect(o.textContent).includes(alvo)) || null;
+        }
+        return null;
+    }
+
+    function definirSelect(selectEl, valorDesejado, opts = {}) {
+        const option = resolverOpcaoSelect(selectEl, valorDesejado, opts);
         if (!option) return false;
         if (selectEl.value !== option.value) {
             selectEl.value = option.value;
@@ -291,7 +372,7 @@
                 linhaEstaOcupada(l) &&
                 (!idm || l.idiomaTexto.toLowerCase() === idm) &&
                 (!qual || l.qualidadeTexto.toLowerCase() === qual) &&
-                (!rar || l.raridadeTexto.toLowerCase() === rar)
+                (!rar || raridadeEquivalente(l.raridadeTexto, rar))
             );
             if (varExata) return { linha: varExata, bloqueio: null };
         }
@@ -352,7 +433,7 @@
         const naoEncontrados = [];
         const variantesExtras = [];
         const alertasPreco = [];
-        let totalUnidades = 0, totalRemocoes = 0, valorTotalEstimado = 0;
+        let totalUnidades = 0, totalRemocoes = 0, valorTotalEstimado = 0, falhasSelect = 0;
 
         for (const reg of registros) {
             const qtdStr = String(reg.quantidade ?? reg.quantidade_cadastrada ?? '').trim();
@@ -423,21 +504,59 @@
                 alertasPreco.push(`${linhaAlvo.codigo}: R$ ${precoNum.toFixed(2)} (média: ${linhaAlvo.medPreco})`);
             }
 
+            const faltantesSelect = [];
+            if (reg.idioma && !resolverOpcaoSelect(linhaAlvo.selIdioma, reg.idioma, { estrito: true })) {
+                faltantesSelect.push(`idioma:${reg.idioma}`);
+            }
+            if (reg.qualidade && !resolverOpcaoSelect(linhaAlvo.selQualidade, reg.qualidade, { estrito: true })) {
+                faltantesSelect.push(`qual:${reg.qualidade}`);
+            }
+            if (reg.raridade && !resolverOpcaoSelect(linhaAlvo.selRaridade, reg.raridade, { estrito: true, mapaAliases: ALIASES_RARIDADE_MYP })) {
+                faltantesSelect.push(`rar:${reg.raridade}`);
+            }
+            if (faltantesSelect.length) {
+                falhasSelect++;
+                linhaAlvo.row.style.outline = '2px solid #e74c3c';
+                logPre.push(montarLinhaLog(
+                    reg,
+                    '',
+                    'ERRO_SELECT_NAO_ENCONTRADO',
+                    `Opção não encontrada no MYP (${faltantesSelect.join(', ')})`
+                ));
+                continue;
+            }
+
             usadas.add(linhaAlvo);
             totalUnidades += qtdNum;
             valorTotalEstimado += qtdNum * precoNum;
             plano.push({ linhaAlvo, reg, qtdNum, ehZerar: false, precoFormatado });
         }
 
+        function atualizarPainelNaoEnviadas(registrosLog) {
+            const pendentesLista = registrosLog.filter((l) => l.sync_resultado !== 'OK' && l.sync_resultado !== 'IGNORADA_JA_ZERADA');
+            const logBox = document.getElementById('log-myp-assist');
+            if (!logBox) return;
+            if (pendentesLista.length) {
+                logBox.style.display = 'block';
+                logBox.innerHTML = `<strong style="color:#fbbf24;">Não enviadas (${pendentesLista.length}):</strong><br/>` +
+                    pendentesLista.map((p) => `• ${p.codigo} (${p.idioma}/${p.raridade}) — ${p.sync_resultado}`).join('<br/>');
+            } else {
+                logBox.style.display = 'none';
+                logBox.innerHTML = '';
+            }
+        }
+
         if (!plano.length) {
             gerarCSVLog(colecao, logPre);
-            return alert(`Nenhuma ação pronta para envio.\nVariantes extras / bloqueadas: ${variantesExtras.length}\nNão encontradas: ${naoEncontrados.length}`);
+            atualizarPainelNaoEnviadas(logPre);
+            return alert(`Nenhuma ação pronta para envio.\nErros de select/raridade: ${falhasSelect}\nVariantes extras / bloqueadas: ${variantesExtras.length}\nNão encontradas: ${naoEncontrados.length}`);
         }
 
         const resumo = [
             `Atualizações/Cadastros: ${plano.length - totalRemocoes} (${totalUnidades} unidades)`,
             `Remoções (Qtd = 0): ${totalRemocoes}`,
             `Valor estimado dos cadastros: R$ ${valorTotalEstimado.toFixed(2).replace('.', ',')}`,
+            falhasSelect ? `Erros de select/raridade (bloqueadas): ${falhasSelect}` : '',
             variantesExtras.length ? `Variantes extras / bloqueadas p/ 2ª passada (${variantesExtras.length}): ${variantesExtras.slice(0, 5).join(', ')}` : '',
             naoEncontrados.length ? `Não encontradas na tela: ${naoEncontrados.length}` : '',
             alertasPreco.length ? `\nAtenção - preços fora da média:\n- ${alertasPreco.slice(0, 8).join('\n- ')}` : '',
@@ -454,14 +573,27 @@
             atualizarStatus(`${i + 1}/${plano.length}: ${ehZerar ? 'Zerando' : 'Enviando'} ${linhaAlvo.codigo}...`);
             linhaAlvo.row.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-            const alertasSelect = [];
             if (ehZerar) {
                 preencherInput(linhaAlvo.inputQtd, '0');
             } else {
-                if (reg.idioma && !definirSelect(linhaAlvo.selIdioma, reg.idioma)) alertasSelect.push(`idioma:${reg.idioma}`);
-                if (reg.qualidade && !definirSelect(linhaAlvo.selQualidade, reg.qualidade)) alertasSelect.push(`qual:${reg.qualidade}`);
-                if (reg.raridade && !definirSelect(linhaAlvo.selRaridade, reg.raridade)) alertasSelect.push(`rar:${reg.raridade}`);
-                if (reg.status && !definirSelect(linhaAlvo.selStatus, reg.status)) alertasSelect.push(`status:${reg.status}`);
+                const faltantesExec = [];
+                if (reg.idioma && !definirSelect(linhaAlvo.selIdioma, reg.idioma, { estrito: true })) faltantesExec.push(`idioma:${reg.idioma}`);
+                if (reg.qualidade && !definirSelect(linhaAlvo.selQualidade, reg.qualidade, { estrito: true })) faltantesExec.push(`qual:${reg.qualidade}`);
+                if (reg.raridade && !definirSelect(linhaAlvo.selRaridade, reg.raridade, { estrito: true, mapaAliases: ALIASES_RARIDADE_MYP })) faltantesExec.push(`rar:${reg.raridade}`);
+                if (faltantesExec.length) {
+                    falhas++;
+                    falhasSelect++;
+                    linhaAlvo.row.style.outline = '2px solid #e74c3c';
+                    logFinal.push(montarLinhaLog(
+                        reg,
+                        '',
+                        'ERRO_SELECT_NAO_ENCONTRADO',
+                        `Opção não encontrada no MYP (${faltantesExec.join(', ')})`
+                    ));
+                    await sleep(DELAY_ENTRE_LINHAS_MS);
+                    continue;
+                }
+                if (reg.status) definirSelect(linhaAlvo.selStatus, reg.status, { estrito: false });
                 await sleep(140);
                 preencherInput(linhaAlvo.inputQtd, String(qtdNum));
                 await sleep(120);
@@ -478,7 +610,7 @@
                     reg,
                     idEstDepois,
                     'OK',
-                    alertasSelect.length ? `Salvo c/ aviso de select (${alertasSelect.join(', ')})` : (ehZerar ? 'Zerado no MYP' : 'Salvo no MYP')
+                    ehZerar ? 'Zerado no MYP' : 'Salvo no MYP'
                 ));
             } else {
                 falhas++;
@@ -489,25 +621,14 @@
         }
 
         gerarCSVLog(colecao, logFinal);
+        atualizarPainelNaoEnviadas(logFinal);
 
-        const pendentesLista = logFinal.filter((l) => l.sync_resultado !== 'OK' && l.sync_resultado !== 'IGNORADA_JA_ZERADA');
-        const logBox = document.getElementById('log-myp-assist');
-        if (logBox) {
-            if (pendentesLista.length) {
-                logBox.style.display = 'block';
-                logBox.innerHTML = `<strong style="color:#fbbf24;">Não enviadas (${pendentesLista.length}):</strong><br/>` +
-                    pendentesLista.map((p) => `• ${p.codigo} (${p.idioma}/${p.raridade}) — ${p.sync_resultado}`).join('<br/>');
-            } else {
-                logBox.style.display = 'none';
-                logBox.innerHTML = '';
-            }
-        }
-
-        atualizarStatus(`Concluído: ${sucesso} ok, ${falhas} falhas, ${variantesExtras.length} var. extra(s). Log CSV baixado.`);
+        atualizarStatus(`Concluído: ${sucesso} ok, ${falhas} falhas, ${falhasSelect} erro(s) de select, ${variantesExtras.length} var. extra(s). Log CSV baixado.`);
         alert([
             `Processo finalizado e Log de Confirmação baixado!`,
             `Sucesso: ${sucesso}`,
             `Falhas de salvamento: ${falhas}`,
+            `Erros de select/raridade (bloqueadas): ${falhasSelect}`,
             `Variantes extras / bloqueadas (subir em 2ª passada): ${variantesExtras.length}`,
             `Não encontradas: ${naoEncontrados.length}`,
             `\nImporte o arquivo "log_sync_myp_..." no Controle YGO para confirmar só o que subiu.`
@@ -524,7 +645,7 @@
         painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:300px';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Cadastro Assistido</span><span style="font-size:10px;color:#94a3b8;">v1.7</span>
+                <span>MYP Cadastro Assistido</span><span style="font-size:10px;color:#94a3b8;">v1.7.1</span>
             </div>
             <div style="display:flex;gap:6px;margin-bottom:6px;">
                 <button id="btn-export-myp" type="button" style="flex:1;padding:6px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Exportar CSV</button>

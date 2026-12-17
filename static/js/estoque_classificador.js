@@ -262,7 +262,7 @@ export async function aplicarClassificadorPastas(btn) {
       body: JSON.stringify({ itens }),
     });
     fecharModalClassificador();
-    await carregarItensColecao();
+    await carregarItensColecao({ manterPagina: true, manterScroll: true });
     carregarPastas();
     atualizarBadgesGlobais();
     exibirFeedbackUndoLote(res);

@@ -1,4 +1,4 @@
-import { api, atualizarBadgesGlobais, carregarPastas, codigoCurto, comBotaoCarregando, esc, parseBRL, preencherDatalist, toast } from './api.js';
+import { api, atualizarBadgesGlobais, carregarPastas, codigoCurto, comBotaoCarregando, esc, fmtNumInput, parseBRL, preencherDatalist, toast } from './api.js';
 import { abrirEstoqueComPreset, atualizarOpcoesPainelFiltros } from './estoque_filtros.js';
 import {
   atualizarIndiceBuscaItem,
@@ -9,7 +9,7 @@ import {
 } from './estoque_grid.js';
 import { analisarRadarPrecos } from './radar_precos.js';
 import { atualizarEstadoUltimoUndo, sincronizarSelecaoLoteUI } from './estoque_lote.js';
-import { aplicarPresetEmTransicao, popularOpcoesPreset } from './estoque_preset.js';
+import { aplicarPresetEmTransicao, carregarPresetSessao, popularOpcoesPreset } from './estoque_preset.js';
 import { obterListaOpcoes, state } from './state.js';
 
 export function abrirSubTabEstoque(nome, btn) {
@@ -58,7 +58,10 @@ export async function carregarColecoes() {
   }
 }
 
-export async function carregarItensColecao() {
+export async function carregarItensColecao(opts = {}) {
+  const { manterPagina = false, manterScroll = false } = opts || {};
+  const wrap = document.getElementById('est-table-wrap');
+  const scrollAnterior = manterScroll && wrap ? wrap.scrollTop : 0;
   const colId = document.getElementById('est-colecao').value;
   const isGlobal = colId === '__ALL__';
 
@@ -74,7 +77,8 @@ export async function carregarItensColecao() {
     state.estoqueSelecionados.clear();
     state.estoqueUltimoCheckId = null;
     state.lotePreviewAtual = null;
-    renderizarTabelaEstoque();
+    renderizarTabelaEstoque(manterPagina);
+    if (manterScroll && wrap) wrap.scrollTop = scrollAnterior;
     sincronizarSelecaoLoteUI();
     return;
   }
@@ -101,7 +105,8 @@ export async function carregarItensColecao() {
   carregarPastas();
   atualizarBadgesColecao();
   atualizarOpcoesPainelFiltros();
-  renderizarTabelaEstoque();
+  renderizarTabelaEstoque(manterPagina);
+  if (manterScroll && wrap) wrap.scrollTop = scrollAnterior;
   atualizarEstadoUltimoUndo();
 }
 
@@ -232,7 +237,7 @@ export async function aplicarPrecificacaoLote(btn) {
       body: JSON.stringify(body),
     });
     toast(`Precificadas: ${r.atualizados}. Sem referência no MYP: ${r.sem_referencia}.`);
-    await carregarItensColecao();
+    await carregarItensColecao({ manterPagina: true, manterScroll: true });
     atualizarBadgesGlobais();
   });
 }
@@ -266,14 +271,29 @@ function preencherSelectModal(elId, chaveOpcoes, valorSelecionado) {
 export function abrirModalVar(itemId) {
   const item = state.itensColecaoAtual.find(x => x.id === itemId);
   if (!item) return;
+  const preset = carregarPresetSessao();
+  const avisoEl = document.getElementById('mv-preset-aviso');
   document.getElementById('mv-cat-id').value = item.catalogo_id;
   document.getElementById('mv-titulo').textContent = `${codigoCurto(item.codigo)} — ${item.nome}`;
-  preencherSelectModal('mv-idioma', 'idiomas', item.idioma || 'PT');
-  preencherSelectModal('mv-qualidade', 'qualidades', item.qualidade || 'NM - Quase nova');
-  preencherSelectModal('mv-status', 'status', item.status || 'Vender');
+  if (preset.ativo) {
+    preencherSelectModal('mv-idioma', 'idiomas', preset.idioma || item.idioma || 'PT');
+    preencherSelectModal('mv-qualidade', 'qualidades', preset.qualidade || item.qualidade || 'NM - Quase nova');
+    preencherSelectModal('mv-status', 'status', preset.status || item.status || 'Vender');
+    const precoSugerido = (preset.sugerirMinMyp && (item.min_preco_centavos || 0) > 0)
+      ? fmtNumInput(Math.max(preset.pisoCentavos || 50, item.min_preco_centavos))
+      : '';
+    document.getElementById('mv-preco').value = precoSugerido;
+    document.getElementById('mv-obs').value = String(preset.observacao || '').trim();
+    if (avisoEl) avisoEl.style.display = 'block';
+  } else {
+    preencherSelectModal('mv-idioma', 'idiomas', item.idioma || 'PT');
+    preencherSelectModal('mv-qualidade', 'qualidades', item.qualidade || 'NM - Quase nova');
+    preencherSelectModal('mv-status', 'status', item.status || 'Vender');
+    document.getElementById('mv-preco').value = '';
+    document.getElementById('mv-obs').value = '';
+    if (avisoEl) avisoEl.style.display = 'none';
+  }
   document.getElementById('mv-qtd').value = '1';
-  document.getElementById('mv-preco').value = '';
-  document.getElementById('mv-obs').value = '';
 
   const sel = document.getElementById('mv-raridade-sel');
   const daCarta = item.raridades_possiveis || [];
@@ -315,7 +335,7 @@ export async function confirmarNovaVariante() {
   });
   fecharModalVar();
   toast('Variante adicionada.');
-  await carregarItensColecao();
+  await carregarItensColecao({ manterPagina: true, manterScroll: true });
   atualizarBadgesGlobais();
 }
 

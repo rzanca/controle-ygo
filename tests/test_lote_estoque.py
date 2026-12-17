@@ -553,3 +553,22 @@ def test_compras_filtro_colecao_id(client):
     assert len(filtradas_col2) == 1
     assert filtradas_col2[0]["colecao_id"] == col2
     assert filtradas_col2[0]["descricao"] == "Box INFO"
+
+
+def test_hotfix_myp_userscript_aliases_e_trava_select(client):
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    userscript = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
+
+    assert "@version      1.7.1" in userscript
+    assert "ALIASES_RARIDADE_MYP" in userscript
+    for termo in ("'comum', 'common'", "'rara', 'rare'", "'super rara', 'super rare'", "'ultra rara', 'ultra rare'"):
+        assert termo in userscript
+    assert "ERRO_SELECT_NAO_ENCONTRADO" in userscript
+    assert "Salvo c/ aviso de select" not in userscript
+
+    estoque_js = client.get("/static/js/estoque.js").text
+    assert "carregarPresetSessao" in estoque_js
+    assert "manterPagina" in estoque_js
+    assert "carregarItensColecao({ manterPagina: true, manterScroll: true })" in estoque_js

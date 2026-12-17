@@ -343,7 +343,7 @@ export async function confirmarAplicarLote(btn) {
       return;
     }
 
-    await carregarItensColecao();
+    await carregarItensColecao({ manterPagina: true, manterScroll: true });
     atualizarBadgesGlobais();
     carregarPastas();
     exibirFeedbackUndoLote(res);
@@ -400,7 +400,7 @@ export async function desfazerUltimoLote(tokenOpt = null, ignorarConflitos = fal
   const data = await resp.json();
   const fb = document.getElementById('est-lote-feedback');
   if (fb) fb.style.display = 'none';
-  await carregarItensColecao();
+  await carregarItensColecao({ manterPagina: true, manterScroll: true });
   atualizarBadgesGlobais();
   carregarPastas();
   toast(`Lote desfeito (${data.restaurados} item(ns) restaurado(s)).`);
