@@ -1,5 +1,5 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-17 09:38 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-17 22:34 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`app_config`**: chave:TEXT, valor_json:TEXT, atualizado_em:TEXT

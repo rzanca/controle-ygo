@@ -37,6 +37,7 @@
 - **YGO-23A concluída:** Cadastro completo de cliente (`cpf`, `email`, endereço) + integração API Melhor Envio v2 em `services/melhor_envio.py` (stdlib `urllib.request`) e `routers/envios.py` (config com token mascarado, cotação, carrinho com Declaração de Conteúdo `non_commercial: True` e rastreio manual/ME) + UI em `static/js/envios.js` (63 testes passando).
 - **YGO-24 concluída:** Atalho assistido de consulta de preço na LigaYugioh em `static/js/liga_ygo.js` (`extrairNomeBuscaLiga`, `abrirConsultaLigaYugioh`) integrado ao Estoque (`estoque_grid.js` via delegação) e Radar de Preços (`radar_precos.js`) preservando 100% do invariante offline (64 testes passando).
 - **YGO-23B concluída:** Variantes duais com desempate `+R$ 0,01` (`desempatar_precos_irmas`), `POST /api/estoque/mesclar-duplicadas`, trava de colisão e `acao=CRIAR` em `exportar-myp`, proteção `CONFLITO_ID_ESTOQUE` no log de sync, modal `+Var` anti-colisão, desempate por preço em `myp_diff.py`/`pedido_myp.py`, gravação de endereço/CPF/rastreio em `POST /api/vendas`, e `userscripts/myp_assistido.user.js` v1.9.1.
+- **Documentação:** `README.md` criado na raiz com stack, estrutura, funcionalidades, execução e testes.
 
 ## Estado da Fase 2
 - Fase 2 (Refatoração Modular e Cobertura de Testes) encerrada; Fase 3 em andamento (`YGO-04` e `YGO-02` concluídas).
