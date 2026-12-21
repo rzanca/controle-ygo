@@ -3,11 +3,15 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 import database
 from schemas import (
     BridgeConfigUpdateIn,
+    BridgeConfirmarItemIn,
+    BridgeFinalizarSyncIn,
     BridgeInboxPatchIn,
     BridgeJobCreateIn,
     BridgeJobPatchIn,
+    BridgeLivroOfertasIn,
+    BridgeSyncColecaoIn,
 )
-from services import backup, bridge as bridge_svc
+from services import backup, bridge as bridge_svc, bridge_myp
 
 router = APIRouter()
 
@@ -166,3 +170,73 @@ def listar_colecoes_bridge(jogo: str = Query("")):
             params,
         ).fetchall()
         return {"colecoes": [dict(r) for r in rows]}
+
+
+@router.post("/api/bridge/myp/sincronizar-colecao", dependencies=[Depends(exigir_token_bridge)])
+def sincronizar_colecao_bridge(body: BridgeSyncColecaoIn):
+    with database.get_conn() as conn:
+        return bridge_myp.sincronizar_colecao_myp_bridge(conn, body)
+
+
+@router.get("/api/bridge/myp/pendentes", dependencies=[Depends(exigir_token_bridge)])
+def obter_pendentes_bridge(
+    colecao_id: int | None = Query(default=None),
+    myp_idedicao: str = Query(""),
+    nome_slug: str = Query(""),
+    modo: str = Query("pendentes"),
+    criar_backup: bool = Query(True),
+):
+    with database.get_conn() as conn:
+        try:
+            return bridge_myp.obter_pendentes_myp_bridge(
+                conn,
+                colecao_id=colecao_id,
+                myp_idedicao=myp_idedicao,
+                nome_slug=nome_slug,
+                modo=modo,
+                criar_backup=criar_backup,
+            )
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+
+
+@router.post("/api/bridge/myp/confirmar-item", dependencies=[Depends(exigir_token_bridge)])
+def confirmar_item_bridge(body: BridgeConfirmarItemIn):
+    with database.get_conn() as conn:
+        return bridge_myp.confirmar_item_myp_bridge(conn, body)
+
+
+@router.post("/api/bridge/myp/finalizar-sync", dependencies=[Depends(exigir_token_bridge)])
+def finalizar_sync_bridge(body: BridgeFinalizarSyncIn):
+    with database.get_conn() as conn:
+        return bridge_myp.finalizar_sync_myp_bridge(conn, body)
+
+
+@router.get("/api/bridge/myp/fila-cotacao", dependencies=[Depends(exigir_token_bridge)])
+def obter_fila_cotacao_myp_bridge(
+    colecao_id: int | None = Query(default=None),
+    myp_idedicao: str = Query(""),
+    nome_slug: str = Query(""),
+    modo: str = Query("inteligente"),
+    min_preco_centavos: int = Query(200),
+):
+    with database.get_conn() as conn:
+        try:
+            return bridge_myp.obter_fila_cotacao_bridge(
+                conn,
+                colecao_id=colecao_id,
+                myp_idedicao=myp_idedicao,
+                nome_slug=nome_slug,
+                modo=modo,
+                min_preco_centavos=min_preco_centavos,
+            )
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
+
+
+@router.post("/api/bridge/myp/livro-ofertas", dependencies=[Depends(exigir_token_bridge)])
+def importar_livro_ofertas_myp_bridge(body: BridgeLivroOfertasIn):
+    with database.get_conn() as conn:
+        return bridge_myp.importar_livro_ofertas_bridge(conn, body)

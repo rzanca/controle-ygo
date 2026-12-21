@@ -176,3 +176,238 @@ def test_bridge_inbox_jobs_e_colecoes(client):
     r_cols = client.get("/api/bridge/colecoes", headers=_headers(token))
     assert r_cols.status_code == 200
     assert isinstance(r_cols.json()["colecoes"], list)
+
+
+def test_bridge_myp_sync_pendentes_confirmar_e_livro(client):
+    token = _obter_token(client)
+    hdr = _headers(token)
+
+    # 1. Sincronizar coleção nova via ponte
+    r_sync = client.post(
+        "/api/bridge/myp/sincronizar-colecao",
+        headers=hdr,
+        json={
+            "nome_slug": "Test_Bridge_Set",
+            "nome_exibicao": "Test Bridge Set",
+            "myp_idedicao": "999",
+            "myp_idmarca": "1",
+            "myp_url": "https://mypcards.com/yugioh/cadastro/multiplo?idedicao=999&idmarca=1",
+            "opcoes": {
+                "idiomas": ["Português", "Inglês"],
+                "qualidades": ["NM", "SP"],
+                "raridades": ["Common", "Ultra Rare"],
+                "status": ["Ativo"],
+            },
+            "catalogo": [
+                {
+                    "idproduto": "10001",
+                    "codigo": "TBS-EN001",
+                    "nome": "Dragão Teste",
+                    "qtd_mercado": 12,
+                    "min_preco": "10,00",
+                    "med_preco": "15,00",
+                    "idioma": "Inglês",
+                    "qualidade": "NM",
+                    "raridade": "Ultra Rare",
+                    "status": "Ativo",
+                }
+            ],
+        },
+    )
+    assert r_sync.status_code == 200
+    s1 = r_sync.json()
+    col_id = s1["colecao_id"]
+    assert s1["novas_cartas"] == 1
+    assert s1["opcoes_atualizadas"] is True
+    assert s1["diff_divergentes"] == 0
+    assert s1["inbox_id"] is None
+
+    # Confere metadados MYP salvos na coleção
+    r_col_list = client.get("/api/bridge/colecoes", headers=hdr)
+    col_info = next(c for c in r_col_list.json()["colecoes"] if c["id"] == col_id)
+    assert col_info["myp_idedicao"] == "999"
+    assert "idedicao=999" in col_info["myp_url"]
+
+    # Atualiza item local com qtd=2, preço=25,00 e marca como pendente
+    itens_res = client.get(f"/api/colecoes/{col_id}/itens").json()
+    item_id = itens_res["itens"][0]["id"]
+    cat_id = itens_res["itens"][0]["catalogo_id"]
+    r_upd = client.patch(f"/api/estoque/{item_id}", json={"quantidade": 2, "preco_venda_centavos": 2500})
+    assert r_upd.status_code == 200
+    assert r_upd.json()["sincronizado_myp"] == 0
+
+    # 2. Re-sync atualiza cotação sem sobrescrever qtd/preço local e gera ESTOQUE_DIFF na inbox
+    r_sync2 = client.post(
+        "/api/bridge/myp/sincronizar-colecao",
+        headers=hdr,
+        json={
+            "nome_slug": "Test_Bridge_Set",
+            "myp_idedicao": "999",
+            "catalogo": [
+                {
+                    "idproduto": "10001",
+                    "codigo": "TBS-EN001",
+                    "nome": "Dragão Teste",
+                    "qtd_mercado": 20,
+                    "min_preco": "12,00",
+                    "med_preco": "18,00",
+                }
+            ],
+            "estoque_cadastrado": [
+                {
+                    "idestoque": "EST-100",
+                    "idproduto": "10001",
+                    "codigo": "TBS-EN001",
+                    "nome": "Dragão Teste",
+                    "idioma": "Inglês",
+                    "qualidade": "NM",
+                    "raridade": "Ultra Rare",
+                    "status": "Ativo",
+                    "quantidade_cadastrada": "1",
+                    "preco_cadastrado": "22,00",
+                }
+            ],
+        },
+    )
+    assert r_sync2.status_code == 200
+    s2 = r_sync2.json()
+    assert s2["cotacoes_atualizadas"] == 1
+    assert s2["diff_divergentes"] >= 1
+    assert s2["inbox_id"] is not None
+
+    # Preço e quantidade locais permanecem intactos
+    it_apos = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"][0]
+    assert it_apos["quantidade"] == 2
+    assert it_apos["preco_venda_centavos"] == 2500
+    assert it_apos["min_preco_centavos"] == 1200
+
+    # 3. Cria 2ª variante com MESMO preço -> pendentes deve bloquear com 400
+    r_var = client.post(
+        "/api/estoque",
+        json={
+            "catalogo_id": cat_id,
+            "idioma": "Inglês",
+            "qualidade": "NM",
+            "raridade": "Ultra Rare",
+            "status": "Ativo",
+            "quantidade": 1,
+            "preco_venda_centavos": 2500,
+        },
+    )
+    assert r_var.status_code == 200
+    item_id_2 = r_var.json()["id"]
+
+    r_pend_colisao = client.get("/api/bridge/myp/pendentes?myp_idedicao=999", headers=hdr)
+    assert r_pend_colisao.status_code == 400
+
+    # Desempata preço da 2ª variante -> 1ª ATUALIZAR, 2ª CRIAR
+    r_upd2 = client.patch(f"/api/estoque/{item_id_2}", json={"preco_venda_centavos": 2501})
+    assert r_upd2.status_code == 200
+    r_pend = client.get("/api/bridge/myp/pendentes?myp_idedicao=999", headers=hdr)
+    assert r_pend.status_code == 200
+    p_data = r_pend.json()
+    assert p_data["total"] == 2
+    acoes = {it["item_id_local"]: it["acao"] for it in p_data["itens"]}
+    assert acoes[item_id] == "ATUALIZAR"
+    assert acoes[item_id_2] == "CRIAR"
+
+    # 4. Confirmar item linha a linha + proteção CONFLITO_ID_ESTOQUE
+    r_conf1 = client.post(
+        "/api/bridge/myp/confirmar-item",
+        headers=hdr,
+        json={
+            "colecao_id": col_id,
+            "item_id_local": item_id,
+            "idestoque_final": "EST-901",
+            "idproduto": "10001",
+            "codigo": "TBS-EN001",
+            "nome": "Dragão Teste",
+            "idioma": "Inglês",
+            "qualidade": "NM",
+            "raridade": "Ultra Rare",
+            "status": "Ativo",
+            "quantidade": 2,
+            "preco": "25,00",
+            "acao": "ATUALIZAR",
+            "sync_resultado": "OK",
+        },
+    )
+    assert r_conf1.status_code == 200
+    assert r_conf1.json()["ok"] is True
+    assert r_conf1.json()["idestoque_final"] == "EST-901"
+
+    r_conf2_conflito = client.post(
+        "/api/bridge/myp/confirmar-item",
+        headers=hdr,
+        json={
+            "colecao_id": col_id,
+            "item_id_local": item_id_2,
+            "idestoque_final": "EST-901",
+            "idproduto": "10001",
+            "codigo": "TBS-EN001",
+            "nome": "Dragão Teste",
+            "idioma": "Inglês",
+            "qualidade": "NM",
+            "raridade": "Ultra Rare",
+            "status": "Ativo",
+            "quantidade": 1,
+            "preco": "25,01",
+            "acao": "CRIAR",
+            "sync_resultado": "OK",
+        },
+    )
+    assert r_conf2_conflito.status_code == 200
+    assert r_conf2_conflito.json()["ok"] is False
+    assert r_conf2_conflito.json()["resultado_final"] == "CONFLITO_ID_ESTOQUE"
+
+    # 5. Finalizar sync grava em sync_logs
+    r_fin = client.post(
+        "/api/bridge/myp/finalizar-sync",
+        headers=hdr,
+        json={
+            "colecao_id": col_id,
+            "colecao_slug": "Test_Bridge_Set",
+            "detalhes": [
+                {"item_id_local": item_id, "resultado": "OK"},
+                {"item_id_local": item_id_2, "resultado": "CONFLITO_ID_ESTOQUE"},
+            ],
+        },
+    )
+    assert r_fin.status_code == 200
+    assert r_fin.json()["total_ok"] == 1
+    assert r_fin.json()["total_falhas"] == 1
+    logs = client.get("/api/sync-logs").json()
+    assert any(l["id"] == r_fin.json()["sync_log_id"] for l in logs)
+
+    # 6. Fila de cotação e livro de ofertas via ponte
+    r_fila = client.get("/api/bridge/myp/fila-cotacao?myp_idedicao=999", headers=hdr)
+    assert r_fila.status_code == 200
+    assert r_fila.json()["total"] == 1
+
+    r_livro = client.post(
+        "/api/bridge/myp/livro-ofertas",
+        headers=hdr,
+        json={
+            "myp_idedicao": "999",
+            "registros": [
+                {
+                    "idproduto": "10001",
+                    "codigo": "TBS-EN001",
+                    "nome": "Dragão Teste",
+                    "ofertas": [
+                        {
+                            "raridade": "Ultra Rare",
+                            "qualidade": "NM",
+                            "idioma": "Inglês",
+                            "quantidade": 2,
+                            "preco_centavos": 1800,
+                            "vendedor": "LojaAlpha",
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert r_livro.status_code == 200
+    assert r_livro.json()["ofertas_validas"] == 1
+    assert r_livro.json()["cartas_atualizadas"] == 1

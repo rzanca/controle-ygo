@@ -468,3 +468,47 @@ class BridgeJobPatchIn(BaseModel):
     indice_atual: Optional[int] = Field(default=None, ge=0)
     resultados: Optional[list[dict]] = None
     resultado_append: Optional[dict] = None
+
+
+class BridgeSyncColecaoIn(BaseModel):
+    colecao_id: Optional[int] = None
+    nome_slug: str
+    nome_exibicao: Optional[str] = None
+    jogo: Optional[str] = None
+    myp_idedicao: str = ""
+    myp_idmarca: str = ""
+    myp_url: str = ""
+    opcoes: Optional[dict] = None
+    catalogo: list[dict] = Field(default_factory=list)
+    estoque_cadastrado: list[dict] = Field(default_factory=list)
+
+
+class BridgeConfirmarItemIn(BaseModel):
+    item_id_local: Optional[int | str] = None
+    idestoque_final: str = ""
+    idproduto: str = ""
+    codigo: str = ""
+    nome: str = ""
+    idioma: str = ""
+    qualidade: str = ""
+    raridade: str = ""
+    status: str = ""
+    quantidade: int | str = 0
+    preco: str = ""
+    acao: str = ""
+    sync_resultado: str
+    detalhe: str = ""
+    colecao_id: Optional[int] = None
+
+
+class BridgeFinalizarSyncIn(BaseModel):
+    colecao_id: Optional[int] = None
+    colecao_slug: str = ""
+    detalhes: list[dict] = Field(default_factory=list)
+
+
+class BridgeLivroOfertasIn(BaseModel):
+    colecao_id: Optional[int] = None
+    myp_idedicao: str = ""
+    nome_slug: str = ""
+    registros: list[dict] = Field(default_factory=list)
