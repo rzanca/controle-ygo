@@ -56,3 +56,28 @@ Também é suportada a importação em lote via `POST /api/importar/lote` (`file
 ## 8. Suporte Multi-Jogo (`YGO` + `PKM`) (MYP v1.8 <-> App)
 - **Detecção automática de jogo:** `POST /api/importar/csv` e `POST /api/importar/lote` aceitam `jogo_manual` (`""` auto, `"YGO"` ou `"PKM"`). Sem seleção manual, códigos `pokemon_*` (ex.: `pokemon_pbl_001/084`) ou nome de arquivo com `pokemon`/`pkm` classificam a coleção como `PKM`; demais casos usam `YGO`.
 - **Campos MYP Pokémon:** o userscript `v1.8` detecta `idmarca=2` / `/pokemon/produto/` / `pokemon_` e lê `select[name="Estoque[idraridade]"], select[name="Estoque[idfoil]"]` mantendo o mesmo formato de CSV (`raridade` no CSV corresponde à **Versão** no Pokémon).
+
+## 9. Livro de Ofertas MYP & Fila de Cotação (MYP v2.0.0 <-> App)
+- **Fila de Cotação (App -> MYP):** `GET /api/colecoes/{colecao_id}/fila-cotacao?modo=inteligente&min_preco_centavos=200&formato=json|csv` (schema JSON `controle_ygo_fila_cotacao_v1` com `idproduto`, `codigo`, `nome`, `jogo`, `url`, `multi_raridade`, `qtd_estoque`, `raridades_alvo` e `meu_apelido_myp`).
+- **Livro de Ofertas CSV (MYP -> App):** `mypcards_<colecao>_livro_<YYYY-MM-DD>.csv`
+  - **Detecção:** cabeçalho contém `idproduto`, `vendedor`, `preco` (ou `idproduto`, `raridade`, `p1_preco`).
+  - **Colunas:** `idproduto;codigo;nome;raridade;qualidade;idioma;quantidade;preco;vendedor`
+  - **Regra:** ignora ofertas cujo `vendedor` coincide com `meu_apelido_myp`, agrupa por `(catalogo_id, raridade_norm, qualidade_grupo, idioma_grupo)` (e rollups `TODOS`), grava `p1/p2/p3/mediana_top3/mediana_top5` e preserva `ref_anterior_centavos` para detecção de spike.
+- **Livro de Ofertas JSON Clipboard (MYP -> App):** botão **Copiar Livro p/ Controle YGO** em `/yugioh/produto/<id>` ou `/pokemon/produto/<id>`, schema `"controle_ygo_livro_myp_v1"`, importado via `POST /api/importar/livro-ofertas-json`.
+
+## 10. Ponte Direta Local (`/api/bridge/*`, MYP v2.1.0 & Yugipedia v2.0.0)
+- **Autenticação:** endpoints externos exigem header `X-YGO-Bridge-Token` (comparação via `hmac.compare_digest`). Retorna `401` se ausente/inválido e `503` se a ponte estiver pausada em `app_config['bridge_config_v1']`.
+- **CORS restrito:** apenas `https://mypcards.com`, `https://www.mypcards.com`, `https://yugipedia.com`, `http://127.0.0.1:8000` e `http://localhost:8000` (`allow_credentials=False`, métodos `GET/POST/PUT/PATCH/OPTIONS`, headers `Content-Type` e `X-YGO-Bridge-Token`).
+- **Backup pré-mutação:** snapshots automáticos `backups/pre_bridge_estoque_ygo_<YYYY-MM-DD_HHMMSS>_<motivo>.db` (rotação independente mantendo os 10 mais recentes, sem tocar em `auto_*` nem `manual_*`).
+- **Endpoints de gestão local (UI `#modal-bridge`):** `GET /api/bridge/config?revelar=0|1`, `PUT /api/bridge/config`, `POST /api/bridge/config/rotacionar-token`, `GET /api/bridge/inbox`, `GET /api/bridge/inbox/{id}`, `PATCH /api/bridge/inbox/{id}`, `POST /api/bridge/inbox/{id}/vincular-colecao`.
+- **Jobs multi-coleção (local ou token):** `POST /api/bridge/jobs`, `GET /api/bridge/jobs/ativo`, `PATCH /api/bridge/jobs/{id}` (`ATUALIZAR_COTACOES`, `ATUALIZAR_LIVRO`, `CONFERIR_PEDIDOS`).
+- **Endpoints externos (`X-YGO-Bridge-Token`):**
+  - `GET /api/bridge/ping`, `GET /api/bridge/colecoes?jogo=`
+  - `POST /api/bridge/myp/sincronizar-colecao` (salva `myp_idedicao`/`myp_idmarca`/`myp_url`, atualiza cotações/opções e envia divergências de estoque para `bridge_inbox` como `ESTOQUE_DIFF`)
+  - `GET /api/bridge/myp/pendentes` (trava anti-colisão HTTP 400 + classificação `CRIAR`/`ATUALIZAR`/`ZERAR` via `services/myp_upload.py`)
+  - `POST /api/bridge/myp/confirmar-item` (persistência linha-a-linha com proteção `CONFLITO_ID_ESTOQUE`) e `POST /api/bridge/myp/finalizar-sync` (`sync_logs`)
+  - `GET /api/bridge/myp/fila-cotacao` e `POST /api/bridge/myp/livro-ofertas`
+  - `POST /api/bridge/yugipedia` (auto-match por URL/prefixo ou inbox pendente de vínculo)
+  - `POST /api/bridge/myp/pedido` (pedido novo vai para `bridge_inbox` sem baixar estoque; pedido existente atualiza `PAGO`/rastreio sem duplicar venda)
+  - `POST /api/bridge/myp/pedidos-status` (`NOVO_NO_MYP`, `NA_INBOX`, `AGUARDANDO_ENVIO_COM_RASTREIO`, `STATUS_PGTO_DIVERGENTE`, `SINCRONIZADO`)
+  - `GET /api/bridge/myp/pedido/{pedido_id}/rastreio` (preenchimento assistido no MYP, sem clique automático em submit)

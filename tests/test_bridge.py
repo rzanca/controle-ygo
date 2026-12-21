@@ -588,3 +588,45 @@ def test_bridge_yugipedia_pedidos_status_e_rastreio(client):
     r_ras_no = client.get("/api/bridge/myp/pedido/000000/rastreio", headers=hdr)
     assert r_ras_no.status_code == 200
     assert r_ras_no.json()["encontrado"] is False
+
+
+def test_bridge_userscripts_contratos_e_invariante_offline(client):
+    import re
+
+    root = Path(__file__).resolve().parent.parent
+    myp_src = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
+    yugi_src = (root / "userscripts" / "yugipedia_export.user.js").read_text(encoding="utf-8")
+
+    # MYP v2.1.0
+    assert re.search(r"@version\s+2\.1\.0", myp_src)
+    assert re.search(r"@grant\s+GM_xmlhttpRequest", myp_src)
+    assert re.search(r"@connect\s+127\.0\.0\.1", myp_src)
+    assert "X-YGO-Bridge-Token" in myp_src
+    for endpoint in (
+        "/api/bridge/myp/sincronizar-colecao",
+        "/api/bridge/myp/pendentes",
+        "/api/bridge/myp/confirmar-item",
+        "/api/bridge/myp/pedido",
+        "/api/bridge/myp/pedidos-status",
+        "/api/bridge/myp/livro-ofertas",
+    ):
+        assert endpoint in myp_src, f"Endpoint ausente no MYP userscript: {endpoint}"
+    assert "cf-challenge" in myp_src
+    assert "429" in myp_src
+
+    # Rastreio não pode disparar submit automático
+    idx_ras = myp_src.index("async function consultarRastreioPedidoBridge")
+    bloco_ras = myp_src[idx_ras : idx_ras + 2600]
+    assert ".submit(" not in bloco_ras
+
+    # Yugipedia v2.0.0
+    assert re.search(r"@version\s+2\.0\.0", yugi_src)
+    assert re.search(r"@grant\s+GM_xmlhttpRequest", yugi_src)
+    assert re.search(r"@connect\s+127\.0\.0\.1", yugi_src)
+    assert "/api/bridge/yugipedia" in yugi_src
+
+    # Invariante offline estrito nos ativos web do app
+    for rota in ("/", "/static/styles.css", "/static/js/estoque_grid.js", "/static/js/bridge.js"):
+        resp = client.get(rota)
+        assert resp.status_code == 200
+        assert "http://" not in resp.text and "https://" not in resp.text
