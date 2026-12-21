@@ -41,6 +41,7 @@ export const state = {
   radarResumo: null,
   radarSelecionados: new Set(),
   reservaEmConversaoId: null,
+  melhorEnvioSelecionadoPdv: null,
   arquivosImportacao: [],
 };
 

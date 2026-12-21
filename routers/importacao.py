@@ -43,6 +43,119 @@ def _garantir_colecao(conn, slug: str, nome_exibicao: str | None = None, jogo: s
     return cur.lastrowid
 
 
+def aplicar_resultado_sync_item(conn, reg: dict, col_id_forcado: int | None, agora: str) -> dict:
+    resultado = (reg.get("sync_resultado") or "").strip().upper()
+    item_id_str = str(reg.get("item_id_local") or "").strip()
+    id_est_final = str(reg.get("idestoque_final") or reg.get("idestoque") or "").strip()
+    id_prod = str(reg.get("idproduto") or "").strip()
+    acao = str(reg.get("acao") or "").strip().upper()
+    qtd = database.parse_int(reg.get("quantidade"), 0)
+
+    item_row = None
+    if item_id_str.isdigit():
+        item_row = conn.execute(
+            """
+            SELECT e.*, cat.colecao_id, c.nome_slug
+            FROM estoque_itens e
+            JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+            JOIN colecoes c ON c.id = cat.colecao_id
+            WHERE e.id = ?
+            """,
+            (int(item_id_str),),
+        ).fetchone()
+
+    if not item_row and col_id_forcado and id_prod:
+        item_row = conn.execute(
+            """
+            SELECT e.*, cat.colecao_id, c.nome_slug
+            FROM estoque_itens e
+            JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
+            JOIN colecoes c ON c.id = cat.colecao_id
+            WHERE cat.colecao_id = ? AND cat.idproduto = ?
+              AND LOWER(e.idioma) = LOWER(?) AND LOWER(e.qualidade) = LOWER(?) AND LOWER(e.raridade) = LOWER(?)
+            LIMIT 1
+            """,
+            (col_id_forcado, id_prod, reg.get("idioma", ""), reg.get("qualidade", ""), reg.get("raridade", "")),
+        ).fetchone()
+
+    eh_sucesso = resultado in ("OK", "IGNORADA_JA_ZERADA")
+    resultado_log = resultado
+    detalhe_log = reg.get("detalhe", "")
+    delta_ok = 0
+    delta_falhas = 0
+    delta_pendentes = 0
+    novo_id_est_final = id_est_final
+
+    if eh_sucesso:
+        if item_row:
+            eh_zero = (acao == "ZERAR") or (qtd == 0)
+            novo_id_est = "" if eh_zero else (id_est_final or item_row["idestoque_myp"] or "")
+            novo_id_est_final = novo_id_est
+            conflito = None
+            if not eh_zero and novo_id_est:
+                conflito = conn.execute(
+                    "SELECT id FROM estoque_itens WHERE idestoque_myp = ? AND id != ? LIMIT 1",
+                    (novo_id_est, item_row["id"]),
+                ).fetchone()
+            if conflito:
+                delta_falhas = 1
+                resultado_log = "CONFLITO_ID_ESTOQUE"
+                detalhe_log = f"idestoque já pertence ao item local #{conflito['id']} — não sobrescrito"
+                conn.execute(
+                    "UPDATE estoque_itens SET sincronizado_myp = 0, atualizado_em = ? WHERE id = ?",
+                    (agora, item_row["id"]),
+                )
+            else:
+                delta_ok = 1
+                conn.execute(
+                    """
+                    UPDATE estoque_itens
+                    SET sincronizado_myp = 1,
+                        ja_no_myp = ?,
+                        idestoque_myp = ?,
+                        atualizado_em = ?
+                    WHERE id = ?
+                    """,
+                    (0 if eh_zero else 1, novo_id_est, agora, item_row["id"]),
+                )
+        else:
+            delta_ok = 1
+    else:
+        if resultado == "FALHA_SALVAMENTO":
+            delta_falhas = 1
+        else:
+            delta_pendentes = 1
+        if item_row:
+            conn.execute(
+                "UPDATE estoque_itens SET sincronizado_myp = 0, atualizado_em = ? WHERE id = ?",
+                (agora, item_row["id"]),
+            )
+
+    detalhe_item = {
+        "item_id_local": item_row["id"] if item_row else item_id_str,
+        "codigo": reg.get("codigo", ""),
+        "nome": reg.get("nome", ""),
+        "variante": " / ".join(filter(None, [reg.get("idioma", ""), reg.get("qualidade", ""), reg.get("raridade", "")])),
+        "quantidade": qtd,
+        "preco": reg.get("preco", ""),
+        "resultado": resultado_log,
+        "detalhe": detalhe_log,
+    }
+    return {
+        "ok": delta_ok > 0,
+        "delta_ok": delta_ok,
+        "delta_falhas": delta_falhas,
+        "delta_pendentes": delta_pendentes,
+        "resultado_final": resultado_log,
+        "item_id_local": detalhe_item["item_id_local"],
+        "idestoque_final": novo_id_est_final,
+        "detalhe": detalhe_log,
+        "colecao_id": item_row["colecao_id"] if item_row else None,
+        "colecao_slug": item_row["nome_slug"] if item_row else None,
+        "detalhe_item": detalhe_item,
+    }
+
+
 def _processar_sync_log(registros: list[dict], col_id_forcado: int | None, slug: str) -> dict:
     agora = agora_iso()
     total_ok = 0
@@ -59,104 +172,14 @@ def _processar_sync_log(registros: list[dict], col_id_forcado: int | None, slug:
                 col_slug_detectada = rc["nome_slug"]
 
         for reg in registros:
-            resultado = (reg.get("sync_resultado") or "").strip().upper()
-            item_id_str = (reg.get("item_id_local") or "").strip()
-            id_est_final = (reg.get("idestoque_final") or reg.get("idestoque") or "").strip()
-            id_prod = (reg.get("idproduto") or "").strip()
-            acao = (reg.get("acao") or "").strip().upper()
-            qtd = database.parse_int(reg.get("quantidade"), 0)
-
-            item_row = None
-            if item_id_str.isdigit():
-                item_row = conn.execute(
-                    """
-                    SELECT e.*, cat.colecao_id, c.nome_slug
-                    FROM estoque_itens e
-                    JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
-                    JOIN colecoes c ON c.id = cat.colecao_id
-                    WHERE e.id = ?
-                    """,
-                    (int(item_id_str),),
-                ).fetchone()
-
-            if not item_row and col_id_detectada and id_prod:
-                item_row = conn.execute(
-                    """
-                    SELECT e.*, cat.colecao_id, c.nome_slug
-                    FROM estoque_itens e
-                    JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
-                    JOIN colecoes c ON c.id = cat.colecao_id
-                    WHERE cat.colecao_id = ? AND cat.idproduto = ?
-                      AND LOWER(e.idioma) = LOWER(?) AND LOWER(e.qualidade) = LOWER(?) AND LOWER(e.raridade) = LOWER(?)
-                    LIMIT 1
-                    """,
-                    (col_id_detectada, id_prod, reg.get("idioma", ""), reg.get("qualidade", ""), reg.get("raridade", "")),
-                ).fetchone()
-
-            if item_row and not col_id_detectada:
-                col_id_detectada = item_row["colecao_id"]
-                col_slug_detectada = item_row["nome_slug"]
-
-            eh_sucesso = resultado in ("OK", "IGNORADA_JA_ZERADA")
-            resultado_log = resultado
-            detalhe_log = reg.get("detalhe", "")
-
-            if eh_sucesso:
-                if item_row:
-                    eh_zero = (acao == "ZERAR") or (qtd == 0)
-                    novo_id_est = "" if eh_zero else (id_est_final or item_row["idestoque_myp"] or "")
-                    conflito = None
-                    if not eh_zero and novo_id_est:
-                        conflito = conn.execute(
-                            "SELECT id FROM estoque_itens WHERE idestoque_myp = ? AND id != ? LIMIT 1",
-                            (novo_id_est, item_row["id"]),
-                        ).fetchone()
-                    if conflito:
-                        total_falhas += 1
-                        resultado_log = "CONFLITO_ID_ESTOQUE"
-                        detalhe_log = f"idestoque já pertence ao item local #{conflito['id']} — não sobrescrito"
-                        conn.execute(
-                            "UPDATE estoque_itens SET sincronizado_myp = 0, atualizado_em = ? WHERE id = ?",
-                            (agora, item_row["id"]),
-                        )
-                    else:
-                        total_ok += 1
-                        conn.execute(
-                            """
-                            UPDATE estoque_itens
-                            SET sincronizado_myp = 1,
-                                ja_no_myp = ?,
-                                idestoque_myp = ?,
-                                atualizado_em = ?
-                            WHERE id = ?
-                            """,
-                            (0 if eh_zero else 1, novo_id_est, agora, item_row["id"]),
-                        )
-                else:
-                    total_ok += 1
-            else:
-                if resultado == "FALHA_SALVAMENTO":
-                    total_falhas += 1
-                else:
-                    total_pendentes += 1
-                if item_row:
-                    conn.execute(
-                        "UPDATE estoque_itens SET sincronizado_myp = 0, atualizado_em = ? WHERE id = ?",
-                        (agora, item_row["id"]),
-                    )
-
-            detalhes.append(
-                {
-                    "item_id_local": item_row["id"] if item_row else item_id_str,
-                    "codigo": reg.get("codigo", ""),
-                    "nome": reg.get("nome", ""),
-                    "variante": " / ".join(filter(None, [reg.get("idioma", ""), reg.get("qualidade", ""), reg.get("raridade", "")])),
-                    "quantidade": qtd,
-                    "preco": reg.get("preco", ""),
-                    "resultado": resultado_log,
-                    "detalhe": detalhe_log,
-                }
-            )
+            res_it = aplicar_resultado_sync_item(conn, reg, col_id_detectada, agora)
+            if not col_id_detectada and res_it.get("colecao_id"):
+                col_id_detectada = res_it["colecao_id"]
+                col_slug_detectada = res_it["colecao_slug"] or col_slug_detectada
+            total_ok += res_it["delta_ok"]
+            total_falhas += res_it["delta_falhas"]
+            total_pendentes += res_it["delta_pendentes"]
+            detalhes.append(res_it["detalhe_item"])
 
         conn.execute(
             """
@@ -184,6 +207,7 @@ _PRIORIDADE_LOTE = {
     "YUGIPEDIA": 3,
     "ESTOQUE": 4,
     "SYNC_LOG": 5,
+    "LIVRO_OFERTAS": 6,
 }
 
 
@@ -191,6 +215,8 @@ def _classificar_csv(headers: list[str]) -> str:
     hset = set(headers)
     if "sync_resultado" in hset:
         return "SYNC_LOG"
+    if {"idproduto", "vendedor", "preco"}.issubset(hset) or {"idproduto", "raridade", "p1_preco"}.issubset(hset):
+        return "LIVRO_OFERTAS"
     if "yugipedia_card_number" in hset or {"card number", "rarity"}.issubset(hset):
         return "YUGIPEDIA"
     if {"idiomas", "qualidades", "raridades"}.issubset(hset):
@@ -226,6 +252,18 @@ def _processar_csv_unico(
 
     if tipo == "SYNC_LOG":
         return _processar_sync_log(registros, col_id_forcado, slug)
+
+    if tipo == "LIVRO_OFERTAS":
+        from services.livro_ofertas import importar_livro_ofertas_registros
+        with database.get_conn() as conn:
+            col_id_alvo = col_id_forcado
+            if not col_id_alvo:
+                row_col = conn.execute("SELECT id FROM colecoes WHERE nome_slug = ?", (slug,)).fetchone()
+                if row_col:
+                    col_id_alvo = int(row_col["id"])
+            res = importar_livro_ofertas_registros(conn, registros, colecao_id_forcado=col_id_alvo)
+            res["colecao_slug"] = slug
+            return res
 
     if tipo == "YUGIPEDIA":
         with database.get_conn() as conn:

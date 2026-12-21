@@ -41,9 +41,12 @@ export function renderizarTabelaRadar() {
   if (resumoEl && r) {
     resumoEl.innerHTML = `
       <span>Analisados: <strong>${r.total_analisados}</strong></span>
-      <span>Abaixo (Risco prejuízo): <strong style="color:#f87171;">${r.qtd_abaixo}</strong></span>
-      <span>Acima (Risco encalhe): <strong style="color:#fbbf24;">${r.qtd_acima}</strong></span>
-      <span>Defasagem acumulada abaixo: <strong style="color:#f87171;">${fmtBRL(r.diferenca_potencial_centavos)}</strong></span>
+      <span>Com Livro: <strong style="color:#38bdf8;">${r.qtd_com_livro || 0}</strong></span>
+      <span>Abaixo (Prejuízo): <strong style="color:#f87171;">${r.qtd_abaixo}</strong></span>
+      <span>Spike (+30%): <strong style="color:#f87171;">${r.qtd_spike || 0}</strong></span>
+      <span>Acima (Encalhe): <strong style="color:#fbbf24;">${r.qtd_acima}</strong></span>
+      <span>Baixa liq.: <strong style="color:#fbbf24;">${r.qtd_baixa_liquidez || 0}</strong></span>
+      <span>Defasagem abaixo: <strong style="color:#f87171;">${fmtBRL(r.diferenca_potencial_centavos)}</strong></span>
     `;
   }
 
@@ -58,14 +61,19 @@ export function renderizarTabelaRadar() {
   tbody.innerHTML = visiveis.map(i => {
     const checked = state.radarSelecionados.has(i.id) ? 'checked' : '';
     const isAbaixo = i.alerta === 'ABAIXO';
+    const isSpike = i.alerta === 'SPIKE';
     const alertaBadge = isAbaixo
       ? '<span class="badge b-red">ABAIXO</span>'
-      : '<span class="badge b-amber">ACIMA</span>';
+      : (isSpike ? '<span class="badge b-red">SPIKE</span>' : '<span class="badge b-amber">ACIMA</span>');
     const diffStr = `${i.diff_pct > 0 ? '+' : ''}${Number(i.diff_pct).toFixed(1)}%`;
     const pend = i.sincronizado_myp === 0 && (i.quantidade > 0 || i.ja_no_myp === 1);
     const syncBadge = pend
       ? '<span class="badge b-amber">Pend.</span>'
       : (i.ja_no_myp ? '<span class="badge b-green">OK</span>' : '<span class="muted">—</span>');
+    const fonteCor = i.fonte_ref === 'LIVRO' ? '#38bdf8' : '#94a3b8';
+    const refVal = i.ref_centavos || i.min_preco_centavos;
+    const liqTag = i.baixa_liquidez ? ' <span class="badge b-amber" title="Poucas ofertas no livro">Baixa Liq.</span>' : '';
+    const spikeTag = (i.spike_pct !== null && i.spike_pct !== undefined && i.spike_pct >= 30) ? ` <span class="badge b-red">+${i.spike_pct}%</span>` : '';
 
     const ligaBtn = (i.colecao_jogo || 'YGO') !== 'PKM'
       ? ` <button type="button" class="btn btn-ghost btn-sm" title="Consultar preço na LigaYugioh" data-nome="${esc(i.nome)}" data-cod="${esc(i.codigo)}" onclick="abrirConsultaLigaYugioh(this.dataset.nome, this.dataset.cod)">Liga</button>`
@@ -75,15 +83,15 @@ export function renderizarTabelaRadar() {
       <td style="text-align:center;"><input type="checkbox" ${checked} onchange="alternarSelecaoRadar(${i.id}, this.checked)" /></td>
       <td class="nowrap"><code title="${esc(i.codigo)}">${esc(codigoCurto(i.codigo))}</code></td>
       <td class="carta-col">
-        <div><strong>${esc(i.nome)}</strong> <span class="badge" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;">${esc(i.colecao_nome)}</span></div>
+        <div><strong>${esc(i.nome)}</strong> <span class="badge" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;">${esc(i.colecao_nome)}</span>${liqTag}${spikeTag}</div>
         <div class="muted" style="font-size:11px;">${esc(i.variante)}</div>
       </td>
       <td class="muted">${esc(i.observacao || '—')}</td>
       <td style="text-align:center;"><strong>${i.quantidade}</strong></td>
-      <td class="num muted">${fmtBRL(i.min_preco_centavos)}</td>
+      <td class="num muted"><div>${fmtBRL(refVal)}</div><div style="font-size:10px;color:${fonteCor};">${esc(i.fonte_label || 'Cat. Mín')}</div></td>
       <td class="num muted">${fmtBRL(i.med_preco_centavos)}</td>
       <td class="num"><input type="text" value="${fmtNumInput(i.preco_venda_centavos)}" style="width:74px;text-align:right;font-weight:700;" onchange="salvarPrecoRadar(${i.id}, this.value)" /></td>
-      <td class="num" style="font-weight:700;color:${isAbaixo ? '#f87171' : '#fbbf24'};">${diffStr}</td>
+      <td class="num" style="font-weight:700;color:${isAbaixo || isSpike ? '#f87171' : '#fbbf24'};">${diffStr}</td>
       <td>${alertaBadge}</td>
       <td class="nowrap">${syncBadge}${ligaBtn}</td>
     </tr>`;

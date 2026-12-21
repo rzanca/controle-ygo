@@ -309,10 +309,14 @@ def resumo_badges():
             """,
             (hoje,),
         ).fetchone()
+        bridge_pendentes = conn.execute(
+            "SELECT COUNT(*) FROM bridge_inbox WHERE status = 'PENDENTE'"
+        ).fetchone()[0]
         return {
             "pendentes_myp": est["pendentes_myp"],
             "sem_preco": est["sem_preco"],
             "vendas_pendentes": vendas_pendentes,
             "reservas_ativas": res_row["reservas_ativas"],
             "reservas_vencidas": res_row["reservas_vencidas"],
+            "bridge_inbox_pendentes": bridge_pendentes,
         }

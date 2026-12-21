@@ -1,8 +1,8 @@
 # HANDOFF — Controle YGO + MYP
 
-- **Data:** 2026-12-17
+- **Data:** 2026-12-21
 - **Estado:** V1.5 operacional em produção local (`http://127.0.0.1:8000`) com banco real `estoque_ygo.db`.
-- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v1.9.1) e `userscripts/yugipedia_export.user.js` (v1.1).
+- **Userscripts ativos:** `userscripts/myp_assistido.user.js` (v2.1.0) e `userscripts/yugipedia_export.user.js` (v2.0.0).
 
 ## O que já está pronto e validado
 - Importação MYP (Catálogo, Opções, Estoque com match em 4 níveis e Log de Confirmação).
@@ -37,6 +37,9 @@
 - **YGO-23A concluída:** Cadastro completo de cliente (`cpf`, `email`, endereço) + integração API Melhor Envio v2 em `services/melhor_envio.py` (stdlib `urllib.request`) e `routers/envios.py` (config com token mascarado, cotação, carrinho com Declaração de Conteúdo `non_commercial: True` e rastreio manual/ME) + UI em `static/js/envios.js` (63 testes passando).
 - **YGO-24 concluída:** Atalho assistido de consulta de preço na LigaYugioh em `static/js/liga_ygo.js` (`extrairNomeBuscaLiga`, `abrirConsultaLigaYugioh`) integrado ao Estoque (`estoque_grid.js` via delegação) e Radar de Preços (`radar_precos.js`) preservando 100% do invariante offline (64 testes passando).
 - **YGO-23B concluída:** Variantes duais com desempate `+R$ 0,01` (`desempatar_precos_irmas`), `POST /api/estoque/mesclar-duplicadas`, trava de colisão e `acao=CRIAR` em `exportar-myp`, proteção `CONFLITO_ID_ESTOQUE` no log de sync, modal `+Var` anti-colisão, desempate por preço em `myp_diff.py`/`pedido_myp.py`, gravação de endereço/CPF/rastreio em `POST /api/vendas`, e `userscripts/myp_assistido.user.js` v1.9.1.
+- **YGO-25 concluída:** Precificação Inteligente v2 + Livro de Ofertas MYP (`catalogo_livro_ofertas`, `services/livro_ofertas.py`, `routers/precificacao.py`, `static/js/precificacao.js`, `myp_assistido.user.js` v2.0.2 com HTML real de `#produto-listas` e paginação inteligente por `raridades_alvo`) com proteção multi-raridade/premium/manuais/queda máxima, tiers, líquido estimado, Dry-Run + Undo, fila assistida, JSON clipboard, Radar com livro/liquidez/spike e `docs/CONTRATOS_CSV.md` seção 9.
+- **Melhor Envio no PDV & edição de frete:** Cotação direto em `Nova Venda` (`#v-me-cep`, preenchimento automático de `Frete Pago` e envio opcional ao carrinho ME ao finalizar), edição de `frete_custo_real_centavos`/`custo_embalagem_centavos` com recálculo de líquido em `PATCH /api/vendas/{id}`, backfill de endereço vazio em clientes existentes, omissão de `email`/`phone` vazios e `company_document` p/ CNPJ no payload do carrinho ME (80 testes passando).
+- **Fase 6 concluída (`YGO-26`..`YGO-29`):** Ponte Direta Violentmonkey ↔ FastAPI com token `X-YGO-Bridge-Token`, CORS restrito, backup pré-mutação (`pre_bridge_estoque_ygo_*`), `bridge_inbox`, `bridge_jobs`, upload linha-a-linha, Yugipedia direta, pedidos/status/rastreio, modal `#modal-bridge` offline e userscripts `myp_assistido.user.js` v2.1.0 + `yugipedia_export.user.js` v2.0.0 (87 testes passando; ver `docs/RELATORIO_FASE6_BRIDGE.md`).
 - **Documentação:** `README.md` criado na raiz com stack, estrutura, funcionalidades, execução e testes.
 
 ## Estado da Fase 2

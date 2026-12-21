@@ -45,3 +45,10 @@
 - [x] **YGO-23A:** Cadastro completo de cliente (local) + integração API Melhor Envio v2 (cotação, carrinho com Declaração de Conteúdo e rastreio).
 - [x] **YGO-23B:** Captura automática de endereço/CPF no HTML real de `/pedido/<id>` do MYP (`#comprador-box`) no `userscripts/myp_assistido.user.js`.
 - [x] **YGO-24:** Apoio rápido de preço na LigaYugioh para Hits (atalho assistido sem scraping backend, preparando terreno para futuro canal com CNPJ).
+- [x] **YGO-25:** Precificação Inteligente v2 + Coletor de Livro de Ofertas MYP (`catalogo_livro_ofertas`, travas multi-raridade/premium/manuais/queda máxima, tiers, Dry-Run + Undo, Radar com livro/liquidez/spike e `myp_assistido.user.js` v2.0.0).
+
+## Fase 6 — Ponte Direta (Violentmonkey ↔ FastAPI)
+- [x] **YGO-26:** Fundação de segurança da ponte (`X-YGO-Bridge-Token`, CORS restrito, backup pré-mutação `pre_bridge_estoque_ygo_*`, `bridge_inbox`, `bridge_jobs`).
+- [x] **YGO-27:** Endpoints MYP diretos (sincronizar coleção, pendentes linha-a-linha com `CONFLITO_ID_ESTOQUE`, fila de cotação e livro de ofertas).
+- [x] **YGO-28:** Ponte direta Yugipedia (auto-detecção + vínculo manual), pedidos MYP (inbox/update), conferência de status e retorno de rastreio.
+- [x] **YGO-29:** Interface web `#modal-bridge` (`static/js/bridge.js`, badge global, inbox acionável, fila multi-coleção) e userscripts `myp_assistido.user.js` v2.1.0 + `yugipedia_export.user.js` v2.0.0.

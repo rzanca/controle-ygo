@@ -88,6 +88,12 @@ export async function atualizarBadgesGlobais() {
       bRes.textContent = ativas;
       bRes.className = `nav-badge ${(r.reservas_vencidas || 0) > 0 ? 'b-red' : 'b-amber'}`;
     }
+    const bBridge = document.getElementById('nav-badge-bridge');
+    if (bBridge) {
+      const bPend = r.bridge_inbox_pendentes || 0;
+      bBridge.style.display = bPend > 0 ? 'inline-block' : 'none';
+      bBridge.textContent = bPend;
+    }
   } catch {}
 }
 

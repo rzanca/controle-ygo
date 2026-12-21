@@ -455,6 +455,7 @@ def test_pastas_filtro_mes_financeiro_e_resumo_badges(client):
         "vendas_pendentes": 1,
         "reservas_ativas": 0,
         "reservas_vencidas": 0,
+        "bridge_inbox_pendentes": 0,
     }
 
     # Filtro ?mes=YYYY-MM em compras e despesas

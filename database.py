@@ -25,7 +25,11 @@ def init_db() -> None:
                 nome_exibicao TEXT NOT NULL,
                 jogo TEXT NOT NULL DEFAULT 'YGO',
                 opcoes_json TEXT DEFAULT '{}',
-                ultima_cotacao_em TEXT
+                ultima_cotacao_em TEXT,
+                myp_idedicao TEXT DEFAULT '',
+                myp_idmarca TEXT DEFAULT '',
+                myp_url TEXT DEFAULT '',
+                yugipedia_url TEXT DEFAULT ''
             );
             
             CREATE TABLE IF NOT EXISTS sync_logs (
@@ -185,7 +189,53 @@ def init_db() -> None:
                 atualizado_em TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS catalogo_livro_ofertas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                catalogo_id INTEGER NOT NULL REFERENCES catalogo_cartas(id) ON DELETE CASCADE,
+                raridade_norm TEXT NOT NULL DEFAULT '',
+                raridade_exibicao TEXT NOT NULL DEFAULT '',
+                qualidade_grupo TEXT NOT NULL DEFAULT 'NM',
+                idioma_grupo TEXT NOT NULL DEFAULT 'TODOS',
+                qtd_ofertas INTEGER NOT NULL DEFAULT 0,
+                qtd_unidades INTEGER NOT NULL DEFAULT 0,
+                p1_centavos INTEGER,
+                p2_centavos INTEGER,
+                p3_centavos INTEGER,
+                mediana_top3_centavos INTEGER,
+                mediana_top5_centavos INTEGER,
+                ref_anterior_centavos INTEGER,
+                atualizado_em TEXT NOT NULL,
+                UNIQUE(catalogo_id, raridade_norm, qualidade_grupo, idioma_grupo)
+            );
+
+            CREATE TABLE IF NOT EXISTS bridge_inbox (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tipo TEXT NOT NULL,
+                colecao_id INTEGER REFERENCES colecoes(id) ON DELETE SET NULL,
+                referencia_externa TEXT DEFAULT '',
+                titulo TEXT NOT NULL,
+                resumo_json TEXT DEFAULT '{}',
+                payload_json TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDENTE',
+                criado_em TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS bridge_jobs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tipo TEXT NOT NULL,
+                modo TEXT NOT NULL DEFAULT 'FETCH_LEITURA',
+                status TEXT NOT NULL DEFAULT 'ATIVO',
+                itens_json TEXT NOT NULL DEFAULT '[]',
+                indice_atual INTEGER NOT NULL DEFAULT 0,
+                resultados_json TEXT NOT NULL DEFAULT '[]',
+                criado_em TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_catalogo_colecao ON catalogo_cartas(colecao_id);
+            CREATE INDEX IF NOT EXISTS idx_bridge_inbox_status ON bridge_inbox(status, id);
+            CREATE INDEX IF NOT EXISTS idx_bridge_jobs_status ON bridge_jobs(status, id);
+            CREATE INDEX IF NOT EXISTS idx_livro_catalogo ON catalogo_livro_ofertas(catalogo_id);
             CREATE INDEX IF NOT EXISTS idx_estoque_catalogo ON estoque_itens(catalogo_id);
             CREATE INDEX IF NOT EXISTS idx_vendas_data ON vendas(data);
             CREATE INDEX IF NOT EXISTS idx_compras_data ON compras_lotes(data);
@@ -201,6 +251,9 @@ def init_db() -> None:
         cols_col = {r["name"] for r in conn.execute("PRAGMA table_info(colecoes)").fetchall()}
         if "jogo" not in cols_col:
             conn.execute("ALTER TABLE colecoes ADD COLUMN jogo TEXT NOT NULL DEFAULT 'YGO'")
+        for col_bridge in ("myp_idedicao", "myp_idmarca", "myp_url", "yugipedia_url"):
+            if col_bridge not in cols_col:
+                conn.execute(f"ALTER TABLE colecoes ADD COLUMN {col_bridge} TEXT DEFAULT ''")
         conn.execute("UPDATE colecoes SET jogo = 'YGO' WHERE jogo IS NULL OR TRIM(jogo) = ''")
 
         cols_compras = {r["name"] for r in conn.execute("PRAGMA table_info(compras_lotes)").fetchall()}

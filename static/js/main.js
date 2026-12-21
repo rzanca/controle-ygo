@@ -1,5 +1,19 @@
 import { atualizarBadgesGlobais } from './api.js';
 import {
+  abortarJobBridge,
+  abrirItemInboxBridge,
+  abrirModalBridge,
+  alternarPausaJobBridge,
+  carregarPainelBridge,
+  criarJobBridge,
+  descartarInboxBridge,
+  fecharModalBridge,
+  mostrarCopiarTokenBridge,
+  rotacionarTokenBridge,
+  salvarConfigBridge,
+  vincularEAbrirYugiInbox,
+} from './bridge.js';
+import {
   abrirModalCliente,
   carregarClientes,
   excluirCliente,
@@ -98,6 +112,21 @@ import {
   salvarPrecoRadar,
 } from './radar_precos.js';
 import {
+  abrirModalConfigPrecificacao,
+  abrirModalImportarLivroMyp,
+  abrirPreviewPrecificacaoLote,
+  alternarItemPreviewPrec,
+  confirmarPrecificacaoLotePreview,
+  exportarFilaCotacao,
+  fecharModalConfigPrecificacao,
+  fecharModalImportarLivroMyp,
+  fecharModalPreviewPrec,
+  importarLivroMypJson,
+  lerClipboardLivroMyp,
+  marcarTodosPreviewPrec,
+  salvarConfigPrecificacao,
+} from './precificacao.js';
+import {
   adicionarItemCompraUI,
   aoAlternarGraficosFinanceiro,
   atualizarItemCompraUI,
@@ -149,12 +178,17 @@ import {
 import { abrirConsultaLigaYugioh } from './liga_ygo.js';
 import {
   abrirModalMelhorEnvioConfig,
+  aplicarCotacaoMelhorEnvioPdv,
+  aplicarFreteCotacaoVenda,
   atualizarRastreioMelhorEnvio,
+  cotarMelhorEnvioPdv,
   cotarMelhorEnvioVenda,
   enviarCarrinhoMelhorEnvio,
   fecharModalMelhorEnvioConfig,
+  limparCotacaoMelhorEnvioPdv,
   renderizarBoxEnvioVenda,
   salvarConfigMelhorEnvio,
+  salvarFreteVenda,
   salvarRastreioManualVenda,
 } from './envios.js';
 import {
@@ -232,6 +266,18 @@ export function abrirTab(nome, btn) {
 
 Object.assign(window, {
   abrirTab,
+  abrirModalBridge,
+  fecharModalBridge,
+  carregarPainelBridge,
+  salvarConfigBridge,
+  mostrarCopiarTokenBridge,
+  rotacionarTokenBridge,
+  abrirItemInboxBridge,
+  vincularEAbrirYugiInbox,
+  descartarInboxBridge,
+  criarJobBridge,
+  alternarPausaJobBridge,
+  abortarJobBridge,
   abrirDestinoAlertaDashboard,
   aoAlternarGraficosDashboard,
   carregarDashboard,
@@ -339,8 +385,13 @@ Object.assign(window, {
   abrirConsultaLigaYugioh,
   salvarConfigMelhorEnvio,
   renderizarBoxEnvioVenda,
+  salvarFreteVenda,
   salvarRastreioManualVenda,
+  cotarMelhorEnvioPdv,
+  aplicarCotacaoMelhorEnvioPdv,
+  limparCotacaoMelhorEnvioPdv,
   cotarMelhorEnvioVenda,
+  aplicarFreteCotacaoVenda,
   enviarCarrinhoMelhorEnvio,
   atualizarRastreioMelhorEnvio,
   abrirModalPicking,
@@ -402,6 +453,19 @@ Object.assign(window, {
   excluirCompra,
   salvarDespesa,
   excluirDespesa,
+  abrirModalConfigPrecificacao,
+  abrirModalImportarLivroMyp,
+  abrirPreviewPrecificacaoLote,
+  alternarItemPreviewPrec,
+  confirmarPrecificacaoLotePreview,
+  exportarFilaCotacao,
+  fecharModalConfigPrecificacao,
+  fecharModalImportarLivroMyp,
+  fecharModalPreviewPrec,
+  importarLivroMypJson,
+  lerClipboardLivroMyp,
+  marcarTodosPreviewPrec,
+  salvarConfigPrecificacao,
 });
 
 const hoje = new Date().toISOString().slice(0, 10);
@@ -419,6 +483,18 @@ inicializarGridEstoque({
   salvarPreco,
   abrirModalVar,
   abrirTab,
+  abrirModalBridge,
+  fecharModalBridge,
+  carregarPainelBridge,
+  salvarConfigBridge,
+  mostrarCopiarTokenBridge,
+  rotacionarTokenBridge,
+  abrirItemInboxBridge,
+  vincularEAbrirYugiInbox,
+  descartarInboxBridge,
+  criarJobBridge,
+  alternarPausaJobBridge,
+  abortarJobBridge,
   aoClicarCheckboxItem,
   aoRenderizarPagina: sincronizarSelecaoLoteUI,
 });
@@ -436,7 +512,7 @@ document.querySelectorAll('.modal-bg').forEach(bg => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    ['modal-var', 'modal-lote-acao', 'modal-classificador', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'modal-editar-reserva', 'modal-melhor-envio-config', 'dash-relatorio-mei'].forEach(id => {
+    ['modal-var', 'modal-lote-acao', 'modal-classificador', 'modal-cliente', 'modal-venda-detalhe', 'modal-importar-pedido-myp', 'modal-picking', 'modal-editar-reserva', 'modal-melhor-envio-config', 'modal-prec-preview', 'modal-prec-config', 'modal-importar-livro-myp', 'modal-bridge', 'dash-relatorio-mei'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.style.display && el.style.display !== 'none') el.style.display = 'none';
     });

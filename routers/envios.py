@@ -42,6 +42,7 @@ class CotarMelhorEnvioIn(BaseModel):
     venda_id: Optional[int] = None
     cep_destino: str = ""
     pacote: Optional[PacoteConfigIn] = None
+    valor_seguro_centavos: Optional[int] = None
 
 
 class CarrinhoMelhorEnvioIn(BaseModel):
@@ -49,6 +50,7 @@ class CarrinhoMelhorEnvioIn(BaseModel):
     servico_id: int
     transportadora: str = ""
     pacote: Optional[PacoteConfigIn] = None
+    preco_frete_centavos: Optional[int] = None
 
 
 class RastreioVendaIn(BaseModel):
@@ -83,6 +85,7 @@ def cotar_melhor_envio(body: CotarMelhorEnvioIn):
                 destino_cep=body.cep_destino,
                 venda_id=body.venda_id,
                 pacote_override=pac,
+                valor_seguro_centavos=body.valor_seguro_centavos,
             )
             return {"servicos": servicos}
         except LookupError as exc:
@@ -102,6 +105,7 @@ def enviar_carrinho_melhor_envio(body: CarrinhoMelhorEnvioIn):
                 servico_id=body.servico_id,
                 transportadora=body.transportadora,
                 pacote_override=pac,
+                preco_frete_centavos=body.preco_frete_centavos,
             )
         except LookupError as exc:
             raise HTTPException(404, str(exc))

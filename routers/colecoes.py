@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 import database
 from schemas import ColecaoUpdate
 from services import agora_iso
+from services.myp_upload import montar_lote_upload_myp
 from services.precificacao import desempatar_precos_irmas
 
 router = APIRouter()
@@ -122,120 +123,35 @@ def listar_itens_colecao(colecao_id: int):
 @router.get("/api/colecoes/{colecao_id}/exportar-myp")
 def exportar_myp(colecao_id: int, modo: str = Query("pendentes")):
     with database.get_conn() as conn:
-        col = conn.execute("SELECT nome_slug FROM colecoes WHERE id = ?", (colecao_id,)).fetchone()
-        if not col:
-            raise HTTPException(404, "Coleção não encontrada.")
-
-        if modo == "todos":
-            where = "cat.colecao_id = ? AND ((e.quantidade > 0 AND e.preco_venda_centavos > 0) OR (e.quantidade = 0 AND e.ja_no_myp = 1 AND e.sincronizado_myp = 0))"
-        else:
-            where = "cat.colecao_id = ? AND e.sincronizado_myp = 0 AND ((e.quantidade > 0 AND e.preco_venda_centavos > 0) OR (e.quantidade = 0 AND e.ja_no_myp = 1))"
-
-        rows = conn.execute(
-            f"""
-            SELECT e.*, cat.idproduto, cat.codigo, cat.nome
-            FROM estoque_itens e
-            JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
-            WHERE {where}
-            ORDER BY cat.codigo ASC, e.id ASC
-            """,
-            (colecao_id,),
-        ).fetchall()
-
-        if not rows:
-            raise HTTPException(400, "Nenhum item pronto para exportação neste modo (verifique se há cartas sem preço definido).")
-
-        ativas = conn.execute(
-            """
-            SELECT e.id, e.catalogo_id, e.idestoque_myp, e.ja_no_myp,
-                   e.idioma, e.qualidade, e.raridade, e.status, e.preco_venda_centavos
-            FROM estoque_itens e
-            JOIN catalogo_cartas cat ON cat.id = e.catalogo_id
-            WHERE cat.colecao_id = ?
-              AND e.quantidade > 0
-              AND e.preco_venda_centavos IS NOT NULL
-              AND e.preco_venda_centavos > 0
-            """,
-            (colecao_id,),
-        ).fetchall()
-
-        ids_no_myp_por_cat: dict[int, set[int]] = {}
-        grupos_colisao: dict[tuple[int, str, str, str, str, int], list[int]] = {}
-        for a in ativas:
-            cid = int(a["catalogo_id"])
-            if int(a["ja_no_myp"] or 0) == 1 or bool((a["idestoque_myp"] or "").strip()):
-                ids_no_myp_por_cat.setdefault(cid, set()).add(int(a["id"]))
-            chave_col = (
-                cid,
-                (a["idioma"] or "").strip().lower(),
-                (a["qualidade"] or "").strip().lower(),
-                (a["raridade"] or "").strip().lower(),
-                (a["status"] or "").strip().lower(),
-                int(a["preco_venda_centavos"]),
-            )
-            grupos_colisao.setdefault(chave_col, []).append(int(a["id"]))
-
-        colisoes_exemplos: list[str] = []
-        total_colisoes = 0
-        for r in rows:
-            if int(r["quantidade"] or 0) <= 0 or not r["preco_venda_centavos"]:
-                continue
-            chave_r = (
-                int(r["catalogo_id"]),
-                (r["idioma"] or "").strip().lower(),
-                (r["qualidade"] or "").strip().lower(),
-                (r["raridade"] or "").strip().lower(),
-                (r["status"] or "").strip().lower(),
-                int(r["preco_venda_centavos"]),
-            )
-            if len(grupos_colisao.get(chave_r, [])) >= 2:
-                total_colisoes += 1
-                if len(colisoes_exemplos) < 5:
-                    colisoes_exemplos.append(f"{r['codigo']} a R$ {database.format_csv_preco(r['preco_venda_centavos'])}")
-
-        if total_colisoes > 0:
-            raise HTTPException(
-                400,
-                f"{total_colisoes} item(ns) colidem com outra linha irmã de mesma variante e mesmo preço "
-                f"(ex: {', '.join(colisoes_exemplos)}). Mescle as duplicadas ou clique em 'Desempatar +R$ 0,01' antes de exportar.",
-            )
+        try:
+            lote = montar_lote_upload_myp(conn, colecao_id, modo=modo)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
 
         buf = io.StringIO()
         buf.write("\ufeff")
         writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
         writer.writerow(["item_id_local", "idestoque", "idproduto", "codigo", "nome", "idioma", "qualidade", "raridade", "status", "quantidade", "preco", "acao"])
-        sem_id_vistos_por_cat: set[int] = set()
-        for r in rows:
-            if r["quantidade"] == 0:
-                acao = "ZERAR"
-            else:
-                cid = int(r["catalogo_id"])
-                sem_id_myp = not (r["idestoque_myp"] or "").strip() and int(r["ja_no_myp"] or 0) == 0
-                outra_no_myp = any(oid != int(r["id"]) for oid in ids_no_myp_por_cat.get(cid, set()))
-                ja_viu_sem_id = cid in sem_id_vistos_por_cat
-                if sem_id_myp and (outra_no_myp or ja_viu_sem_id):
-                    acao = "CRIAR"
-                else:
-                    acao = "ATUALIZAR"
-                if sem_id_myp:
-                    sem_id_vistos_por_cat.add(cid)
+        for it in lote["itens"]:
             writer.writerow([
-                r["id"],
-                r["idestoque_myp"] or "",
-                r["idproduto"],
-                r["codigo"],
-                r["nome"],
-                r["idioma"],
-                r["qualidade"],
-                r["raridade"],
-                r["status"],
-                r["quantidade"],
-                "" if acao == "ZERAR" else database.format_csv_preco(r["preco_venda_centavos"]),
-                acao,
+                it["item_id_local"],
+                it["idestoque"],
+                it["idproduto"],
+                it["codigo"],
+                it["nome"],
+                it["idioma"],
+                it["qualidade"],
+                it["raridade"],
+                it["status"],
+                it["quantidade"],
+                it["preco"],
+                it["acao"],
             ])
 
         data_str = datetime.now().strftime("%Y-%m-%d")
-        filename = f"upload_myp_{col['nome_slug']}_{modo}_{data_str}.csv"
+        filename = f"upload_myp_{lote['colecao_slug']}_{modo}_{data_str}.csv"
         return StreamingResponse(
             iter([buf.getvalue().encode("utf-8")]),
             media_type="text/csv; charset=utf-8",

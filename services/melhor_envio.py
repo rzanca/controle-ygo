@@ -198,6 +198,7 @@ def cotar_melhor_envio(
     venda_id: int | None = None,
     pacote_override: dict | None = None,
     http_fn=None,
+    valor_seguro_centavos: int | None = None,
 ) -> list[dict]:
     cfg = carregar_config_melhor_envio(conn)
     cep = _limpar_digitos(destino_cep)
@@ -219,6 +220,8 @@ def cotar_melhor_envio(
             cep = _limpar_digitos(v["cliente_cep"])
         if cfg["pacote_padrao"].get("seguro_padrao"):
             seguro_centavos = max(0, int(v["subtotal_cartas_centavos"] or 0) - int(v["desconto_centavos"] or 0))
+    elif cfg["pacote_padrao"].get("seguro_padrao") and valor_seguro_centavos is not None:
+        seguro_centavos = max(0, int(valor_seguro_centavos))
 
     payload = montar_payload_cotacao(cfg, cep, pacote_override, valor_seguro_centavos=seguro_centavos)
     url = f"{_base_url_me(cfg)}/api/v2/me/shipment/calculate"
@@ -279,34 +282,54 @@ def montar_payload_carrinho(
 
     seguro_centavos = total_produtos_centavos if pac.get("seguro_padrao") else 0
 
+    from_data = {
+        "name": (rem.get("nome") or "Remetente").strip(),
+        "address": (rem.get("logradouro") or "").strip(),
+        "number": (rem.get("numero") or "S/N").strip(),
+        "complement": (rem.get("complemento") or "").strip(),
+        "district": (rem.get("bairro") or "").strip(),
+        "city": (rem.get("cidade") or "").strip(),
+        "state_abbr": (rem.get("uf") or "").strip().upper(),
+        "postal_code": rem_cep,
+    }
+    rem_tel = _limpar_digitos(rem.get("telefone"))
+    if rem_tel:
+        from_data["phone"] = rem_tel
+    rem_email = (rem.get("email") or "").strip()
+    if rem_email:
+        from_data["email"] = rem_email
+    rem_doc = _limpar_digitos(rem.get("cpf"))
+    if len(rem_doc) == 14:
+        from_data["company_document"] = rem_doc
+    elif rem_doc:
+        from_data["document"] = rem_doc
+
+    to_data = {
+        "name": (cliente.get("nome") or venda.get("comprador") or "Destinatário").strip(),
+        "address": (cliente.get("logradouro") or "").strip(),
+        "number": (cliente.get("numero") or "S/N").strip(),
+        "complement": (cliente.get("complemento") or "").strip(),
+        "district": (cliente.get("bairro") or "").strip(),
+        "city": (cliente.get("cidade") or "").strip(),
+        "state_abbr": (cliente.get("uf") or "").strip().upper(),
+        "postal_code": dest_cep,
+    }
+    dest_tel = _limpar_digitos(cliente.get("whatsapp"))
+    if dest_tel:
+        to_data["phone"] = dest_tel
+    dest_email = (cliente.get("email") or "").strip()
+    if dest_email:
+        to_data["email"] = dest_email
+    dest_doc = _limpar_digitos(cliente.get("cpf"))
+    if len(dest_doc) == 14:
+        to_data["company_document"] = dest_doc
+    elif dest_doc:
+        to_data["document"] = dest_doc
+
     return {
         "service": int(servico_id),
-        "from": {
-            "name": (rem.get("nome") or "Remetente").strip(),
-            "phone": _limpar_digitos(rem.get("telefone")),
-            "email": (rem.get("email") or "").strip(),
-            "document": _limpar_digitos(rem.get("cpf")),
-            "address": (rem.get("logradouro") or "").strip(),
-            "number": (rem.get("numero") or "S/N").strip(),
-            "complement": (rem.get("complemento") or "").strip(),
-            "district": (rem.get("bairro") or "").strip(),
-            "city": (rem.get("cidade") or "").strip(),
-            "state_abbr": (rem.get("uf") or "").strip().upper(),
-            "postal_code": rem_cep,
-        },
-        "to": {
-            "name": (cliente.get("nome") or venda.get("comprador") or "Destinatário").strip(),
-            "phone": _limpar_digitos(cliente.get("whatsapp")),
-            "email": (cliente.get("email") or "").strip(),
-            "document": _limpar_digitos(cliente.get("cpf")),
-            "address": (cliente.get("logradouro") or "").strip(),
-            "number": (cliente.get("numero") or "S/N").strip(),
-            "complement": (cliente.get("complemento") or "").strip(),
-            "district": (cliente.get("bairro") or "").strip(),
-            "city": (cliente.get("cidade") or "").strip(),
-            "state_abbr": (cliente.get("uf") or "").strip().upper(),
-            "postal_code": dest_cep,
-        },
+        "from": from_data,
+        "to": to_data,
         "products": products,
         "volumes": [
             {
@@ -332,6 +355,7 @@ def enviar_venda_para_carrinho(
     transportadora: str = "",
     pacote_override: dict | None = None,
     http_fn=None,
+    preco_frete_centavos: int | None = None,
 ) -> dict:
     cfg = carregar_config_melhor_envio(conn)
     venda = conn.execute("SELECT * FROM vendas WHERE id = ?", (venda_id,)).fetchone()
@@ -362,20 +386,58 @@ def enviar_venda_para_carrinho(
         resp.get("service", {}).get("name") if isinstance(resp.get("service"), dict) else ""
     ) or f"Melhor Envio #{servico_id}"
 
-    conn.execute(
-        """
-        UPDATE vendas
-        SET melhor_envio_order_id = ?, melhor_envio_status = 'NO_CARRINHO', transportadora = ?
-        WHERE id = ?
-        """,
-        (order_id, transp_nome, venda_id),
-    )
+    frete_real = 0
+    if preco_frete_centavos is not None and int(preco_frete_centavos) > 0:
+        frete_real = int(preco_frete_centavos)
+    elif resp.get("price") is not None:
+        try:
+            frete_real = int(
+                (Decimal(str(resp.get("price"))) * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+            )
+        except Exception:
+            frete_real = 0
+
+    liquido_atual = int(venda["liquido_centavos"] or 0)
+    frete_atual = int(venda["frete_custo_real_centavos"] or 0)
+    if frete_real > 0:
+        saldo_frete = (
+            int(venda["frete_recebido_centavos"] or 0)
+            - frete_real
+            - int(venda["custo_embalagem_centavos"] or 0)
+        )
+        liquido_atual = (
+            int(venda["subtotal_cartas_centavos"] or 0)
+            - int(venda["desconto_centavos"] or 0)
+            - int(venda["taxa_myp_centavos"] or 0)
+            + saldo_frete
+        )
+        frete_atual = frete_real
+        conn.execute(
+            """
+            UPDATE vendas
+            SET melhor_envio_order_id = ?, melhor_envio_status = 'NO_CARRINHO',
+                transportadora = ?, frete_custo_real_centavos = ?, liquido_centavos = ?
+            WHERE id = ?
+            """,
+            (order_id, transp_nome, frete_real, liquido_atual, venda_id),
+        )
+    else:
+        conn.execute(
+            """
+            UPDATE vendas
+            SET melhor_envio_order_id = ?, melhor_envio_status = 'NO_CARRINHO', transportadora = ?
+            WHERE id = ?
+            """,
+            (order_id, transp_nome, venda_id),
+        )
     conn.commit()
     return {
         "venda_id": venda_id,
         "melhor_envio_order_id": order_id,
         "melhor_envio_status": "NO_CARRINHO",
         "transportadora": transp_nome,
+        "frete_custo_real_centavos": frete_atual,
+        "liquido_centavos": liquido_atual,
     }
 
 
