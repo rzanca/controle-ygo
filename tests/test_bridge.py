@@ -411,3 +411,180 @@ def test_bridge_myp_sync_pendentes_confirmar_e_livro(client):
     assert r_livro.status_code == 200
     assert r_livro.json()["ofertas_validas"] == 1
     assert r_livro.json()["cartas_atualizadas"] == 1
+
+
+def test_bridge_yugipedia_pedidos_status_e_rastreio(client):
+    token = _obter_token(client)
+    hdr = _headers(token)
+
+    # Prepara coleção e estoque para testar Yugipedia + Pedido
+    r_sync = client.post(
+        "/api/bridge/myp/sincronizar-colecao",
+        headers=hdr,
+        json={
+            "nome_slug": "MP24_Test",
+            "nome_exibicao": "Mega Tin 2024",
+            "myp_idedicao": "2401",
+            "opcoes": {"raridades": ["Common", "Ultra Rare", "Prismatic Secret Rare"]},
+            "catalogo": [
+                {
+                    "idproduto": "20001",
+                    "codigo": "MP24-EN001",
+                    "nome": "Blue-Eyes Teste",
+                    "min_preco": "10,00",
+                    "med_preco": "15,00",
+                    "idioma": "Inglês",
+                    "qualidade": "NM",
+                    "raridade": "Ultra Rare",
+                    "status": "Ativo",
+                }
+            ],
+        },
+    )
+    assert r_sync.status_code == 200
+    col_id = r_sync.json()["colecao_id"]
+    item_id = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"][0]["id"]
+    assert client.patch(f"/api/estoque/{item_id}", json={"quantidade": 3, "preco_venda_centavos": 1500}).status_code == 200
+
+    # 1. Yugipedia com auto-detecção por prefixo/código
+    r_yugi_auto = client.post(
+        "/api/bridge/yugipedia",
+        headers=hdr,
+        json={
+            "nome_set": "25th Anniversary Tin",
+            "yugipedia_url": "https://yugipedia.com/wiki/Set_Card_Lists:MP24_Test",
+            "registros": [
+                {"yugipedia_card_number": "MP24-EN001", "name": "Blue-Eyes Teste", "rarities": "Ultra Rare|Prismatic Secret Rare"}
+            ],
+        },
+    )
+    assert r_yugi_auto.status_code == 200
+    assert r_yugi_auto.json()["resolvido"] is True
+    assert r_yugi_auto.json()["colecao_id"] == col_id
+    assert r_yugi_auto.json()["inbox_id"] is not None
+
+    # 2. Yugipedia sem match -> inbox pendente de vínculo + vincular-colecao
+    r_yugi_pend = client.post(
+        "/api/bridge/yugipedia",
+        headers=hdr,
+        json={
+            "nome_set": "Set Misterioso",
+            "yugipedia_url": "https://yugipedia.com/wiki/Set_Card_Lists:Outro",
+            "registros": [
+                {"yugipedia_card_number": "XYZ-EN099", "name": "Carta X", "rarities": "Common"}
+            ],
+        },
+    )
+    assert r_yugi_pend.status_code == 200
+    assert r_yugi_pend.json()["resolvido"] is False
+    pend_inbox_id = r_yugi_pend.json()["inbox_id"]
+
+    r_vinc = client.post(f"/api/bridge/inbox/{pend_inbox_id}/vincular-colecao", json={"colecao_id": col_id})
+    assert r_vinc.status_code == 200
+    assert r_vinc.json()["colecao_id"] == col_id
+    assert "preview" in r_vinc.json()
+
+    # 3. Pedido MYP novo vai para inbox SEM baixar estoque
+    pedido_payload = {
+        "schema": "controle_ygo_pedido_myp_v1",
+        "pedido_id": "555001",
+        "data": "2026-12-21",
+        "status_pagamento": "PENDENTE",
+        "comprador": {"nome": "Fulano Teste", "apelido_myp": "fulanoygo"},
+        "rastreio": {"codigo_rastreio": "", "transportadora": ""},
+        "valores": {"subtotal_centavos": 1500, "frete_recebido_centavos": 1000, "taxa_myp_centavos": 165, "taxa_pct": 11.0, "liquido_myp_centavos": 2335},
+        "itens": [
+            {
+                "idestoque_myp": "",
+                "idproduto": "20001",
+                "codigo": "MP24-EN001",
+                "nome": "Blue-Eyes Teste",
+                "idioma": "Inglês",
+                "raridade": "Ultra Rare",
+                "qualidade": "NM",
+                "quantidade": 1,
+                "preco_unitario_centavos": 1500,
+                "total_centavos": 1500,
+            }
+        ],
+    }
+    r_ped = client.post("/api/bridge/myp/pedido", headers=hdr, json=pedido_payload)
+    assert r_ped.status_code == 200
+    assert r_ped.json()["acao"] == "INBOX_CRIADA"
+    assert client.get(f"/api/colecoes/{col_id}/itens").json()["itens"][0]["quantidade"] == 3
+
+    # Conferência de status antes de lançar venda -> NA_INBOX e NOVO_NO_MYP
+    r_st1 = client.post(
+        "/api/bridge/myp/pedidos-status",
+        headers=hdr,
+        json={
+            "pedidos": [
+                {"pedido_id": "555001", "status_myp": "Aguardando pagamento", "status_pagamento": "PENDENTE", "valor_centavos": 1500},
+                {"pedido_id": "555999", "status_myp": "Pago", "status_pagamento": "PAGO", "valor_centavos": 2000},
+            ]
+        },
+    )
+    assert r_st1.status_code == 200
+    mapa_st1 = {it["pedido_id"]: it["situacao"] for it in r_st1.json()["itens"]}
+    assert mapa_st1["555001"] == "NA_INBOX"
+    assert mapa_st1["555999"] == "NOVO_NO_MYP"
+
+    # Cria venda real vinculada ao Pedido MYP #555001 (PENDENTE, sem rastreio)
+    r_venda = client.post(
+        "/api/vendas",
+        json={
+            "data": "2026-12-21",
+            "canal": "MYP",
+            "comprador": "Fulano Teste",
+            "status_pagamento": "PENDENTE",
+            "forma_pagamento": "SALDO_MYP",
+            "observacao": "Pedido MYP #555001",
+            "itens": [{"estoque_item_id": item_id, "quantidade": 1, "preco_unitario_centavos": 1500}],
+        },
+    )
+    assert r_venda.status_code == 200
+    venda_id = r_venda.json()["id"]
+
+    # Status divergente (local PENDENTE, MYP PAGO)
+    r_st_div = client.post(
+        "/api/bridge/myp/pedidos-status",
+        headers=hdr,
+        json={"pedidos": [{"pedido_id": "555001", "status_myp": "Pago", "status_pagamento": "PAGO"}]},
+    )
+    assert r_st_div.json()["itens"][0]["situacao"] == "STATUS_PGTO_DIVERGENTE"
+
+    # Reenviar pedido existente como PAGO + rastreio atualiza venda sem duplicar
+    pedido_payload["status_pagamento"] = "PAGO"
+    pedido_payload["rastreio"] = {"codigo_rastreio": "BR123456789XX", "transportadora": "Correios"}
+    r_ped2 = client.post("/api/bridge/myp/pedido", headers=hdr, json=pedido_payload)
+    assert r_ped2.status_code == 200
+    assert r_ped2.json()["acao"] == "VENDA_ATUALIZADA"
+    assert r_ped2.json()["venda_id"] == venda_id
+    assert "status_pagamento" in r_ped2.json()["campos_atualizados"]
+    assert "codigo_rastreio" in r_ped2.json()["campos_atualizados"]
+
+    # Conferência de status: AGUARDANDO_ENVIO_COM_RASTREIO vs SINCRONIZADO
+    r_st2 = client.post(
+        "/api/bridge/myp/pedidos-status",
+        headers=hdr,
+        json={"pedidos": [{"pedido_id": "555001", "status_myp": "Pago", "status_pagamento": "PAGO"}]},
+    )
+    assert r_st2.json()["itens"][0]["situacao"] == "AGUARDANDO_ENVIO_COM_RASTREIO"
+    r_st3 = client.post(
+        "/api/bridge/myp/pedidos-status",
+        headers=hdr,
+        json={"pedidos": [{"pedido_id": "555001", "status_myp": "Enviado", "status_pagamento": "PAGO"}]},
+    )
+    assert r_st3.json()["itens"][0]["situacao"] == "SINCRONIZADO"
+
+    # 4. Retorno de rastreio app -> MYP
+    r_ras_ok = client.get("/api/bridge/myp/pedido/555001/rastreio", headers=hdr)
+    assert r_ras_ok.status_code == 200
+    assert r_ras_ok.json()["encontrado"] is True
+    assert r_ras_ok.json()["codigo_rastreio"] == "BR123456789XX"
+    assert r_ras_ok.json()["transportadora"] == "Correios"
+    assert "rastreio" in r_ras_ok.json()["mensagem_padrao"].lower()
+
+    r_ras_no = client.get("/api/bridge/myp/pedido/000000/rastreio", headers=hdr)
+    assert r_ras_no.status_code == 200
+    assert r_ras_no.json()["encontrado"] is False

@@ -512,3 +512,33 @@ class BridgeLivroOfertasIn(BaseModel):
     myp_idedicao: str = ""
     nome_slug: str = ""
     registros: list[dict] = Field(default_factory=list)
+
+
+class BridgeYugipediaIn(BaseModel):
+    colecao_id: Optional[int] = None
+    nome_set: str = ""
+    yugipedia_url: str = ""
+    registros: list[dict] = Field(default_factory=list)
+
+
+class BridgeVincularColecaoIn(BaseModel):
+    colecao_id: int
+
+
+class BridgePedidoStatusItemIn(BaseModel):
+    pedido_id: str
+    data: str = ""
+    comprador: str = ""
+    status_myp: str = ""
+    status_pagamento: str = ""
+    valor_centavos: int = 0
+    url: str = ""
+
+    @field_validator("valor_centavos", mode="before")
+    @classmethod
+    def validar_valor_centavos(cls, v):
+        return _validar_int_centavos(v)
+
+
+class BridgePedidosStatusIn(BaseModel):
+    pedidos: list[BridgePedidoStatusItemIn] = Field(default_factory=list)

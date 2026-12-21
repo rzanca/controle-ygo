@@ -9,9 +9,13 @@ from schemas import (
     BridgeJobCreateIn,
     BridgeJobPatchIn,
     BridgeLivroOfertasIn,
+    BridgePedidosStatusIn,
     BridgeSyncColecaoIn,
+    BridgeVincularColecaoIn,
+    BridgeYugipediaIn,
+    PedidoMypImportIn,
 )
-from services import backup, bridge as bridge_svc, bridge_myp
+from services import backup, bridge as bridge_svc, bridge_myp, bridge_pedidos
 
 router = APIRouter()
 
@@ -240,3 +244,39 @@ def obter_fila_cotacao_myp_bridge(
 def importar_livro_ofertas_myp_bridge(body: BridgeLivroOfertasIn):
     with database.get_conn() as conn:
         return bridge_myp.importar_livro_ofertas_bridge(conn, body)
+
+
+@router.post("/api/bridge/yugipedia", dependencies=[Depends(exigir_token_bridge)])
+def enviar_yugipedia_bridge(body: BridgeYugipediaIn):
+    with database.get_conn() as conn:
+        try:
+            return bridge_pedidos.processar_yugipedia_bridge(conn, body)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
+
+
+@router.post("/api/bridge/inbox/{inbox_id}/vincular-colecao")
+def vincular_colecao_inbox_bridge(inbox_id: int, body: BridgeVincularColecaoIn):
+    with database.get_conn() as conn:
+        try:
+            return bridge_pedidos.vincular_colecao_inbox_yugipedia(conn, inbox_id, body.colecao_id)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
+
+
+@router.post("/api/bridge/myp/pedido", dependencies=[Depends(exigir_token_bridge)])
+def receber_pedido_bridge(body: PedidoMypImportIn):
+    with database.get_conn() as conn:
+        return bridge_pedidos.receber_pedido_myp_bridge(conn, body)
+
+
+@router.post("/api/bridge/myp/pedidos-status", dependencies=[Depends(exigir_token_bridge)])
+def conferir_status_pedidos_bridge(body: BridgePedidosStatusIn):
+    with database.get_conn() as conn:
+        return bridge_pedidos.conferir_pedidos_status_bridge(conn, body)
+
+
+@router.get("/api/bridge/myp/pedido/{pedido_id}/rastreio", dependencies=[Depends(exigir_token_bridge)])
+def obter_rastreio_pedido_myp_bridge(pedido_id: str):
+    with database.get_conn() as conn:
+        return bridge_pedidos.obter_rastreio_pedido_bridge(conn, pedido_id)

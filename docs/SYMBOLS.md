@@ -1,5 +1,5 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-21 16:37 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-21 16:38 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`app_config`**: chave:TEXT, valor_json:TEXT, atualizado_em:TEXT
@@ -26,24 +26,29 @@ _Gerado automaticamente em 2026-12-21 16:37 por `scripts/build_context.py`._
 - `GET /api/backup` -> `baixar_backup()` (L55)
 - `GET /api/backups` -> `listar_backups()` (L67)
 - `POST /api/backups/agora` -> `criar_backup_agora()` (L72)
-### `routers/bridge.py` (242 linhas)
-- `GET /api/bridge/config` -> `obter_config_bridge()` (L44)
-- `PUT /api/bridge/config` -> `salvar_config_bridge()` (L57)
-- `POST /api/bridge/config/rotacionar-token` -> `rotacionar_token_bridge()` (L66)
-- `GET /api/bridge/inbox` -> `listar_inbox_bridge()` (L75)
-- `GET /api/bridge/inbox/{inbox_id}` -> `obter_inbox_bridge()` (L84)
-- `PATCH /api/bridge/inbox/{inbox_id}` -> `atualizar_inbox_bridge()` (L93)
-- `POST /api/bridge/jobs` -> `criar_job_bridge()` (L102)
-- `GET /api/bridge/jobs/ativo` -> `obter_job_ativo_bridge()` (L108)
-- `PATCH /api/bridge/jobs/{job_id}` -> `atualizar_job_bridge()` (L114)
-- `GET /api/bridge/ping` -> `ping_bridge()` (L130)
-- `GET /api/bridge/colecoes` -> `listar_colecoes_bridge()` (L145)
-- `POST /api/bridge/myp/sincronizar-colecao` -> `sincronizar_colecao_bridge()` (L176)
-- `GET /api/bridge/myp/pendentes` -> `obter_pendentes_bridge()` (L182)
-- `POST /api/bridge/myp/confirmar-item` -> `confirmar_item_bridge()` (L206)
-- `POST /api/bridge/myp/finalizar-sync` -> `finalizar_sync_bridge()` (L212)
-- `GET /api/bridge/myp/fila-cotacao` -> `obter_fila_cotacao_myp_bridge()` (L218)
-- `POST /api/bridge/myp/livro-ofertas` -> `importar_livro_ofertas_myp_bridge()` (L240)
+### `routers/bridge.py` (282 linhas)
+- `GET /api/bridge/config` -> `obter_config_bridge()` (L48)
+- `PUT /api/bridge/config` -> `salvar_config_bridge()` (L61)
+- `POST /api/bridge/config/rotacionar-token` -> `rotacionar_token_bridge()` (L70)
+- `GET /api/bridge/inbox` -> `listar_inbox_bridge()` (L79)
+- `GET /api/bridge/inbox/{inbox_id}` -> `obter_inbox_bridge()` (L88)
+- `PATCH /api/bridge/inbox/{inbox_id}` -> `atualizar_inbox_bridge()` (L97)
+- `POST /api/bridge/jobs` -> `criar_job_bridge()` (L106)
+- `GET /api/bridge/jobs/ativo` -> `obter_job_ativo_bridge()` (L112)
+- `PATCH /api/bridge/jobs/{job_id}` -> `atualizar_job_bridge()` (L118)
+- `GET /api/bridge/ping` -> `ping_bridge()` (L134)
+- `GET /api/bridge/colecoes` -> `listar_colecoes_bridge()` (L149)
+- `POST /api/bridge/myp/sincronizar-colecao` -> `sincronizar_colecao_bridge()` (L180)
+- `GET /api/bridge/myp/pendentes` -> `obter_pendentes_bridge()` (L186)
+- `POST /api/bridge/myp/confirmar-item` -> `confirmar_item_bridge()` (L210)
+- `POST /api/bridge/myp/finalizar-sync` -> `finalizar_sync_bridge()` (L216)
+- `GET /api/bridge/myp/fila-cotacao` -> `obter_fila_cotacao_myp_bridge()` (L222)
+- `POST /api/bridge/myp/livro-ofertas` -> `importar_livro_ofertas_myp_bridge()` (L244)
+- `POST /api/bridge/yugipedia` -> `enviar_yugipedia_bridge()` (L250)
+- `POST /api/bridge/inbox/{inbox_id}/vincular-colecao` -> `vincular_colecao_inbox_bridge()` (L259)
+- `POST /api/bridge/myp/pedido` -> `receber_pedido_bridge()` (L268)
+- `POST /api/bridge/myp/pedidos-status` -> `conferir_status_pedidos_bridge()` (L274)
+- `GET /api/bridge/myp/pedido/{pedido_id}/rastreio` -> `obter_rastreio_pedido_myp_bridge()` (L280)
 ### `routers/clientes.py` (115 linhas)
 - `GET /api/clientes` -> `listar_clientes()` (L11)
 - `POST /api/clientes` -> `criar_cliente()` (L39)
@@ -186,6 +191,10 @@ _Gerado automaticamente em 2026-12-21 16:37 por `scripts/build_context.py`._
 - `BridgeConfirmarItemIn` (BaseModel) L486: item_id_local, idestoque_final, idproduto, codigo, nome, idioma, qualidade, raridade, status, quantidade, preco, acao
 - `BridgeFinalizarSyncIn` (BaseModel) L504: colecao_id, colecao_slug, detalhes
 - `BridgeLivroOfertasIn` (BaseModel) L510: colecao_id, myp_idedicao, nome_slug, registros
+- `BridgeYugipediaIn` (BaseModel) L517: colecao_id, nome_set, yugipedia_url, registros
+- `BridgeVincularColecaoIn` (BaseModel) L524: colecao_id
+- `BridgePedidoStatusItemIn` (BaseModel) L528: pedido_id, data, comprador, status_myp, status_pagamento, valor_centavos, url
+- `BridgePedidosStatusIn` (BaseModel) L543: pedidos
 ### `services/bridge.py`
 - `BridgeDisabledError` (Exception) L12: 
 - `BridgeAuthError` (Exception) L16: 
@@ -198,13 +207,13 @@ _Gerado automaticamente em 2026-12-21 16:37 por `scripts/build_context.py`._
 - `lifespan(_app)` (L16), `global_exception_handler(request, exc)` (L45)
 ### `database.py` (500 linhas)
 - `get_conn()` (L10), `init_db()` (L18), `parse_centavos(valor)` (L325), `parse_int(valor, default)` (L347), `format_csv_preco(centavos)` (L359), `extrair_slug_colecao(filename)` (L365), `normalizar_texto(texto)` (L373), `normalizar_jogo(jogo)` (L378), `detectar_jogo_por_registros(registros, filename, jogo_manual)` (L383), `normalizar_codigo_carta(codigo)` (L399), `extrair_tags_variante(nome)` (L435), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L482)
-### `routers/bridge.py` (242 linhas)
-- `exigir_token_bridge(x_ygo_bridge_token)` (L21), `exigir_local_ou_token_bridge(request, x_ygo_bridge_token)` (L33)
+### `routers/bridge.py` (282 linhas)
+- `exigir_token_bridge(x_ygo_bridge_token)` (L25), `exigir_local_ou_token_bridge(request, x_ygo_bridge_token)` (L37)
 ### `routers/importacao.py` (584 linhas)
 - `_ler_csv_upload(raw_bytes)` (L16), `_garantir_colecao(conn, slug, nome_exibicao, jogo)` (L31), `aplicar_resultado_sync_item(conn, reg, col_id_forcado, agora)` (L46), `_processar_sync_log(registros, col_id_forcado, slug)` (L159), `_classificar_csv(headers)` (L214), `_processar_csv_unico(tipo, registros, filename, col_id_forcado, colecao_slug_manual, jogo_manual)` (L231)
 ### `routers/vendas.py` (446 linhas)
 - `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L17)
-### `schemas.py` (514 linhas)
+### `schemas.py` (544 linhas)
 - `_validar_int_centavos(v)` (L404)
 ### `services/__init__.py` (6 linhas)
 - `agora_iso()` (L4)
@@ -214,6 +223,8 @@ _Gerado automaticamente em 2026-12-21 16:37 por `scripts/build_context.py`._
 - `_salvar_config_bridge(conn, cfg)` (L20), `obter_ou_criar_config_bridge(conn)` (L40), `mascarar_config_bridge(cfg, revelar_token)` (L64), `atualizar_config_bridge(conn, dados)` (L83), `rotacionar_token_bridge(conn)` (L92), `validar_token_bridge(conn, header_token)` (L98), `garantir_backup_se_ativo(conn, motivo)` (L108), `criar_ou_atualizar_inbox(conn, tipo, titulo, payload, resumo, colecao_id, referencia_externa, substituir_pendente_mesma_colecao, substituir_pendente_mesma_ref)` (L115), `contar_inbox_pendentes_por_tipo(conn)` (L172), `listar_inbox(conn, status, tipo)` (L185), `obter_inbox_detalhe(conn, inbox_id)` (L221), `atualizar_inbox_status(conn, inbox_id, status, colecao_id)` (L248), `_decodificar_job(row)` (L262), `criar_job(conn, tipo, modo, itens)` (L277), `obter_job_ativo(conn)` (L299), `atualizar_job(conn, job_id, status, indice_atual, resultados, resultado_append)` (L310)
 ### `services/bridge_myp.py` (335 linhas)
 - `resolver_colecao_bridge(conn, colecao_id, myp_idedicao, nome_slug)` (L20), `_detectar_jogo_sync(body)` (L43), `_parse_preco_catalogo(reg, chave_centavos, chave_str)` (L52), `sincronizar_colecao_myp_bridge(conn, body)` (L61), `obter_pendentes_myp_bridge(conn, colecao_id, myp_idedicao, nome_slug, modo, criar_backup)` (L215), `confirmar_item_myp_bridge(conn, body)` (L238), `finalizar_sync_myp_bridge(conn, body)` (L251), `obter_fila_cotacao_bridge(conn, colecao_id, myp_idedicao, nome_slug, modo, min_preco_centavos)` (L295), `importar_livro_ofertas_bridge(conn, body)` (L314)
+### `services/bridge_pedidos.py` (341 linhas)
+- `_extrair_chaves_yugipedia(registros)` (L14), `_auto_resolver_colecao_yugipedia(conn, yugipedia_url, registros)` (L30), `processar_yugipedia_bridge(conn, body)` (L87), `vincular_colecao_inbox_yugipedia(conn, inbox_id, colecao_id)` (L149), `receber_pedido_myp_bridge(conn, body)` (L189), `conferir_pedidos_status_bridge(conn, body)` (L247), `obter_rastreio_pedido_bridge(conn, pedido_id)` (L319)
 ### `services/classificador_pastas.py` (374 linhas)
 - `_chave_regras_jogo(jogo)` (L106), `obter_regras_padrao(jogo)` (L110), `extrair_sigla_set(codigo)` (L116), `_normalizar_regra(regra)` (L132), `carregar_regras_pastas(conn, jogo)` (L156), `salvar_regras_pastas(conn, regras, jogo)` (L174), `_regra_casa_item(regra, item)` (L192), `_avaliar_item_regras(regras, item)` (L219), `simular_classificacao_pastas(conn, colecao_id, apenas_sem_pasta, apenas_em_estoque, jogo)` (L228), `aplicar_classificacao_pastas(conn, itens)` (L322)
 ### `services/compras.py` (399 linhas)
