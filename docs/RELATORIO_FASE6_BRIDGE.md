@@ -20,7 +20,8 @@
 - `7d463a0` — `feat(YGO-28): ponte direta Yugipedia, pedidos MYP, conferencia de status e retorno de rastreio`
 - `041e002` — `feat(YGO-29A): interface da Ponte Direta, inbox acionavel e fila multi-colecao`
 - `a398ca1` — `feat(YGO-29B): userscripts MYP v2.1.0 e Yugipedia v2.0.0 com ponte direta Violentmonkey`
-- *(commit final Etapa 6 — `docs(fase6): contratos da ponte direta, testes finais e relatorio da fase 6`)*
+- `10309b0` — `docs(fase6): contratos da ponte direta, testes finais e relatorio da fase 6`
+- `7c95076` — `feat(YGO-25): consolidar arquivos de precificacao v2, livro de ofertas e Melhor Envio no PDV`
 
 ## Invariantes Verificadas
 - **Offline:** `/`, `/static/styles.css`, `/static/js/estoque_grid.js` e `/static/js/bridge.js` retornam HTTP 200 sem `http://` ou `https://`.
