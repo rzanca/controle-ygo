@@ -54,6 +54,19 @@ def obter_config_bridge(revelar: int = Query(0)):
         res["job_ativo"] = bridge_svc.obter_job_ativo(conn)
         pre_bkps = [b for b in backup.listar_backups() if b.get("tipo") == "PRE_BRIDGE"]
         res["backups_pre_bridge"] = pre_bkps[:5]
+        cols_url = conn.execute(
+            """
+            SELECT id, nome_slug, nome_exibicao, COALESCE(NULLIF(jogo, ''), 'YGO') AS jogo,
+                   COALESCE(myp_idedicao, '') AS myp_idedicao,
+                   COALESCE(myp_idmarca, '') AS myp_idmarca,
+                   COALESCE(myp_url, '') AS myp_url,
+                   ultima_cotacao_em
+            FROM colecoes
+            WHERE TRIM(COALESCE(myp_url, '')) != ''
+            ORDER BY nome_exibicao ASC
+            """
+        ).fetchall()
+        res["colecoes_com_url"] = [dict(r) for r in cols_url]
         return res
 
 

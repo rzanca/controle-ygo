@@ -105,7 +105,7 @@ function selecionarColecaoPosImportacao(colecaoId) {
   if (estCol && [...estCol.options].some(o => o.value === val)) estCol.value = val;
 }
 
-function renderizarDiffEstoque(res) {
+export function renderizarDiffEstoque(res) {
   state.diffAtual = res;
   document.getElementById('imp-diff-card').style.display = 'block';
   document.getElementById('imp-diff-body').innerHTML = res.diffs.map((d, idx) => {
@@ -194,7 +194,7 @@ export async function enviarCSV(btn) {
   });
 }
 
-function abrirPreviewYugipedia(res, manterFeedback = false) {
+export function abrirPreviewYugipedia(res, manterFeedback = false) {
   state.yugiPreviewAtual = res;
   state.yugiMapaCustom = {};
   (res.raridades_nao_mapeadas || []).forEach(r => { state.yugiMapaCustom[r] = '__MANTER__'; });
