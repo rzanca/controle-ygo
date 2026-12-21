@@ -250,3 +250,125 @@ def test_importar_pedido_myp_e_salvar_cliente_completo_e_rastreio(client):
     v = next(x for x in vendas if x["id"] == venda_id)
     assert v["codigo_rastreio"] == "AA000000000BR"
     assert v["transportadora"] == "Correios"
+
+
+def test_melhor_envio_cotacao_pdv_e_edicao_frete_venda_e_carrinho(client, monkeypatch):
+    client.put(
+        "/api/envios/melhor-envio/config",
+        json={
+            "ambiente": "sandbox",
+            "token": "TOKEN_SANDBOX_PDV",
+            "remetente": {
+                "nome": "Loja MEI",
+                "cpf": "12.345.678/0001-99",
+                "email": "mei@exemplo.com",
+                "telefone": "55999991111",
+                "cep": "98925000",
+                "logradouro": "Rua A",
+                "numero": "1",
+                "bairro": "Centro",
+                "cidade": "Horizontina",
+                "uf": "RS",
+            },
+            "pacote_padrao": {"altura_cm": 2, "largura_cm": 12, "comprimento_cm": 17, "peso_kg": 0.1, "seguro_padrao": True},
+        },
+    )
+
+    chamadas = []
+
+    def fake_http(url, method="GET", headers=None, payload=None, timeout=15):
+        chamadas.append({"url": url, "payload": payload})
+        if url.endswith("/shipment/calculate"):
+            return [{"id": 1, "name": "PAC", "price": "18.40", "delivery_time": 6, "company": {"name": "Correios"}}]
+        if url.endswith("/cart"):
+            return {"id": "me-pdv-001", "service": {"name": "PAC"}, "price": "18.40"}
+        return {}
+
+    monkeypatch.setattr(me_svc, "_http_json", fake_http)
+
+    # 1. Cotação sem venda_id (fluxo PDV com valor_seguro_centavos)
+    r_cot = client.post(
+        "/api/envios/melhor-envio/cotar",
+        json={"cep_destino": "30350-612", "valor_seguro_centavos": 4000},
+    )
+    assert r_cot.status_code == 200
+    assert r_cot.json()["servicos"][0]["preco_centavos"] == 1840
+    assert chamadas[0]["payload"]["options"]["insurance_value"] == 40.0
+
+    # 2. Cliente já existente sem endereço -> backfill via POST /api/vendas com comprador_dados
+    cli = client.post("/api/clientes", json={"nome": "Cliente Sem Endereco"}).json()
+    cat_csv = "\r\n".join([
+        "idproduto;codigo;nome;qtd_mercado;min_preco;med_preco;idioma;qualidade;raridade;status;quantidade;preco",
+        "9201;yugioh_mrd-en106;Soldado Canhão;10;10,00;12,00;PT;NM - Quase nova;Rara;Vender;;",
+    ])
+    col_id = _upload_csv(client, "mypcards_MRD_2026-12-20.csv", cat_csv).json()["colecao_id"]
+    item = client.get(f"/api/colecoes/{col_id}/itens").json()["itens"][0]
+    client.patch(f"/api/estoque/{item['id']}", json={"quantidade": 2, "preco_venda_centavos": 1000})
+
+    r_venda = client.post(
+        "/api/vendas",
+        json={
+            "data": "2026-12-20",
+            "canal": "MYP",
+            "comprador": "Cliente Sem Endereco",
+            "comprador_dados": {
+                "nome": "Cliente Sem Endereco",
+                "apelido_myp": "cli_sem_end",
+                "cidade": "Belo Horizonte",
+                "cpf": "144.173.816-90",
+                "email": "",
+                "cep": "30350-612",
+                "logradouro": "Rua Universo",
+                "numero": "21",
+                "complemento": "Sala 606",
+                "bairro": "Santa Lúcia",
+                "uf": "MG",
+            },
+            "taxa_myp_centavos": 140,
+            "frete_recebido_centavos": 2500,
+            "itens": [{"estoque_item_id": item["id"], "quantidade": 2, "preco_unitario_centavos": 1000}],
+        },
+    )
+    assert r_venda.status_code == 200
+    venda_id = r_venda.json()["id"]
+    assert r_venda.json()["liquido_centavos"] == 2000 - 140 + 2500
+
+    cli_atualizado = next(c for c in client.get("/api/clientes").json() if c["id"] == cli["id"])
+    assert cli_atualizado["cep"] == "30350-612"
+    assert cli_atualizado["uf"] == "MG"
+    assert cli_atualizado["cpf"] == "144.173.816-90"
+
+    # 3. Enviar ao carrinho ME omite email/phone vazios do destinatário e usa company_document p/ CNPJ
+    r_cart = client.post(
+        "/api/envios/melhor-envio/carrinho",
+        json={
+            "venda_id": venda_id,
+            "servico_id": 1,
+            "transportadora": "Correios PAC",
+            "preco_frete_centavos": 1840,
+        },
+    )
+    assert r_cart.status_code == 200
+    cart_res = r_cart.json()
+    assert cart_res["frete_custo_real_centavos"] == 1840
+    assert cart_res["liquido_centavos"] == 2000 - 140 + (2500 - 1840)
+
+    cart_payload = chamadas[1]["payload"]
+    assert cart_payload["from"]["company_document"] == "12345678000199"
+    assert "document" not in cart_payload["from"]
+    assert cart_payload["to"]["document"] == "14417381690"
+    assert "email" not in cart_payload["to"]
+    assert "phone" not in cart_payload["to"]
+
+    # 4. PATCH /api/vendas/{id} edita frete_custo_real e embalagem e recalcula liquido exato
+    r_patch = client.patch(
+        f"/api/vendas/{venda_id}",
+        json={"frete_custo_real_centavos": 1950, "custo_embalagem_centavos": 150},
+    )
+    assert r_patch.status_code == 200
+    assert r_patch.json()["liquido_centavos"] == 2000 - 140 + (2500 - 1950 - 150)
+
+    v = next(x for x in client.get("/api/vendas").json()["vendas"] if x["id"] == venda_id)
+    assert v["frete_custo_real_centavos"] == 1950
+    assert v["custo_embalagem_centavos"] == 150
+    assert v["liquido_centavos"] == 2260

@@ -192,15 +192,61 @@ def criar_venda(body: VendaCreate):
         comprador_nome = body.comprador.strip()
 
         if cliente_id:
-            cli = conn.execute("SELECT id, nome FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
+            cli = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
             if not cli:
                 raise HTTPException(404, "Cliente selecionado não encontrado.")
             comprador_nome = cli["nome"]
+            if body.comprador_dados:
+                cd = body.comprador_dados
+                mapa_cd = {
+                    "apelido_myp": str(cd.apelido_myp or "").strip(),
+                    "cidade": str(cd.cidade or "").strip(),
+                    "cpf": str(cd.cpf or "").strip(),
+                    "email": str(cd.email or "").strip(),
+                    "cep": str(cd.cep or "").strip(),
+                    "logradouro": str(cd.logradouro or "").strip(),
+                    "numero": str(cd.numero or "").strip(),
+                    "complemento": str(cd.complemento or "").strip(),
+                    "bairro": str(cd.bairro or "").strip(),
+                    "uf": str(cd.uf or "").strip().upper(),
+                }
+                sets_bf = []
+                vals_bf = []
+                for col, val in mapa_cd.items():
+                    if val and not str(cli[col] or "").strip():
+                        sets_bf.append(f"{col} = ?")
+                        vals_bf.append(val)
+                if sets_bf:
+                    vals_bf.append(cliente_id)
+                    conn.execute(f"UPDATE clientes SET {', '.join(sets_bf)} WHERE id = ?", vals_bf)
         elif comprador_nome:
-            cli = conn.execute("SELECT id, nome FROM clientes WHERE LOWER(nome) = LOWER(?)", (comprador_nome,)).fetchone()
+            cli = conn.execute("SELECT * FROM clientes WHERE LOWER(nome) = LOWER(?)", (comprador_nome,)).fetchone()
             if cli:
                 cliente_id = cli["id"]
                 comprador_nome = cli["nome"]
+                if body.comprador_dados:
+                    cd = body.comprador_dados
+                    mapa_cd = {
+                        "apelido_myp": str(cd.apelido_myp or "").strip(),
+                        "cidade": str(cd.cidade or "").strip(),
+                        "cpf": str(cd.cpf or "").strip(),
+                        "email": str(cd.email or "").strip(),
+                        "cep": str(cd.cep or "").strip(),
+                        "logradouro": str(cd.logradouro or "").strip(),
+                        "numero": str(cd.numero or "").strip(),
+                        "complemento": str(cd.complemento or "").strip(),
+                        "bairro": str(cd.bairro or "").strip(),
+                        "uf": str(cd.uf or "").strip().upper(),
+                    }
+                    sets_bf = []
+                    vals_bf = []
+                    for col, val in mapa_cd.items():
+                        if val and not str(cli[col] or "").strip():
+                            sets_bf.append(f"{col} = ?")
+                            vals_bf.append(val)
+                    if sets_bf:
+                        vals_bf.append(cliente_id)
+                        conn.execute(f"UPDATE clientes SET {', '.join(sets_bf)} WHERE id = ?", vals_bf)
             elif body.salvar_cliente_novo:
                 cd = body.comprador_dados
                 cur_cli = conn.execute(
@@ -335,11 +381,51 @@ def atualizar_venda(venda_id: int, body: VendaUpdate):
             campos.append("comprador = ?")
             valores.append(body.comprador.strip())
 
+        novo_liquido = int(atual["liquido_centavos"] or 0)
+        if (
+            body.frete_recebido_centavos is not None
+            or body.frete_custo_real_centavos is not None
+            or body.custo_embalagem_centavos is not None
+        ):
+            f_rec = (
+                max(0, int(body.frete_recebido_centavos))
+                if body.frete_recebido_centavos is not None
+                else int(atual["frete_recebido_centavos"] or 0)
+            )
+            f_real = (
+                max(0, int(body.frete_custo_real_centavos))
+                if body.frete_custo_real_centavos is not None
+                else int(atual["frete_custo_real_centavos"] or 0)
+            )
+            c_emb = (
+                max(0, int(body.custo_embalagem_centavos))
+                if body.custo_embalagem_centavos is not None
+                else int(atual["custo_embalagem_centavos"] or 0)
+            )
+            saldo_frete = f_rec - f_real - c_emb
+            novo_liquido = (
+                int(atual["subtotal_cartas_centavos"] or 0)
+                - int(atual["desconto_centavos"] or 0)
+                - int(atual["taxa_myp_centavos"] or 0)
+                + saldo_frete
+            )
+            if body.frete_recebido_centavos is not None:
+                campos.append("frete_recebido_centavos = ?")
+                valores.append(f_rec)
+            if body.frete_custo_real_centavos is not None:
+                campos.append("frete_custo_real_centavos = ?")
+                valores.append(f_real)
+            if body.custo_embalagem_centavos is not None:
+                campos.append("custo_embalagem_centavos = ?")
+                valores.append(c_emb)
+            campos.append("liquido_centavos = ?")
+            valores.append(novo_liquido)
+
         if campos:
             valores.append(venda_id)
             conn.execute(f"UPDATE vendas SET {', '.join(campos)} WHERE id = ?", valores)
 
-        return {"ok": True}
+        return {"ok": True, "liquido_centavos": novo_liquido}
 
 
 @router.delete("/api/vendas/{venda_id}")

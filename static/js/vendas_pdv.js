@@ -11,15 +11,26 @@ export function aoTrocarClienteVenda() {
   const inpAvulso = document.getElementById('v-comprador');
   const chkWrap = document.getElementById('v-salvar-cli-wrap');
   const info = document.getElementById('v-cliente-info');
+  const cepInp = document.getElementById('v-me-cep');
   if (cliId) {
     const cli = state.clientesCache.find(c => String(c.id) === cliId);
     inpAvulso.style.display = 'none';
     chkWrap.style.display = 'none';
     info.textContent = cli ? [cli.whatsapp, cli.cidade, cli.observacao].filter(Boolean).join(' • ') : '';
+    if (cepInp) cepInp.value = cli?.cep || '';
   } else {
     inpAvulso.style.display = 'inline-block';
     chkWrap.style.display = 'inline-block';
     info.textContent = '';
+    if (cepInp && !state.compradorSugeridoMyp?.cep) cepInp.value = '';
+  }
+  state.melhorEnvioSelecionadoPdv = null;
+  const meCot = document.getElementById('v-me-cotacoes');
+  if (meCot) meCot.innerHTML = '';
+  const meSel = document.getElementById('v-me-selecionado');
+  if (meSel) {
+    meSel.style.display = 'none';
+    meSel.innerHTML = '';
   }
 }
 
@@ -247,7 +258,9 @@ export async function salvarVenda(btn) {
   if (!state.carrinhoVenda.length) return toast('Adicione ao menos uma carta.', true);
   await comBotaoCarregando(btn, async () => {
     const cliVal = document.getElementById('v-cliente-id').value;
-    await api('/api/vendas', {
+    const meSel = state.melhorEnvioSelecionadoPdv;
+    const enviarCarrinhoMe = Boolean(meSel && document.getElementById('v-me-enviar-carrinho')?.checked);
+    const vendaResp = await api('/api/vendas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -258,7 +271,7 @@ export async function salvarVenda(btn) {
         salvar_cliente_novo: document.getElementById('v-salvar-cli').checked,
         comprador_dados: !cliVal ? (state.compradorSugeridoMyp || null) : null,
         codigo_rastreio: state.rastreioSugeridoMyp?.codigo_rastreio || '',
-        transportadora: state.rastreioSugeridoMyp?.transportadora || '',
+        transportadora: meSel?.transportadora || state.rastreioSugeridoMyp?.transportadora || '',
         desconto_centavos: parseBRL(document.getElementById('v-desconto').value),
         forma_pagamento: document.getElementById('v-forma-pgto').value,
         status_pagamento: document.getElementById('v-status-pgto').value,
@@ -276,10 +289,37 @@ export async function salvarVenda(btn) {
         })),
       }),
     });
+    if (enviarCarrinhoMe && vendaResp?.id) {
+      try {
+        const resCart = await api('/api/envios/melhor-envio/carrinho', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            venda_id: vendaResp.id,
+            servico_id: meSel.servico_id,
+            transportadora: meSel.transportadora,
+            preco_frete_centavos: meSel.preco_centavos,
+          }),
+        });
+        toast(`Etiqueta enviada ao carrinho Melhor Envio (#${resCart.melhor_envio_order_id}).`);
+      } catch (err) {
+        toast(`Venda #${vendaResp.id} salva, mas falhou ao enviar ao carrinho ME: ${err.message || err}`, true);
+      }
+    }
     state.carrinhoVenda = [];
     state.compradorSugeridoMyp = null;
     state.rastreioSugeridoMyp = null;
     state.reservaEmConversaoId = null;
+    state.melhorEnvioSelecionadoPdv = null;
+    const meCep = document.getElementById('v-me-cep');
+    if (meCep) meCep.value = '';
+    const meCot = document.getElementById('v-me-cotacoes');
+    if (meCot) meCot.innerHTML = '';
+    const meSelBox = document.getElementById('v-me-selecionado');
+    if (meSelBox) {
+      meSelBox.style.display = 'none';
+      meSelBox.innerHTML = '';
+    }
     const resBanner = document.getElementById('v-reserva-banner');
     if (resBanner) resBanner.style.display = 'none';
     const bannerMyp = document.getElementById('v-myp-import-banner');

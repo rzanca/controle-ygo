@@ -107,7 +107,11 @@ def test_reprecificar_selecionados_seletivo_e_pendente_myp(client):
         },
     )
     assert res.status_code == 200
-    assert res.json() == {"atualizados": 2, "sem_referencia": 0, "desempatados": 0}
+    body_res = res.json()
+    assert body_res["atualizados"] == 2
+    assert body_res["sem_referencia"] == 0
+    assert body_res["desempatados"] == 0
+    assert body_res["undo_token"]
 
     depois = {it["id"]: it for it in client.get(f"/api/colecoes/{col_id}/itens").json()["itens"]}
     assert depois[id1]["preco_venda_centavos"] == 1100
