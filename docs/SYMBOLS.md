@@ -1,12 +1,14 @@
 # SYMBOLS — Controle YGO + MYP
-_Gerado automaticamente em 2026-12-21 16:35 por `scripts/build_context.py`._
+_Gerado automaticamente em 2026-12-21 16:36 por `scripts/build_context.py`._
 
 ## Schema SQLite (tabelas reais)
 - **`app_config`**: chave:TEXT, valor_json:TEXT, atualizado_em:TEXT
+- **`bridge_inbox`**: id:INTEGER, tipo:TEXT, colecao_id:INTEGER, referencia_externa:TEXT, titulo:TEXT, resumo_json:TEXT, payload_json:TEXT, status:TEXT, criado_em:TEXT
+- **`bridge_jobs`**: id:INTEGER, tipo:TEXT, modo:TEXT, status:TEXT, itens_json:TEXT, indice_atual:INTEGER, resultados_json:TEXT, criado_em:TEXT, atualizado_em:TEXT
 - **`catalogo_cartas`**: id:INTEGER, colecao_id:INTEGER, idproduto:TEXT, codigo:TEXT, nome:TEXT, qtd_mercado:INTEGER, min_preco_centavos:INTEGER, med_preco_centavos:INTEGER, raridades_possiveis_json:TEXT, atualizado_em:TEXT
 - **`catalogo_livro_ofertas`**: id:INTEGER, catalogo_id:INTEGER, raridade_norm:TEXT, raridade_exibicao:TEXT, qualidade_grupo:TEXT, idioma_grupo:TEXT, qtd_ofertas:INTEGER, qtd_unidades:INTEGER, p1_centavos:INTEGER, p2_centavos:INTEGER, p3_centavos:INTEGER, mediana_top3_centavos:INTEGER, mediana_top5_centavos:INTEGER, ref_anterior_centavos:INTEGER, atualizado_em:TEXT
 - **`clientes`**: id:INTEGER, nome:TEXT, apelido_myp:TEXT, whatsapp:TEXT, cidade:TEXT, observacao:TEXT, criado_em:TEXT, cpf:TEXT, email:TEXT, cep:TEXT, logradouro:TEXT, numero:TEXT, complemento:TEXT, bairro:TEXT, uf:TEXT
-- **`colecoes`**: id:INTEGER, nome_slug:TEXT, nome_exibicao:TEXT, jogo:TEXT, opcoes_json:TEXT, ultima_cotacao_em:TEXT
+- **`colecoes`**: id:INTEGER, nome_slug:TEXT, nome_exibicao:TEXT, jogo:TEXT, opcoes_json:TEXT, ultima_cotacao_em:TEXT, myp_idedicao:TEXT, myp_idmarca:TEXT, myp_url:TEXT, yugipedia_url:TEXT
 - **`compra_itens`**: id:INTEGER, compra_id:INTEGER, colecao_id:INTEGER, descricao:TEXT, quantidade:INTEGER, valor_centavos:INTEGER
 - **`compras_lotes`**: id:INTEGER, data:TEXT, tipo:TEXT, descricao:TEXT, colecao_id:INTEGER, valor_total_centavos:INTEGER, observacao:TEXT, fornecedor:TEXT, frete_centavos:INTEGER, desconto_centavos:INTEGER, jogo:TEXT
 - **`despesas_operacionais`**: id:INTEGER, data:TEXT, categoria:TEXT, descricao:TEXT, valor_centavos:INTEGER
@@ -19,11 +21,23 @@ _Gerado automaticamente em 2026-12-21 16:35 por `scripts/build_context.py`._
 - **`vendas`**: id:INTEGER, data:TEXT, canal:TEXT, comprador:TEXT, subtotal_cartas_centavos:INTEGER, taxa_myp_centavos:INTEGER, frete_recebido_centavos:INTEGER, frete_custo_real_centavos:INTEGER, custo_embalagem_centavos:INTEGER, liquido_centavos:INTEGER, observacao:TEXT, codigo_rastreio:TEXT, transportadora:TEXT, melhor_envio_order_id:TEXT, melhor_envio_status:TEXT, cliente_id:INTEGER, desconto_centavos:INTEGER, forma_pagamento:TEXT, status_pagamento:TEXT
 
 ## Rotas FastAPI
-### `app.py` (66 linhas)
-- `GET /` -> `index()` (L36)
-- `GET /api/backup` -> `baixar_backup()` (L41)
-- `GET /api/backups` -> `listar_backups()` (L53)
-- `POST /api/backups/agora` -> `criar_backup_agora()` (L58)
+### `app.py` (80 linhas)
+- `GET /` -> `index()` (L50)
+- `GET /api/backup` -> `baixar_backup()` (L55)
+- `GET /api/backups` -> `listar_backups()` (L67)
+- `POST /api/backups/agora` -> `criar_backup_agora()` (L72)
+### `routers/bridge.py` (168 linhas)
+- `GET /api/bridge/config` -> `obter_config_bridge()` (L40)
+- `PUT /api/bridge/config` -> `salvar_config_bridge()` (L53)
+- `POST /api/bridge/config/rotacionar-token` -> `rotacionar_token_bridge()` (L62)
+- `GET /api/bridge/inbox` -> `listar_inbox_bridge()` (L71)
+- `GET /api/bridge/inbox/{inbox_id}` -> `obter_inbox_bridge()` (L80)
+- `PATCH /api/bridge/inbox/{inbox_id}` -> `atualizar_inbox_bridge()` (L89)
+- `POST /api/bridge/jobs` -> `criar_job_bridge()` (L98)
+- `GET /api/bridge/jobs/ativo` -> `obter_job_ativo_bridge()` (L104)
+- `PATCH /api/bridge/jobs/{job_id}` -> `atualizar_job_bridge()` (L110)
+- `GET /api/bridge/ping` -> `ping_bridge()` (L126)
+- `GET /api/bridge/colecoes` -> `listar_colecoes_bridge()` (L141)
 ### `routers/clientes.py` (115 linhas)
 - `GET /api/clientes` -> `listar_clientes()` (L11)
 - `POST /api/clientes` -> `criar_cliente()` (L39)
@@ -158,25 +172,36 @@ _Gerado automaticamente em 2026-12-21 16:35 por `scripts/build_context.py`._
 - `ClassificadorAplicarItemIn` (BaseModel) L437: estoque_item_id, pasta
 - `ClassificadorAplicarIn` (BaseModel) L442: itens
 - `MesclarDuplicadasIn` (BaseModel) L446: itens_ids
+- `BridgeConfigUpdateIn` (BaseModel) L450: ativo, backup_antes_mutacao
+- `BridgeInboxPatchIn` (BaseModel) L455: status, colecao_id
+- `BridgeJobCreateIn` (BaseModel) L460: tipo, modo, itens
+- `BridgeJobPatchIn` (BaseModel) L466: status, indice_atual, resultados, resultado_append
+### `services/bridge.py`
+- `BridgeDisabledError` (Exception) L12: 
+- `BridgeAuthError` (Exception) L16: 
 ### `services/lote_estoque.py`
 - `SnapshotNaoEncontradoError` (Exception) L21: 
 - `ConflitoUndoError` (Exception) L25: 
 
 ## Funções Auxiliares Python
-### `app.py` (66 linhas)
-- `lifespan(_app)` (L15), `global_exception_handler(request, exc)` (L31)
-### `database.py` (467 linhas)
-- `get_conn()` (L10), `init_db()` (L18), `parse_centavos(valor)` (L292), `parse_int(valor, default)` (L314), `format_csv_preco(centavos)` (L326), `extrair_slug_colecao(filename)` (L332), `normalizar_texto(texto)` (L340), `normalizar_jogo(jogo)` (L345), `detectar_jogo_por_registros(registros, filename, jogo_manual)` (L350), `normalizar_codigo_carta(codigo)` (L366), `extrair_tags_variante(nome)` (L402), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L449)
+### `app.py` (80 linhas)
+- `lifespan(_app)` (L16), `global_exception_handler(request, exc)` (L45)
+### `database.py` (500 linhas)
+- `get_conn()` (L10), `init_db()` (L18), `parse_centavos(valor)` (L325), `parse_int(valor, default)` (L347), `format_csv_preco(centavos)` (L359), `extrair_slug_colecao(filename)` (L365), `normalizar_texto(texto)` (L373), `normalizar_jogo(jogo)` (L378), `detectar_jogo_por_registros(registros, filename, jogo_manual)` (L383), `normalizar_codigo_carta(codigo)` (L399), `extrair_tags_variante(nome)` (L435), `mapear_raridade_myp_detalhado(raridade_yugipedia, opcoes_myp)` (L482)
+### `routers/bridge.py` (168 linhas)
+- `exigir_token_bridge(x_ygo_bridge_token)` (L17), `exigir_local_ou_token_bridge(request, x_ygo_bridge_token)` (L29)
 ### `routers/importacao.py` (561 linhas)
 - `_ler_csv_upload(raw_bytes)` (L16), `_garantir_colecao(conn, slug, nome_exibicao, jogo)` (L31), `_processar_sync_log(registros, col_id_forcado, slug)` (L46), `_classificar_csv(headers)` (L191), `_processar_csv_unico(tipo, registros, filename, col_id_forcado, colecao_slug_manual, jogo_manual)` (L208)
 ### `routers/vendas.py` (446 linhas)
 - `consultar_vendas_filtradas(conn, q, canal, status_pagamento, cliente_id, data_ini, data_fim)` (L17)
-### `schemas.py` (447 linhas)
+### `schemas.py` (470 linhas)
 - `_validar_int_centavos(v)` (L404)
 ### `services/__init__.py` (6 linhas)
 - `agora_iso()` (L4)
-### `services/backup.py` (119 linhas)
-- `obter_dir_backups(db_path)` (L11), `executar_backup_sqlite(destino, origem)` (L16), `_rotacionar_backups_automaticos(backups_dir, manter)` (L39), `garantir_backup_diario(manter, db_path)` (L54), `criar_backup_manual(db_path)` (L78), `listar_backups(db_path)` (L94)
+### `services/backup.py` (173 linhas)
+- `obter_dir_backups(db_path)` (L13), `executar_backup_sqlite(destino, origem)` (L18), `_rotacionar_backups_automaticos(backups_dir, manter)` (L41), `garantir_backup_diario(manter, db_path)` (L56), `criar_backup_manual(db_path)` (L80), `_sanitizar_motivo_backup(motivo)` (L96), `_rotacionar_backups_bridge(backups_dir, manter)` (L101), `criar_backup_pre_mutacao(motivo, manter, db_path)` (L116), `listar_backups(db_path)` (L143)
+### `services/bridge.py` (342 linhas)
+- `_salvar_config_bridge(conn, cfg)` (L20), `obter_ou_criar_config_bridge(conn)` (L40), `mascarar_config_bridge(cfg, revelar_token)` (L64), `atualizar_config_bridge(conn, dados)` (L83), `rotacionar_token_bridge(conn)` (L92), `validar_token_bridge(conn, header_token)` (L98), `garantir_backup_se_ativo(conn, motivo)` (L108), `criar_ou_atualizar_inbox(conn, tipo, titulo, payload, resumo, colecao_id, referencia_externa, substituir_pendente_mesma_colecao, substituir_pendente_mesma_ref)` (L115), `contar_inbox_pendentes_por_tipo(conn)` (L172), `listar_inbox(conn, status, tipo)` (L185), `obter_inbox_detalhe(conn, inbox_id)` (L221), `atualizar_inbox_status(conn, inbox_id, status, colecao_id)` (L248), `_decodificar_job(row)` (L262), `criar_job(conn, tipo, modo, itens)` (L277), `obter_job_ativo(conn)` (L299), `atualizar_job(conn, job_id, status, indice_atual, resultados, resultado_append)` (L310)
 ### `services/classificador_pastas.py` (374 linhas)
 - `_chave_regras_jogo(jogo)` (L106), `obter_regras_padrao(jogo)` (L110), `extrair_sigla_set(codigo)` (L116), `_normalizar_regra(regra)` (L132), `carregar_regras_pastas(conn, jogo)` (L156), `salvar_regras_pastas(conn, regras, jogo)` (L174), `_regra_casa_item(regra, item)` (L192), `_avaliar_item_regras(regras, item)` (L219), `simular_classificacao_pastas(conn, colecao_id, apenas_sem_pasta, apenas_em_estoque, jogo)` (L228), `aplicar_classificacao_pastas(conn, itens)` (L322)
 ### `services/compras.py` (399 linhas)

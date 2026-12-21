@@ -37,6 +37,61 @@ class PrecificacaoLote(BaseModel):
     piso_centavos: int = 50
     arredondamento_centavos: int = 10
     escopo: str = "sem_preco"
+    ignorar_multi_raridade: bool = True
+    ignorar_raridade_premium: bool = False
+    preservar_manuais: bool = False
+    max_queda_pct: Optional[float] = None
+    usar_tiers: bool = False
+    itens_ids_permitidos: Optional[list[int]] = None
+
+
+class TierPrecificacaoIn(BaseModel):
+    nome: str
+    ate_centavos: Optional[int] = None
+    base: str = "livro_p2"
+    percentual: float = 0.0
+    piso_centavos: int = 50
+    arredondamento_centavos: int = 10
+    revisao_manual: bool = False
+
+
+class ConfigPrecificacaoIn(BaseModel):
+    meu_apelido_myp: str = ""
+    taxa_myp_pct: float = 11.0
+    max_queda_pct: float = 25.0
+    bloquear_multi_raridade: bool = True
+    preservar_manuais: bool = True
+    raridades_premium_ygo: list[str] = Field(default_factory=list)
+    raridades_premium_pkm: list[str] = Field(default_factory=list)
+    fator_qualidade: dict[str, float] = Field(default_factory=dict)
+    fator_idioma_outros: float = 0.90
+    tiers_ativos: bool = False
+    tiers: list[TierPrecificacaoIn] = Field(default_factory=list)
+
+
+class LivroOfertaItemIn(BaseModel):
+    raridade: str = ""
+    qualidade: str = "NM"
+    idioma: str = "PT"
+    quantidade: int = 1
+    preco_centavos: int
+    vendedor: str = ""
+
+    @field_validator("preco_centavos", mode="before")
+    @classmethod
+    def validar_preco_livro(cls, v):
+        return _validar_int_centavos(v)
+
+
+class LivroOfertasJsonIn(BaseModel):
+    schema_id: str = Field(default="controle_ygo_livro_myp_v1", alias="schema")
+    colecao_id: Optional[int] = None
+    jogo: str = "YGO"
+    idproduto: str
+    codigo: str = ""
+    nome: str = ""
+    ofertas: list[LivroOfertaItemIn] = Field(default_factory=list)
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class ReprecificacaoSeletiva(BaseModel):
@@ -208,6 +263,9 @@ class VendaUpdate(BaseModel):
     observacao: Optional[str] = None
     cliente_id: Optional[int] = None
     comprador: Optional[str] = None
+    frete_recebido_centavos: Optional[int] = None
+    frete_custo_real_centavos: Optional[int] = None
+    custo_embalagem_centavos: Optional[int] = None
 
 
 class PedidoMypCompradorIn(BaseModel):
@@ -387,3 +445,26 @@ class ClassificadorAplicarIn(BaseModel):
 
 class MesclarDuplicadasIn(BaseModel):
     itens_ids: list[int] = Field(min_length=2)
+
+
+class BridgeConfigUpdateIn(BaseModel):
+    ativo: Optional[bool] = None
+    backup_antes_mutacao: Optional[bool] = None
+
+
+class BridgeInboxPatchIn(BaseModel):
+    status: Literal["PENDENTE", "CONSUMIDO", "DESCARTADO"]
+    colecao_id: Optional[int] = None
+
+
+class BridgeJobCreateIn(BaseModel):
+    tipo: Literal["ATUALIZAR_COTACOES", "ATUALIZAR_LIVRO", "CONFERIR_PEDIDOS"]
+    modo: Literal["FETCH_LEITURA", "NAVEGACAO"] = "FETCH_LEITURA"
+    itens: list[dict] = Field(default_factory=list)
+
+
+class BridgeJobPatchIn(BaseModel):
+    status: Optional[Literal["ATIVO", "PAUSADO", "CONCLUIDO", "ABORTADO"]] = None
+    indice_atual: Optional[int] = Field(default=None, ge=0)
+    resultados: Optional[list[dict]] = None
+    resultado_append: Optional[dict] = None
