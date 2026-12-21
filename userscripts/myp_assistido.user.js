@@ -1,10 +1,14 @@
 // ==UserScript==
 // @name         MYP Cards - Cadastro Múltiplo Assistido
 // @namespace    https://mypcards.com/
-// @version      2.0.2
-// @description  Exporta catálogo, opções, estoque e livro de ofertas; importa CSV com trava anti-sobrescrita, fila assistida de cotação, Log de Confirmação CSV e exportação de Pedido de Venda (JSON) para o Controle YGO.
+// @version      2.1.0
+// @description  Exporta catálogo, opções, estoque e livro de ofertas; sincroniza direto via Ponte Local com o Controle YGO (upload linha-a-linha, fila multi-coleção, pedidos, status e rastreio).
 // @match        *://*.mypcards.com/*
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @connect      127.0.0.1
+// @connect      localhost
 // ==/UserScript==
 
 (function () {
@@ -12,7 +16,107 @@
 
     const DELAY_ENTRE_LINHAS_MS = 650;
     const TIMEOUT_SALVAMENTO_MS = 4000;
+    const DEFAULT_BRIDGE_URL = 'http://127.0.0.1:8000';
     let ultimoLogArquivo = null;
+    const uploadBridgeEstado = { ativo: false, pausado: false, cancelado: false };
+    let jobAtivoCache = null;
+
+    function obterBridgeUrl() {
+        return String(GM_getValue('ygo_bridge_url', DEFAULT_BRIDGE_URL) || DEFAULT_BRIDGE_URL).replace(/\/+$/, '');
+    }
+
+    function obterBridgeToken() {
+        return String(GM_getValue('ygo_bridge_token', '') || '').trim();
+    }
+
+    function bridgeApi(method, path, payload = null) {
+        const url = `${obterBridgeUrl()}${path}`;
+        const token = obterBridgeToken();
+        return new Promise((resolve, reject) => {
+            if (!token) {
+                reject(new Error('Token da Ponte não configurado. Clique em ⚙ Ponte e cole o token do Controle YGO.'));
+                return;
+            }
+            GM_xmlhttpRequest({
+                method,
+                url,
+                timeout: 15000,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-YGO-Bridge-Token': token,
+                },
+                data: payload !== null ? JSON.stringify(payload) : undefined,
+                onload: (resp) => {
+                    let data = null;
+                    try { data = JSON.parse(resp.responseText || '{}'); } catch (_) {}
+                    if (resp.status >= 200 && resp.status < 300) {
+                        resolve(data || {});
+                        return;
+                    }
+                    if (resp.status === 401) {
+                        reject(new Error('Token inválido — copie no botão Ponte do app.'));
+                        return;
+                    }
+                    if (resp.status === 503) {
+                        reject(new Error('Ponte pausada no app.'));
+                        return;
+                    }
+                    reject(new Error((data && data.detail) || `Erro HTTP ${resp.status} na Ponte.`));
+                },
+                onerror: () => reject(new Error('Servidor local desligado? Verifique http://127.0.0.1:8000.')),
+                ontimeout: () => reject(new Error('Tempo esgotado ao comunicar com o Controle YGO.')),
+            });
+        });
+    }
+
+    function htmlEhDesafioOuLogin(htmlText, respUrl = '') {
+        const txt = String(htmlText || '').toLowerCase();
+        const u = String(respUrl || '').toLowerCase();
+        return txt.includes('cf-challenge') || txt.includes('just a moment') || txt.includes('challenge-platform') || u.includes('/login') || u.includes('/entrar');
+    }
+
+    function criarBlocoConfigBridgeHtml(prefix) {
+        return `
+            <div id="${prefix}-cfg-ponte-box" style="display:none;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:7px;margin-bottom:7px;">
+                <input id="${prefix}-bridge-url" type="text" placeholder="http://127.0.0.1:8000" style="width:100%;box-sizing:border-box;margin-bottom:4px;padding:4px;font-size:10px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;" />
+                <input id="${prefix}-bridge-token" type="password" placeholder="Token da Ponte" style="width:100%;box-sizing:border-box;margin-bottom:4px;padding:4px;font-size:10px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;" />
+                <button id="${prefix}-bridge-testar" type="button" style="width:100%;padding:4px;background:#334155;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;">Salvar e Testar</button>
+                <div id="${prefix}-bridge-ping" style="font-size:10px;color:#94a3b8;margin-top:3px;"></div>
+            </div>`;
+    }
+
+    function ligarEventosConfigBridge(prefix, onConectado = null) {
+        const btnToggle = document.getElementById(`${prefix}-btn-cfg-ponte`);
+        const box = document.getElementById(`${prefix}-cfg-ponte-box`);
+        const inpUrl = document.getElementById(`${prefix}-bridge-url`);
+        const inpTok = document.getElementById(`${prefix}-bridge-token`);
+        const btnTestar = document.getElementById(`${prefix}-bridge-testar`);
+        const pingEl = document.getElementById(`${prefix}-bridge-ping`);
+        if (inpUrl) inpUrl.value = obterBridgeUrl();
+        if (inpTok) inpTok.value = obterBridgeToken();
+        if (btnToggle && box) {
+            btnToggle.addEventListener('click', () => {
+                box.style.display = box.style.display === 'none' ? 'block' : 'none';
+            });
+        }
+        if (btnTestar) {
+            btnTestar.addEventListener('click', async () => {
+                GM_setValue('ygo_bridge_url', (inpUrl?.value || '').trim() || DEFAULT_BRIDGE_URL);
+                GM_setValue('ygo_bridge_token', (inpTok?.value || '').trim());
+                if (pingEl) { pingEl.style.color = '#94a3b8'; pingEl.textContent = 'Testando...'; }
+                try {
+                    const res = await bridgeApi('GET', '/api/bridge/ping');
+                    if (pingEl) {
+                        pingEl.style.color = '#4ade80';
+                        pingEl.textContent = `● Conectado (v${res.versao_ponte}, ${res.total_colecoes} coleções)`;
+                    }
+                    if (onConectado) onConectado(res);
+                } catch (err) {
+                    if (pingEl) { pingEl.style.color = '#f87171'; pingEl.textContent = `● ${err.message}`; }
+                }
+            });
+        }
+    }
 
     function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
     function limparTexto(el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; }
@@ -520,7 +624,7 @@
         };
     }
 
-    function gerarCSVLog(colecao, logRegistros) {
+    function gerarCSVLog(colecao, logRegistros, { baixar = true } = {}) {
         const cabecalho = [
             'item_id_local', 'idestoque_final', 'idproduto', 'codigo', 'nome',
             'idioma', 'qualidade', 'raridade', 'status', 'quantidade', 'preco',
@@ -534,7 +638,7 @@
         ultimoLogArquivo = { nomeArquivo, linhas };
         const btnLog = document.getElementById('btn-download-log-myp');
         if (btnLog) btnLog.style.display = 'block';
-        baixarArquivoCSV(nomeArquivo, linhas);
+        if (baixar) baixarArquivoCSV(nomeArquivo, linhas);
     }
 
     async function processarArquivoCSV(file) {
@@ -777,25 +881,36 @@
         if (document.getElementById('myp-assist-panel')) return;
         const painel = document.createElement('div');
         painel.id = 'myp-assist-panel';
-        painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:300px';
+        painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:315px';
         const jogo = detectarJogoTelaMyp();
         const badgeCor = jogo === 'PKM' ? '#eab308;color:#0f172a' : '#2563eb;color:#fff';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Cadastro Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v2.0.2</span>
+                <span>MYP Cadastro Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span>
+                <span style="font-size:10px;color:#94a3b8;">v2.1.0 <button id="myp-btn-cfg-ponte" type="button" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:11px;padding:0 2px;">⚙</button></span>
             </div>
-            <div style="display:flex;gap:6px;margin-bottom:6px;">
-                <button id="btn-export-myp" type="button" style="flex:1;padding:6px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Exportar CSV</button>
-                <button id="btn-export-estoque-myp" type="button" style="flex:1;padding:6px;background:#7c3aed;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Exportar Estoque</button>
+            ${criarBlocoConfigBridgeHtml('myp')}
+            <div id="myp-job-ativo-bar" style="display:none;background:#0f172a;border:1px solid #2563eb;border-radius:6px;padding:6px;margin-bottom:6px;font-size:11px;"></div>
+            <div style="display:flex;gap:5px;margin-bottom:5px;">
+                <button id="btn-bridge-sync-col" type="button" style="flex:1;padding:7px 6px;background:#059669;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">⚡ Sincronizar → App</button>
+                <button id="btn-bridge-puxar-pend" type="button" style="flex:1;padding:7px 6px;background:#16a34a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">⚡ Puxar Pendentes</button>
             </div>
-            <div style="margin-bottom:6px;">
-                <button id="btn-import-myp" type="button" style="width:100%;padding:7px 8px;background:#059669;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;">Importar CSV e Preencher</button>
-            </div>
-            <div style="display:flex;gap:6px;margin-bottom:6px;">
-                <button id="btn-cotar-livro-myp" type="button" style="flex:1;padding:6px;background:#0891b2;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Cotar Livro (Fila)</button>
+            <div style="display:flex;gap:5px;margin-bottom:6px;">
+                <button id="btn-bridge-cotar-livro" type="button" style="flex:1;padding:6px;background:#0891b2;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">⚡ Cotar Livro (Direto)</button>
                 <button id="btn-pausar-livro-myp" type="button" style="display:none;padding:6px 8px;background:#475569;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:11px;">Pausar</button>
                 <button id="btn-cancelar-livro-myp" type="button" style="display:none;padding:6px 8px;background:#dc2626;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:11px;">Parar</button>
             </div>
+            <details style="margin-bottom:6px;">
+                <summary style="cursor:pointer;font-size:10px;color:#94a3b8;margin-bottom:5px;">Modo Arquivo CSV (Fallback)</summary>
+                <div style="display:flex;gap:6px;margin-bottom:5px;">
+                    <button id="btn-export-myp" type="button" style="flex:1;padding:5px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:10px;">Exportar CSV</button>
+                    <button id="btn-export-estoque-myp" type="button" style="flex:1;padding:5px;background:#7c3aed;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:10px;">Exportar Estoque</button>
+                </div>
+                <div style="display:flex;gap:6px;margin-bottom:5px;">
+                    <button id="btn-import-myp" type="button" style="flex:1;padding:5px;background:#065f46;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:10px;">Importar CSV</button>
+                    <button id="btn-cotar-livro-myp" type="button" style="flex:1;padding:5px;background:#155e75;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:10px;">Cotar Fila (Arq.)</button>
+                </div>
+            </details>
             <button id="btn-download-log-myp" type="button" style="display:none;width:100%;margin-bottom:6px;padding:6px;background:#d97706;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;">Baixar Último Log (CSV)</button>
             <input id="input-file-myp" type="file" accept=".csv,text/csv" style="display:none;" />
             <input id="input-fila-livro-myp" type="file" accept=".json,.csv,application/json,text/csv" style="display:none;" />
@@ -805,7 +920,12 @@
         document.body.appendChild(painel);
         statusEl = document.getElementById('status-myp-assist');
 
+        ligarEventosConfigBridge('myp', () => verificarEExecutarJobAtivo(false));
+
         const fileInput = document.getElementById('input-file-myp');
+        document.getElementById('btn-bridge-sync-col').addEventListener('click', (e) => sincronizarColecaoBridge(e.currentTarget));
+        document.getElementById('btn-bridge-puxar-pend').addEventListener('click', (e) => puxarPendentesEEnviarBridge(e.currentTarget));
+        document.getElementById('btn-bridge-cotar-livro').addEventListener('click', (e) => cotarLivroDiretoBridge(e.currentTarget));
         document.getElementById('btn-export-myp').addEventListener('click', exportarCSV);
         document.getElementById('btn-export-estoque-myp').addEventListener('click', exportarEstoqueCadastrado);
         document.getElementById('btn-import-myp').addEventListener('click', () => fileInput.click());
@@ -818,15 +938,22 @@
         const filaInput = document.getElementById('input-fila-livro-myp');
         document.getElementById('btn-cotar-livro-myp').addEventListener('click', () => filaInput.click());
         document.getElementById('btn-pausar-livro-myp').addEventListener('click', () => {
-            filaLivroEstado.pausado = !filaLivroEstado.pausado;
-            document.getElementById('btn-pausar-livro-myp').textContent = filaLivroEstado.pausado ? 'Retomar' : 'Pausar';
+            if (uploadBridgeEstado.ativo) {
+                uploadBridgeEstado.pausado = !uploadBridgeEstado.pausado;
+                document.getElementById('btn-pausar-livro-myp').textContent = uploadBridgeEstado.pausado ? 'Retomar' : 'Pausar';
+            } else {
+                filaLivroEstado.pausado = !filaLivroEstado.pausado;
+                document.getElementById('btn-pausar-livro-myp').textContent = filaLivroEstado.pausado ? 'Retomar' : 'Pausar';
+            }
         });
         document.getElementById('btn-cancelar-livro-myp').addEventListener('click', () => {
             filaLivroEstado.cancelado = true;
+            uploadBridgeEstado.cancelado = true;
         });
         filaInput.addEventListener('change', (e) => {
             if (e.target.files?.[0]) processarFilaCotacaoLivro(e.target.files[0]).finally(() => { filaInput.value = ''; });
         });
+        verificarEExecutarJobAtivo(false);
     }
 
     const MAPA_IDIOMA_MYP = {
@@ -1177,25 +1304,53 @@
         if (document.getElementById('myp-assist-panel')) return;
         const painel = document.createElement('div');
         painel.id = 'myp-assist-panel';
-        painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:300px';
+        painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:305px';
 
         const isVenda = ehPedidoDeVenda(article);
         const jogo = detectarJogoTelaMyp();
         const badgeCor = jogo === 'PKM' ? '#eab308;color:#0f172a' : '#2563eb;color:#fff';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Pedido Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span><span style="font-size:10px;color:#94a3b8;">v2.0.2</span>
+                <span>MYP Pedido Assistido <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${badgeCor};margin-left:4px;">${jogo}</span></span>
+                <span style="font-size:10px;color:#94a3b8;">v2.1.0 <button id="ped-btn-cfg-ponte" type="button" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:11px;padding:0 2px;">⚙</button></span>
             </div>
+            ${criarBlocoConfigBridgeHtml('ped')}
             ${isVenda
-                ? `<button id="btn-copiar-pedido-ygo" type="button" style="width:100%;padding:8px 10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:6px;">Copiar Pedido p/ Controle YGO</button>
+                ? `<button id="btn-enviar-pedido-bridge" type="button" style="width:100%;padding:8px 10px;background:#059669;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:5px;">⚡ Enviar Pedido → App</button>
+                   <button id="btn-copiar-pedido-ygo" type="button" style="width:100%;padding:6px 10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;margin-bottom:6px;">Copiar Pedido p/ Controle YGO</button>
+                   <div id="ped-rastreio-box" style="display:none;background:#1e3a5f;border:1px solid #38bdf8;border-radius:6px;padding:7px;margin-bottom:6px;font-size:11px;"></div>
                    <div id="status-myp-assist" style="color:#cbd5e1;font-size:11px;line-height:1.35;">Pedido de venda detectado.</div>`
                 : `<div id="status-myp-assist" style="color:#94a3b8;font-size:11px;line-height:1.35;">Tela de compra — exportação desativada.</div>`
             }
         `;
         document.body.appendChild(painel);
         statusEl = document.getElementById('status-myp-assist');
+        ligarEventosConfigBridge('ped');
 
         if (isVenda) {
+            document.getElementById('btn-enviar-pedido-bridge').addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                const dados = extrairPedidoVendaMyp();
+                if (!dados || !dados.itens.length) {
+                    atualizarStatus('Nenhum item encontrado neste pedido.');
+                    return;
+                }
+                btn.disabled = true;
+                atualizarStatus(`Enviando Pedido #${dados.pedido_id}...`);
+                try {
+                    const res = await bridgeApi('POST', '/api/bridge/myp/pedido', dados);
+                    if (res.acao === 'INBOX_CRIADA') {
+                        atualizarStatus(`Enviado para a Inbox do PDV! (#${res.pedido_id} · ${res.total_itens} item(ns))`);
+                    } else {
+                        const campos = (res.campos_atualizados || []).join(', ') || 'sem mudanças';
+                        atualizarStatus(`Venda #${res.venda_id} atualizada (${campos}).`);
+                    }
+                } catch (err) {
+                    atualizarStatus(err.message);
+                } finally {
+                    btn.disabled = false;
+                }
+            });
             document.getElementById('btn-copiar-pedido-ygo').addEventListener('click', async () => {
                 const dados = extrairPedidoVendaMyp();
                 if (!dados || !dados.itens.length) {
@@ -1211,6 +1366,10 @@
                     atualizarStatus('Permissão de clipboard bloqueada; copie manualmente.');
                 }
             });
+            const mId = (window.location.pathname || '').match(/\/pedido\/(\d+)/i);
+            if (mId && obterBridgeToken()) {
+                consultarRastreioPedidoBridge(mId[1]);
+            }
         }
     }
 
@@ -1560,8 +1719,16 @@
         const paginasVisitadas = new Set();
 
         const resp1 = await fetch(urlInicial, { credentials: 'same-origin' });
+        if (resp1.status === 403 || resp1.status === 429) {
+            if (opts.estado) opts.estado.pausado = true;
+            throw new Error(`HTTP ${resp1.status} (possível limite de taxa/Cloudflare) — fila pausada.`);
+        }
         if (!resp1.ok) return { ...meta, ofertas: [], paginas_lidas: 0 };
         const html1 = await resp1.text();
+        if (htmlEhDesafioOuLogin(html1, resp1.url || urlInicial)) {
+            if (opts.estado) opts.estado.pausado = true;
+            throw new Error('Desafio Cloudflare/login detectado — fila pausada.');
+        }
         const doc1 = new DOMParser().parseFromString(html1, 'text/html');
         const metaFinal = extrairMetaProdutoDoc(doc1, { ...meta, url: resp1.url || urlInicial });
         const pag = extrairPaginacaoLivroDoc(doc1, resp1.url || urlInicial);
@@ -1602,8 +1769,17 @@
 
                 const respP = await fetch(montarUrlPaginadaLivro(pag.baseUrl, pCert, pOutros), { credentials: 'same-origin' });
                 extras++;
+                if (respP.status === 403 || respP.status === 429) {
+                    if (opts.estado) opts.estado.pausado = true;
+                    break;
+                }
                 if (!respP.ok) break;
-                const docP = new DOMParser().parseFromString(await respP.text(), 'text/html');
+                const htmlP = await respP.text();
+                if (htmlEhDesafioOuLogin(htmlP, respP.url || '')) {
+                    if (opts.estado) opts.estado.pausado = true;
+                    break;
+                }
+                const docP = new DOMParser().parseFromString(htmlP, 'text/html');
                 const secP = extrairOfertasPorSecaoDoc(docP);
                 const alvosAntes = new Set(faltandoAlvos());
 
@@ -1646,16 +1822,21 @@
         const temPaginacao = !!document.querySelector('#lista-anuncio-lojistas-certificados ul.pagination, #lista-anuncio-demais-vendedores ul.pagination');
         const painel = document.createElement('div');
         painel.id = 'myp-livro-panel';
-        painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #0891b2;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:290px';
+        painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #0891b2;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:295px';
         painel.innerHTML = `
             <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-                <span>MYP Livro de Ofertas</span><span style="font-size:10px;color:#38bdf8;">v2.0.2</span>
+                <span>MYP Livro de Ofertas</span>
+                <span style="font-size:10px;color:#38bdf8;">v2.1.0 <button id="liv-btn-cfg-ponte" type="button" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:11px;padding:0 2px;">⚙</button></span>
             </div>
-            <button id="btn-copiar-livro-myp" type="button" style="width:100%;padding:7px 8px;background:#0891b2;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:6px;">Copiar Livro (Página Atual)</button>
-            ${temPaginacao ? '<button id="btn-copiar-livro-todas-myp" type="button" style="width:100%;padding:6px 8px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;margin-bottom:6px;">Copiar Todas as Páginas</button>' : ''}
+            ${criarBlocoConfigBridgeHtml('liv')}
+            <button id="btn-enviar-livro-bridge" type="button" style="width:100%;padding:7px 8px;background:#059669;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:5px;">⚡ Enviar Livro → App</button>
+            ${temPaginacao ? '<button id="btn-enviar-livro-todas-bridge" type="button" style="width:100%;padding:6px 8px;background:#047857;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;margin-bottom:5px;">⚡ Todas Páginas → App</button>' : ''}
+            <button id="btn-copiar-livro-myp" type="button" style="width:100%;padding:6px 8px;background:#0891b2;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;margin-bottom:5px;">Copiar Livro (Página Atual)</button>
+            ${temPaginacao ? '<button id="btn-copiar-livro-todas-myp" type="button" style="width:100%;padding:5px 8px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:10px;margin-bottom:5px;">Copiar Todas as Páginas</button>' : ''}
             <div id="status-myp-livro" style="color:#cbd5e1;font-size:11px;line-height:1.35;">Pronto para capturar ofertas desta carta.</div>
         `;
         document.body.appendChild(painel);
+        ligarEventosConfigBridge('liv');
         const st = document.getElementById('status-myp-livro');
         const copiarPayload = async (payload) => {
             if (!payload.ofertas.length) {
@@ -1671,6 +1852,39 @@
                 st.textContent = 'Clipboard bloqueado; copie manualmente no modal.';
             }
         };
+        const enviarPayloadBridge = async (payload) => {
+            if (!payload.ofertas.length) {
+                st.textContent = 'Nenhuma oferta encontrada nesta página.';
+                return;
+            }
+            try {
+                const res = await bridgeApi('POST', '/api/bridge/myp/livro-ofertas', { registros: [payload] });
+                st.textContent = `Enviado! ${res.ofertas_validas || 0} oferta(s) válida(s) (${res.cartas_atualizadas || 0} carta(s)).`;
+            } catch (err) {
+                st.textContent = err.message;
+            }
+        };
+        document.getElementById('btn-enviar-livro-bridge').addEventListener('click', async () => {
+            const meta = extrairMetaProdutoDoc(document, { url: window.location.href });
+            await enviarPayloadBridge(extrairOfertasDeDocumento(document, meta));
+        });
+        const btnTodasBr = document.getElementById('btn-enviar-livro-todas-bridge');
+        if (btnTodasBr) {
+            btnTodasBr.addEventListener('click', async () => {
+                btnTodasBr.disabled = true;
+                try {
+                    const meta = extrairMetaProdutoDoc(document, { url: window.location.href });
+                    const payload = await coletarOfertasComPaginacaoInteligente(window.location.href, meta, [], {
+                        todasPaginas: true,
+                        maxPaginasExtra: 20,
+                        onProgresso: (msg) => { st.textContent = `Buscando ${msg}...`; },
+                    });
+                    await enviarPayloadBridge(payload);
+                } finally {
+                    btnTodasBr.disabled = false;
+                }
+            });
+        }
         document.getElementById('btn-copiar-livro-myp').addEventListener('click', async () => {
             const meta = extrairMetaProdutoDoc(document, { url: window.location.href });
             const payload = extrairOfertasDeDocumento(document, meta);
@@ -1782,6 +1996,505 @@
         }
     }
 
+    function extrairDadosColecaoDocumento(doc, urlStr = window.location.href) {
+        const u = new URL(urlStr, window.location.origin);
+        const params = u.searchParams;
+        const myp_idedicao = params.get('idedicao') || '';
+        const myp_idmarca = params.get('idmarca') || '';
+        let nomeExib = '';
+        for (const span of doc.querySelectorAll('.coluna-4 span')) {
+            const t = limparTexto(span);
+            if (/Edi[cç][aã]o\s*:/i.test(t)) {
+                const b = span.querySelector('b');
+                nomeExib = (b ? b.textContent : t.replace(/^.*?Edi[cç][aã]o\s*:\s*/i, '')).replace(/\s*\/\s*$/, '').trim();
+                if (nomeExib) break;
+            }
+        }
+        const nome_slug = nomeExib ? sanitizarNomeArquivo(nomeExib) : obterNomeColecao();
+        const jogo = myp_idmarca === '2' || /\/pokemon\//i.test(urlStr) || doc.querySelector('a[href*="/pokemon/produto/"]') ? 'PKM' : 'YGO';
+        const linhas = [];
+        doc.querySelectorAll('.detail-grid .row').forEach((row) => {
+            const obj = montarObjetoLinha(row);
+            if (obj) linhas.push(obj);
+        });
+        const p = linhas[0];
+        const opcoes = p ? {
+            idiomas: extrairOpcoesSelect(p.selIdioma).map((o) => o.texto),
+            qualidades: extrairOpcoesSelect(p.selQualidade).map((o) => o.texto),
+            raridades: extrairOpcoesSelect(p.selRaridade).map((o) => o.texto),
+            status: extrairOpcoesSelect(p.selStatus).map((o) => o.texto),
+        } : null;
+        const catalogo = linhas.map((item) => ({
+            idproduto: item.idProduto,
+            codigo: item.codigo,
+            nome: item.nome,
+            qtd_mercado: item.qtdMercado,
+            min_preco: item.minPreco,
+            med_preco: item.medPreco,
+            idioma: item.idiomaTexto,
+            qualidade: item.qualidadeTexto,
+            raridade: item.raridadeTexto,
+            status: item.statusTexto,
+        }));
+        const estoque_cadastrado = linhas.filter((item) => {
+            const qtdNum = parseInt(item.qtdAtual.replace(/\D+/g, ''), 10);
+            const precoNum = parseNumero(item.precoAtual);
+            return Boolean(item.idEstoque) || (Number.isFinite(qtdNum) && qtdNum > 0) || (Number.isFinite(precoNum) && precoNum > 0);
+        }).map((item) => ({
+            idestoque: item.idEstoque,
+            idproduto: item.idProduto,
+            codigo: item.codigo,
+            nome: item.nome,
+            idioma: item.idiomaTexto,
+            qualidade: item.qualidadeTexto,
+            raridade: item.raridadeTexto,
+            status: item.statusTexto,
+            quantidade_cadastrada: item.qtdAtual,
+            preco_cadastrado: item.precoAtual,
+            min_preco_tela: item.minPreco,
+            med_preco_tela: item.medPreco,
+        }));
+        return { nome_slug, nome_exibicao: nomeExib || nome_slug, jogo, myp_idedicao, myp_idmarca, myp_url: urlStr, opcoes, catalogo, estoque_cadastrado };
+    }
+
+    async function sincronizarColecaoBridge(btn) {
+        const dados = extrairDadosColecaoDocumento(document, window.location.href);
+        if (!dados.catalogo.length) {
+            atualizarStatus('Nenhuma linha de cadastro múltiplo encontrada nesta tela.');
+            return;
+        }
+        if (btn) btn.disabled = true;
+        atualizarStatus(`Sincronizando ${dados.catalogo.length} cartas com o Controle YGO...`);
+        try {
+            const res = await bridgeApi('POST', '/api/bridge/myp/sincronizar-colecao', dados);
+            const msgDiff = res.diff_divergentes > 0 ? ` · ⚠ ${res.diff_divergentes} divergência(s) na Inbox!` : '';
+            atualizarStatus(`Sync OK: ${res.novas_cartas} nova(s), ${res.cotacoes_atualizadas} cotação(ões)${msgDiff}`);
+        } catch (err) {
+            atualizarStatus(err.message);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async function puxarPendentesEEnviarBridge(btn) {
+        const params = new URLSearchParams(window.location.search || '');
+        const idEd = params.get('idedicao') || '';
+        const slug = obterNomeColecao();
+        if (btn) btn.disabled = true;
+        atualizarStatus('Buscando pendentes no Controle YGO...');
+        let lote;
+        try {
+            lote = await bridgeApi('GET', `/api/bridge/myp/pendentes?myp_idedicao=${encodeURIComponent(idEd)}&nome_slug=${encodeURIComponent(slug)}`);
+        } catch (err) {
+            atualizarStatus(err.message);
+            if (btn) btn.disabled = false;
+            return;
+        }
+        const registros = lote.itens || [];
+        if (!registros.length) {
+            atualizarStatus('Nenhum item pendente para subir.');
+            if (btn) btn.disabled = false;
+            return;
+        }
+        const nCriar = registros.filter((r) => r.acao === 'CRIAR').length;
+        const nZerar = registros.filter((r) => r.acao === 'ZERAR').length;
+        const okConfirm = confirm([
+            `Subir ${registros.length} item(ns) de '${lote.colecao_slug}' via Ponte Direta?`,
+            nCriar ? `• Novas linhas via '+': ${nCriar}` : '',
+            nZerar ? `• Remoções (ZERAR): ${nZerar}` : '',
+            lote.backup_arquivo ? `• Backup pré-mutação: ${lote.backup_arquivo}` : '',
+        ].filter(Boolean).join('\n'));
+        if (!okConfirm) {
+            atualizarStatus('Upload via Ponte cancelado.');
+            if (btn) btn.disabled = false;
+            return;
+        }
+
+        const linhasPagina = obterLinhasCarta();
+        const usadas = new Set();
+        const btnPausa = document.getElementById('btn-pausar-livro-myp');
+        const btnCancel = document.getElementById('btn-cancelar-livro-myp');
+        uploadBridgeEstado.ativo = true;
+        uploadBridgeEstado.pausado = false;
+        uploadBridgeEstado.cancelado = false;
+        if (btnPausa) { btnPausa.style.display = 'inline-block'; btnPausa.textContent = 'Pausar'; }
+        if (btnCancel) btnCancel.style.display = 'inline-block';
+
+        const detalhesLog = [];
+        let ok = 0, falhas = 0;
+        for (let i = 0; i < registros.length; i++) {
+            while (uploadBridgeEstado.pausado && !uploadBridgeEstado.cancelado) {
+                atualizarStatus(`Upload pausado (${i}/${registros.length}).`);
+                await sleep(400);
+            }
+            if (uploadBridgeEstado.cancelado) break;
+
+            const reg = registros[i];
+            const ehZerar = Number(reg.quantidade) === 0 || String(reg.acao || '').toUpperCase() === 'ZERAR';
+            const match = encontrarLinhaCorrespondente(linhasPagina, reg, usadas);
+            let linhaAlvo = match.linha;
+            const criarViaAdd = match.bloqueio === 'CRIAR_VIA_BOTAO_ADD' && !ehZerar;
+            const linhaRef = criarViaAdd ? match.linhaRef : linhaAlvo;
+
+            const confirmar = async (resultado, idEstFinal, detalhe) => {
+                detalhesLog.push(montarLinhaLog(reg, idEstFinal, resultado, detalhe));
+                try {
+                    await bridgeApi('POST', '/api/bridge/myp/confirmar-item', {
+                        colecao_id: lote.colecao_id,
+                        item_id_local: reg.item_id_local,
+                        idestoque_final: idEstFinal,
+                        idproduto: reg.idproduto,
+                        codigo: reg.codigo,
+                        nome: reg.nome,
+                        idioma: reg.idioma,
+                        qualidade: reg.qualidade,
+                        raridade: reg.raridade,
+                        status: reg.status,
+                        quantidade: reg.quantidade,
+                        preco: reg.preco || '',
+                        acao: reg.acao || '',
+                        sync_resultado: resultado,
+                        detalhe,
+                    });
+                } catch (_) {}
+            };
+
+            if (!linhaRef) {
+                falhas++;
+                await confirmar(match.bloqueio || 'NAO_ENCONTRADA', '', 'Não encontrada ou bloqueada na tela');
+                continue;
+            }
+            atualizarStatus(`${i + 1}/${registros.length}: ${ehZerar ? 'Zerando' : (criarViaAdd ? 'Criando +' : 'Enviando')} ${reg.codigo}...`);
+            if (criarViaAdd) {
+                linhaAlvo = await criarNovaLinhaViaBotaoAdd(linhaRef);
+                if (!linhaAlvo) {
+                    falhas++;
+                    await confirmar('ERRO_CRIAR_LINHA_MYP', '', 'Falha ao clicar no botão + (add-estoque)');
+                    continue;
+                }
+            }
+            usadas.add(linhaAlvo);
+            linhaAlvo.row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (ehZerar) {
+                preencherInput(linhaAlvo.inputQtd, '0');
+            } else {
+                const precoFmt = formatarPrecoParaCampo(reg.preco, linhaAlvo.minPreco || linhaAlvo.medPreco);
+                const faltantes = [];
+                if (reg.idioma && !definirSelect(linhaAlvo.selIdioma, reg.idioma, { estrito: true })) faltantes.push(`idioma:${reg.idioma}`);
+                if (reg.qualidade && !definirSelect(linhaAlvo.selQualidade, reg.qualidade, { estrito: true })) faltantes.push(`qual:${reg.qualidade}`);
+                if (reg.raridade && !definirSelect(linhaAlvo.selRaridade, reg.raridade, { estrito: true, mapaAliases: ALIASES_RARIDADE_MYP })) faltantes.push(`rar:${reg.raridade}`);
+                if (faltantes.length || !precoFmt) {
+                    falhas++;
+                    linhaAlvo.row.style.outline = '2px solid #e74c3c';
+                    await confirmar('ERRO_SELECT_NAO_ENCONTRADO', '', `Bloqueado (${faltantes.join(', ') || 'preco'})`);
+                    continue;
+                }
+                if (reg.status) definirSelect(linhaAlvo.selStatus, reg.status, { estrito: false });
+                await sleep(140);
+                preencherInput(linhaAlvo.inputQtd, String(reg.quantidade));
+                await sleep(120);
+                preencherInput(linhaAlvo.inputPreco, precoFmt);
+            }
+
+            const resSave = await aguardarSalvamento(linhaAlvo.row, { ehZerar });
+            const idEstDepois = (linhaAlvo.row.querySelector('input[name="Estoque[idestoque]"]')?.value || '').trim();
+            if (resSave.ok) {
+                ok++;
+                linhaAlvo.row.style.outline = ehZerar ? '2px solid #f59e0b' : '2px solid #2ecc71';
+                await confirmar('OK', idEstDepois, ehZerar ? 'Zerado no MYP' : 'Salvo no MYP');
+            } else {
+                falhas++;
+                linhaAlvo.row.style.outline = '2px solid #e74c3c';
+                await confirmar(resSave.codigoErro || 'FALHA_SALVAMENTO', idEstDepois, resSave.detalhe || 'Falha ao salvar');
+            }
+            if (i < registros.length - 1 && !uploadBridgeEstado.cancelado) {
+                await sleep(DELAY_ENTRE_LINHAS_MS + Math.floor(Math.random() * 400));
+            }
+        }
+
+        uploadBridgeEstado.ativo = false;
+        if (btnPausa) btnPausa.style.display = 'none';
+        if (btnCancel) btnCancel.style.display = 'none';
+        if (btn) btn.disabled = false;
+
+        gerarCSVLog(lote.colecao_slug, detalhesLog, { baixar: false });
+        try {
+            await bridgeApi('POST', '/api/bridge/myp/finalizar-sync', {
+                colecao_id: lote.colecao_id,
+                colecao_slug: lote.colecao_slug,
+                detalhes: detalhesLog,
+            });
+        } catch (_) {}
+        atualizarStatus(`Upload Ponte concluído: ${ok} OK, ${falhas} falha(s)/pendente(s).`);
+    }
+
+    async function cotarLivroDiretoBridge(btn, colecaoOpts = null) {
+        const params = new URLSearchParams(window.location.search || '');
+        const colId = colecaoOpts?.colecao_id || '';
+        const idEd = colecaoOpts?.myp_idedicao || params.get('idedicao') || '';
+        const slug = colecaoOpts?.nome_slug || obterNomeColecao();
+        if (btn) btn.disabled = true;
+        let fila;
+        try {
+            fila = await bridgeApi('GET', `/api/bridge/myp/fila-cotacao?colecao_id=${encodeURIComponent(colId)}&myp_idedicao=${encodeURIComponent(idEd)}&nome_slug=${encodeURIComponent(slug)}`);
+        } catch (err) {
+            atualizarStatus(err.message);
+            if (btn) btn.disabled = false;
+            return { ok: false, erro: err.message };
+        }
+        const itens = fila.itens || [];
+        if (!itens.length) {
+            atualizarStatus('Fila de cotação vazia para esta coleção.');
+            if (btn) btn.disabled = false;
+            return { ok: true, ofertas: 0 };
+        }
+        const btnPausa = document.getElementById('btn-pausar-livro-myp');
+        const btnCancel = document.getElementById('btn-cancelar-livro-myp');
+        filaLivroEstado.ativo = true;
+        filaLivroEstado.pausado = false;
+        filaLivroEstado.cancelado = false;
+        if (btnPausa) { btnPausa.style.display = 'inline-block'; btnPausa.textContent = 'Pausar'; }
+        if (btnCancel) btnCancel.style.display = 'inline-block';
+
+        let totalOfertas = 0;
+        for (let i = 0; i < itens.length; i++) {
+            while (filaLivroEstado.pausado && !filaLivroEstado.cancelado) {
+                atualizarStatus(`Cotação pausada (${i}/${itens.length}).`);
+                await sleep(400);
+            }
+            if (filaLivroEstado.cancelado) break;
+            const it = itens[i];
+            atualizarStatus(`Livro ${i + 1}/${itens.length}: ${it.nome || it.idproduto}...`);
+            try {
+                const cap = await coletarOfertasComPaginacaoInteligente(it.url, it, it.raridades_alvo || [], {
+                    estado: filaLivroEstado,
+                    maxPaginasExtra: 12,
+                });
+                if (cap.ofertas && cap.ofertas.length) {
+                    const resEnv = await bridgeApi('POST', '/api/bridge/myp/livro-ofertas', {
+                        colecao_id: fila.colecao_id,
+                        registros: [cap],
+                    });
+                    totalOfertas += resEnv.ofertas_validas || 0;
+                }
+            } catch (err) {
+                atualizarStatus(err.message);
+                if (filaLivroEstado.pausado) break;
+            }
+            if (i < itens.length - 1 && !filaLivroEstado.cancelado) {
+                await sleep(1500 + Math.floor(Math.random() * 1300));
+            }
+        }
+        filaLivroEstado.ativo = false;
+        if (btnPausa) btnPausa.style.display = 'none';
+        if (btnCancel) btnCancel.style.display = 'none';
+        if (btn) btn.disabled = false;
+        atualizarStatus(`Livro direto concluído: ${totalOfertas} oferta(s) enviada(s).`);
+        return { ok: true, ofertas: totalOfertas };
+    }
+
+    const jobExecEstado = { pausado: false, abortado: false };
+
+    async function verificarEExecutarJobAtivo(executar = false) {
+        const bar = document.getElementById('myp-job-ativo-bar');
+        if (!bar || !obterBridgeToken()) return;
+        let job = jobAtivoCache;
+        if (!executar) {
+            try {
+                const res = await bridgeApi('GET', '/api/bridge/jobs/ativo');
+                job = res.job || null;
+                jobAtivoCache = job;
+            } catch (_) {
+                return;
+            }
+        }
+        if (!job) {
+            bar.style.display = 'none';
+            bar.innerHTML = '';
+            return;
+        }
+        const itens = job.itens || [];
+        const idxAtual = job.indice_atual || 0;
+        bar.style.display = 'block';
+        bar.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+                <span><strong>Fila:</strong> ${job.tipo} (${idxAtual}/${itens.length})</span>
+                <div style="display:flex;gap:3px;">
+                    <button id="btn-job-exec" type="button" style="padding:3px 6px;background:#2563eb;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;">▶ Executar Fila</button>
+                    <button id="btn-job-pausar" type="button" style="padding:3px 6px;background:#475569;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;">Pausar</button>
+                    <button id="btn-job-abort" type="button" style="padding:3px 6px;background:#dc2626;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;">Abortar</button>
+                </div>
+            </div>`;
+        document.getElementById('btn-job-exec').addEventListener('click', () => verificarEExecutarJobAtivo(true));
+        document.getElementById('btn-job-pausar').addEventListener('click', async () => {
+            jobExecEstado.pausado = true;
+            try {
+                await bridgeApi('PATCH', `/api/bridge/jobs/${job.id}`, { status: 'PAUSADO' });
+                atualizarStatus('Fila multi-coleção pausada.');
+            } catch (err) { atualizarStatus(err.message); }
+        });
+        document.getElementById('btn-job-abort').addEventListener('click', async () => {
+            jobExecEstado.abortado = true;
+            try {
+                await bridgeApi('PATCH', `/api/bridge/jobs/${job.id}`, { status: 'ABORTADO' });
+                jobAtivoCache = null;
+                bar.style.display = 'none';
+                atualizarStatus('Fila multi-coleção abortada.');
+            } catch (err) { atualizarStatus(err.message); }
+        });
+        if (!executar) return;
+
+        jobExecEstado.pausado = false;
+        jobExecEstado.abortado = false;
+        for (let i = idxAtual; i < itens.length; i++) {
+            if (jobExecEstado.abortado || jobExecEstado.pausado) return;
+            const it = itens[i];
+            atualizarStatus(`Job ${i + 1}/${itens.length}: ${it.nome_exibicao || it.nome_slug}...`);
+            if (job.tipo === 'ATUALIZAR_COTACOES') {
+                const resp = await fetch(it.url, { credentials: 'include' });
+                const html = resp.ok ? await resp.text() : '';
+                if (!resp.ok || resp.status === 403 || resp.status === 429 || htmlEhDesafioOuLogin(html, resp.url)) {
+                    await bridgeApi('PATCH', `/api/bridge/jobs/${job.id}`, { status: 'PAUSADO', indice_atual: i });
+                    atualizarStatus(`Job pausado em ${it.nome_exibicao} (login/Cloudflare ou HTTP ${resp.status}).`);
+                    return;
+                }
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const dados = extrairDadosColecaoDocumento(doc, it.url);
+                dados.colecao_id = it.colecao_id;
+                const syncRes = await bridgeApi('POST', '/api/bridge/myp/sincronizar-colecao', dados);
+                await bridgeApi('PATCH', `/api/bridge/jobs/${job.id}`, {
+                    indice_atual: i + 1,
+                    resultado_append: { colecao_id: it.colecao_id, ...syncRes },
+                });
+            } else if (job.tipo === 'ATUALIZAR_LIVRO') {
+                const rLiv = await cotarLivroDiretoBridge(null, it);
+                await bridgeApi('PATCH', `/api/bridge/jobs/${job.id}`, {
+                    indice_atual: i + 1,
+                    resultado_append: { colecao_id: it.colecao_id, ...rLiv },
+                });
+            }
+            if (i < itens.length - 1 && !jobExecEstado.abortado && !jobExecEstado.pausado) {
+                await sleep(2200 + Math.floor(Math.random() * 1400));
+            }
+        }
+        if (jobExecEstado.abortado || jobExecEstado.pausado) return;
+        await bridgeApi('PATCH', `/api/bridge/jobs/${job.id}`, { status: 'CONCLUIDO', indice_atual: itens.length });
+        jobAtivoCache = null;
+        bar.style.display = 'none';
+        atualizarStatus(`Fila ${job.tipo} concluída (${itens.length}/${itens.length})!`);
+    }
+
+    async function consultarRastreioPedidoBridge(pedidoId) {
+        const box = document.getElementById('ped-rastreio-box');
+        if (!box) return;
+        try {
+            const res = await bridgeApi('GET', `/api/bridge/myp/pedido/${encodeURIComponent(pedidoId)}/rastreio`);
+            if (!res.encontrado || !res.codigo_rastreio) return;
+            const statusBoxTxt = (document.querySelector('#status-box')?.textContent || '').toUpperCase();
+            if (statusBoxTxt.includes(res.codigo_rastreio.toUpperCase())) return;
+            box.style.display = 'block';
+            box.innerHTML = `
+                <div style="font-weight:700;color:#7dd3fc;margin-bottom:3px;">Rastreio pronto no Controle YGO</div>
+                <div style="margin-bottom:5px;"><code>${res.codigo_rastreio}</code> ${res.transportadora ? `(${res.transportadora})` : ''}</div>
+                <div style="display:flex;gap:4px;">
+                    <button id="btn-preencher-rastreio-myp" type="button" style="flex:1;padding:5px;background:#0284c7;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;">Preencher Rastreio no MYP</button>
+                    <button id="btn-copiar-rastreio-myp" type="button" style="padding:5px 8px;background:#334155;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;">Copiar</button>
+                </div>`;
+            document.getElementById('btn-copiar-rastreio-myp').addEventListener('click', async () => {
+                try { await navigator.clipboard.writeText(res.codigo_rastreio); atualizarStatus('Código de rastreio copiado!'); } catch (_) {}
+            });
+            document.getElementById('btn-preencher-rastreio-myp').addEventListener('click', () => {
+                const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type]), textarea')).filter((el) => el.offsetParent !== null);
+                let preencheu = false;
+                for (const el of inputs) {
+                    const key = `${el.name || ''} ${el.id || ''} ${el.placeholder || ''}`.toLowerCase();
+                    if (/rastreio|tracking|codigo_envio|objeto/.test(key)) {
+                        preencherInput(el, res.codigo_rastreio);
+                        el.style.border = '2px solid #22c55e';
+                        preencheu = true;
+                    } else if (el.tagName === 'TEXTAREA' && /observa|mensag|nota/.test(key) && !el.value.trim()) {
+                        preencherInput(el, `${res.mensagem_padrao} ${res.codigo_rastreio}`);
+                        el.style.border = '2px solid #22c55e';
+                    }
+                }
+                atualizarStatus(preencheu
+                    ? 'Rastreio preenchido! Confira e clique em Salvar/Enviar manualmente.'
+                    : 'Campo de rastreio não encontrado nesta tela — use o botão Copiar.');
+            });
+        } catch (_) {}
+    }
+
+    function criarPainelListaVendas() {
+        if (document.getElementById('myp-assist-panel')) return;
+        const painel = document.createElement('div');
+        painel.id = 'myp-assist-panel';
+        painel.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;background:#141a24;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:system-ui,-apple-system,sans-serif;font-size:12px;width:295px';
+        painel.innerHTML = `
+            <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+                <span>MYP Vendas Assistido</span>
+                <span style="font-size:10px;color:#94a3b8;">v2.1.0 <button id="vnd-btn-cfg-ponte" type="button" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:11px;padding:0 2px;">⚙</button></span>
+            </div>
+            ${criarBlocoConfigBridgeHtml('vnd')}
+            <button id="btn-conferir-vendas-bridge" type="button" style="width:100%;padding:7px 8px;background:#059669;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-bottom:6px;">⚡ Conferir Status c/ App</button>
+            <div id="status-myp-assist" style="color:#cbd5e1;font-size:11px;line-height:1.35;">Lista de vendas detectada.</div>
+        `;
+        document.body.appendChild(painel);
+        statusEl = document.getElementById('status-myp-assist');
+        ligarEventosConfigBridge('vnd');
+        document.getElementById('btn-conferir-vendas-bridge').addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            const links = Array.from(document.querySelectorAll('a[href*="/pedido/"]'));
+            const mapaLinks = new Map();
+            const pedidos = [];
+            for (const a of links) {
+                const m = (a.getAttribute('href') || '').match(/\/pedido\/(\d+)/i);
+                if (!m || mapaLinks.has(m[1])) continue;
+                mapaLinks.set(m[1], a);
+                const container = a.closest('tr, .pedido-item, article, li') || a.parentElement;
+                const txt = limparTexto(container);
+                const mVal = txt.match(/R\$\s*[\d.,]+/i);
+                const statusMyp = /enviad|entreg|postad|finalizad/i.test(txt) ? 'Enviado' : (/pago|aprovado/i.test(txt) ? 'Pago' : 'Pendente');
+                pedidos.push({
+                    pedido_id: m[1],
+                    comprador: '',
+                    status_myp: statusMyp,
+                    status_pagamento: /pago|aprovado|enviad|entreg/i.test(txt) ? 'PAGO' : 'PENDENTE',
+                    valor_centavos: mVal ? (parseCentavosMyp(mVal[0]) || 0) : 0,
+                    url: a.href,
+                });
+            }
+            if (!pedidos.length) { atualizarStatus('Nenhum pedido encontrado na página.'); return; }
+            btn.disabled = true;
+            try {
+                const res = await bridgeApi('POST', '/api/bridge/myp/pedidos-status', { pedidos });
+                const cores = {
+                    NOVO_NO_MYP: ['#dc2626', 'NOVO'],
+                    NA_INBOX: ['#2563eb', 'NA INBOX'],
+                    AGUARDANDO_ENVIO_COM_RASTREIO: ['#0284c7', 'ENVIAR RASTREIO'],
+                    STATUS_PGTO_DIVERGENTE: ['#d97706', 'PGTO DIVERGENTE'],
+                    SINCRONIZADO: ['#16a34a', 'OK'],
+                };
+                for (const it of (res.itens || [])) {
+                    const a = mapaLinks.get(it.pedido_id);
+                    if (!a) continue;
+                    const old = a.parentElement.querySelector(`.ygo-st-badge-${it.pedido_id}`);
+                    if (old) old.remove();
+                    const [bg, lbl] = cores[it.situacao] || ['#475569', it.situacao];
+                    const span = document.createElement('span');
+                    span.className = `ygo-st-badge-${it.pedido_id}`;
+                    span.textContent = lbl;
+                    span.style.cssText = `margin-left:6px;padding:1px 6px;border-radius:4px;background:${bg};color:#fff;font-size:10px;font-weight:700;`;
+                    a.insertAdjacentElement('afterend', span);
+                }
+                atualizarStatus(`Conferidos ${res.total} pedido(s) com o Controle YGO.`);
+            } catch (err) {
+                atualizarStatus(err.message);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    }
+
     function inicializar() {
         const pedidoArticle = document.querySelector('article#pedido-view');
         if (pedidoArticle) {
@@ -1794,9 +2507,15 @@
         }
         if (document.querySelector('.detail-grid .row')) {
             criarPainel();
-        } else {
-            criarPainel();
+            return;
         }
+        const path = (window.location.pathname || '').toLowerCase();
+        const linksPedidos = document.querySelectorAll('a[href*="/pedido/"]');
+        if (path.includes('/vendas') || linksPedidos.length > 0) {
+            criarPainelListaVendas();
+            return;
+        }
+        criarPainel();
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicializar);

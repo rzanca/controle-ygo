@@ -561,7 +561,7 @@ def test_hotfix_myp_userscript_aliases_e_trava_select(client):
     root = Path(__file__).resolve().parent.parent
     userscript = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
 
-    assert ("@version      1.9.1" in userscript or "@version      1.9" in userscript or "@version      1.8" in userscript or "@version      1.7.1" in userscript)
+    assert ("@version      2.1.0" in userscript or "@version      2.0.2" in userscript or "@version      2.0.1" in userscript or "@version      2.0.0" in userscript or "@version      1.9.1" in userscript or "@version      1.9" in userscript or "@version      1.8" in userscript or "@version      1.7.1" in userscript)
     assert "ALIASES_RARIDADE_MYP" in userscript
     for termo in ("'comum', 'common'", "'rara', 'rare'", "'super rara', 'super rare'", "'ultra rara', 'ultra rare'"):
         assert termo in userscript
@@ -735,8 +735,8 @@ def test_userscript_v19_duplicadas_add_estoque_e_raridades():
     root = Path(__file__).resolve().parent.parent
     userscript = (root / "userscripts" / "myp_assistido.user.js").read_text(encoding="utf-8")
 
-    assert "@version      1.9.1" in userscript
-    assert "v1.9.1" in userscript
+    assert "@version      2.1.0" in userscript or "@version      2.0.2" in userscript or "@version      2.0.1" in userscript or "@version      2.0.0" in userscript or "@version      1.9.1" in userscript
+    assert "v2.1.0" in userscript or "v2.0.2" in userscript or "v2.0.1" in userscript or "v2.0.0" in userscript or "v1.9.1" in userscript
     assert "acaoReg !== 'CRIAR'" in userscript
     assert "ERRO_DUPLICADA_MYP" in userscript
     assert "lerErroValidacaoLinha" in userscript
